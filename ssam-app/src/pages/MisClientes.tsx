@@ -5,6 +5,8 @@
 // material va al detalle, donde sube versiones, cambia el estatus (con su
 // checklist) y conversa con el cliente.
 // Un material es de Paco si es su responsable; el administrador ve todos.
+import { EsperandoCliente, type UltimoRecordatorio } from "@/components/material/EsperandoCliente";
+import { esRecordatorio } from "@/lib/plazos";
 import { esPunto, listarPuntos, puntosVigentes, type Punto } from "@/lib/correcciones";
 import { usePulso } from "@/lib/pulso";
 import { useEffect, useMemo, useState } from "react";
@@ -71,6 +73,7 @@ export default function MisClientes() {
   const pulso = usePulso();
   const [subirPara, setSubirPara] = useState<Material | null>(null);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const [recordatorios, setRecordatorios] = useState<UltimoRecordatorio>({});
   const [avance, setAvance] = useState<Record<string, { hechos: number; total: number }>>({});
   const [vistos, setVistos] = useState<string>(() => {
     try {
@@ -128,6 +131,14 @@ export default function MisClientes() {
       }
       av.sort((a, b) => b.created_at.localeCompare(a.created_at));
       setAvisos(av);
+      // Recordatorios que ya se le mandaron al cliente (por material).
+      const rec: UltimoRecordatorio = {};
+      for (const c of (coms ?? []) as any[]) {
+        if (!esRecordatorio(c.texto) || esCliente(c.profiles)) continue;
+        const x = rec[c.material_id];
+        rec[c.material_id] = { fecha: !x || c.created_at > x.fecha ? c.created_at : x.fecha, veces: (x?.veces ?? 0) + 1 };
+      }
+      setRecordatorios(rec);
       // Avance de las correcciones por material («2 de 3 atendidas»).
       const ps = await listarPuntos();
       if (!vivo) return;
@@ -266,6 +277,8 @@ export default function MisClientes() {
 
         <Pendientes pendientes={suyos} abrir={(id) => navigate(`/materials/${id}`)} mostrarCliente={false} />
 
+        <EsperandoCliente materiales={carpeta.materiales} recordatorios={recordatorios} abrir={(id) => navigate(`/materials/${id}`)} mostrarCliente={false} />
+
         <section aria-label="Etapas que ve el cliente" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {MOMENTOS.map((x, i) => {
             const n = carpeta.materiales.filter((m) => momento(m) === x.id).length;
@@ -377,6 +390,8 @@ export default function MisClientes() {
       <Avisos avisos={misAvisos} vistos={vistos} onVistos={marcarVistos} nombre={nombreMaterial} abrir={(id) => navigate(`/materials/${id}`)} />
 
       <Pendientes pendientes={pendientes} abrir={(id) => navigate(`/materials/${id}`)} mostrarCliente />
+
+      <EsperandoCliente materiales={mios} recordatorios={recordatorios} abrir={(id) => navigate(`/materials/${id}`)} mostrarCliente />
 
       <section aria-label="Carpetas de clientes">
         <h2 className="mb-3 text-sm font-bold text-foreground">Clientes</h2>

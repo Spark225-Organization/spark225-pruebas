@@ -4,6 +4,8 @@
 // (por revisar → en desarrollo → aprobados → por producirse → entregados),
 // tabla de materiales con búsqueda y filtros, y abajo sus productos con sus
 // indicaciones médicas y las próximas entregas.
+import { estadoPlazo, TONO_PLAZO } from "@/lib/plazos";
+import { RecordatorioPlazos } from "@/components/portal/RecordatorioPlazos";
 import { useMemo, useState } from "react";
 import {
   Search,
@@ -229,11 +231,14 @@ const ClientPortal = () => {
         </div>
       </div>
 
+      {/* Recordatorio: lo que vence hoy o ya venció */}
+      <RecordatorioPlazos materiales={porRevisar} abrir={setAbierto} />
+
       {/* Lo que espera su revisión (lo único que depende del cliente) */}
       {porRevisar.length > 0 && (
         <section aria-label="Pendientes de tu revisión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {porRevisar.map((m, i) => {
-            const espera = Math.max(0, -(diasHasta(m.updated_at) ?? 0));
+            const plazo = estadoPlazo(m);
             return (
               <button
                 key={m.id}
@@ -243,9 +248,7 @@ const ClientPortal = () => {
                 className="ssam-subir ssam-latido group flex flex-col gap-2 rounded-2xl border border-[#E37439]/35 bg-white p-4 text-left shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-[#E37439]">
-                    {m.status === "aprobacion_cliente_medico" ? "Contenido médico" : "Diseño"} · {espera === 0 ? "recibido hoy" : `en espera desde hace ${espera} d`}
-                  </span>
+                  <span className="font-semibold text-[#E37439]">{m.status === "aprobacion_cliente_medico" ? "Contenido médico" : "Diseño"}</span>
                   {m.folio != null && <span className="font-mono text-[#9AA4B2]">#{m.folio}</span>}
                 </div>
                 <p className="text-[15px] font-bold leading-snug text-[#0E1E2A]">{m.name}</p>
@@ -253,8 +256,11 @@ const ClientPortal = () => {
                   {m.product_name ?? "—"}
                   {m.indication_name ? ` · ${m.indication_name}` : ""}
                 </p>
-                <span className="mt-auto inline-flex items-center gap-1.5 self-start rounded-full bg-[#E37439] px-3 py-1.5 text-xs font-semibold text-white transition-colors group-hover:bg-[#C45B24]">
-                  Revisar <ArrowRight className="h-3.5 w-3.5" />
+                <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E37439] px-3 py-1.5 text-xs font-semibold text-white transition-colors group-hover:bg-[#C45B24]">
+                    Revisar <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                  {plazo && <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", TONO_PLAZO[plazo.tono])}>{plazo.corto}</span>}
                 </span>
               </button>
             );

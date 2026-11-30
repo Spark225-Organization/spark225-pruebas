@@ -3,6 +3,7 @@
 // rechazos), el motivo por escrito (texto o voz con transcripción) y evidencia
 // opcional (archivos y marcas sobre la pieza). Todo queda en el historial y
 // le llega al equipo de Spark225.
+import { estadoPlazo, TONO_PLAZO } from "@/lib/plazos";
 import { PuntosCliente, textoNoQuedo } from "@/components/portal/PuntosCliente";
 import { crearPuntos, separarPuntos } from "@/lib/correcciones";
 import { useEffect, useRef, useState } from "react";
@@ -38,11 +39,15 @@ export function RevisionCliente({
     setInicial(texto ? { accion: "rechazar", archivos: [], texto, notas: [] } : null);
     setModo("rechazar");
   };
+  const plazo = estadoPlazo(material);
   const etapa = material.status === "aprobacion_cliente_medico" ? "el contenido médico" : "el diseño";
 
   return (
     <div className="rounded-2xl border border-[#E37439]/35 bg-[#FFF7F2] p-4">
-      <p className="text-sm font-bold text-[#0E1E2A]">Pendiente de tu revisión: {etapa}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-bold text-[#0E1E2A]">Pendiente de tu revisión: {etapa}</p>
+        {plazo && <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", TONO_PLAZO[plazo.tono])}>{plazo.corto}</span>}
+      </div>
       <p className="mt-1 text-xs text-[#4E5964]">
         {vigente ? (
           <>Archivo en revisión: <b>{vigente.name}</b> · versión {vigente.version}. Tu decisión aplica a esta versión.</>

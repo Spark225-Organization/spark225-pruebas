@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Send, X, AlertTriangle, Upload, Loader2 } from "lucide-react";
-import { mutateChangeStatus, mutateCreateComment } from "@/data/operacion";
+import { mutateChangeStatus, mutateCreateComment, invalidateOperacion } from "@/data/operacion";
 import { approvalsApi } from "@/lib/approvalsApi";
 import { StorageService, type StoredFile } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
@@ -17,6 +17,8 @@ import { ChecklistEnvio } from "@/components/material/ChecklistEnvio";
 import { SubirVersion } from "@/components/material/SubirVersion";
 import { PuntosCorreccion, usePuntos } from "@/components/material/PuntosCorreccion";
 import { cerrarEnVersion } from "@/lib/correcciones";
+import { PLAZOS, PLAZO_DEFAULT, sumarDiasHabiles } from "@/lib/plazos";
+import { supabase } from "@/lib/supabase";
 import { formatDate } from "@/lib/statusModel";
 import type { Material } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
@@ -70,6 +72,8 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
   const [rechazo, setRechazo] = useState<{ created_at: string; comentario: string | null } | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [editado, setEditado] = useState(false);
+  const [plazo, setPlazo] = useState<number>(PLAZO_DEFAULT);
+  const limite = sumarDiasHabiles(new Date(), plazo);
   const { puntos: todos, setPuntos } = usePuntos(material.id);
   const [paso, setPaso] = useState<"mensaje" | "checklist">("mensaje");
   const [subir, setSubir] = useState(false);
@@ -138,11 +142,15 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
           // 2) El material pasa a la revisión del cliente.
           const r = await mutateChangeStatus(material.id, destino);
           if (r.error) return { error: r.error };
+          // 3) Plazo de revisión (columna del SQL 08; si aún no existe, el portal lo calcula).
+          await (supabase as any).from("materials").update({ fecha_limite_revision: limite }).eq("id", material.id);
+          void invalidateOperacion();
           // Las correcciones hechas quedan ligadas a la versión que se envía.
           await cerrarEnVersion((puntos ?? []).filter((p) => p.estado === "resuelto" && !p.resuelto_en_version_id).map((p) => p.id), vigente?.id ?? null);
           if (user && mensaje.trim()) {
             const v = vigente ? `\n\nArchivo: ${vigente.name} · versión ${vigente.version}` : "";
-            await mutateCreateComment({ material_id: material.id, author_id: user.id, author_name: user.name, body: mensaje.trim() + v, interno: false });
+            const p = `\n\nTe pedimos tu revisión antes del ${formatDate(limite)}.`;
+            await mutateCreateComment({ material_id: material.id, author_id: user.id, author_name: user.name, body: mensaje.trim() + p + v, interno: false });
           }
           onDone();
           return { error: null };
@@ -194,6 +202,18 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
               <PuntosCorreccion puntos={puntos} setPuntos={setPuntos} compacto />
             </div>
           )}
+
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">¿Para cuándo necesitas su respuesta?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {PLAZOS.map((n) => (
+                <button key={n} type="button" onClick={() => setPlazo(n)} aria-pressed={plazo === n} className={cn("rounded-xl border px-3 py-1.5 text-xs font-semibold", plazo === n ? "border-[#E37439] bg-[#E37439]/10 text-[#C45B24] dark:text-[#F0A070]" : "border-border text-muted-foreground hover:border-[#E37439]/50")}>
+                  {n} {n === 1 ? "día hábil" : "días hábiles"}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">El cliente verá «Revisa antes del {formatDate(limite)}» y el portal se lo recordará.</p>
+          </div>
 
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted-foreground">Mensaje para el cliente</span>

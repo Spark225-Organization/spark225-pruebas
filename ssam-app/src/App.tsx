@@ -47,11 +47,13 @@ const RutaPoder = ({ poder, children }: { poder: Poder; children: React.ReactNod
   const { user } = useAuth();
   const { tiene, modo, activar } = usePoderes();
   const ok = tiene(poder);
-  const yaActivo = useRef(false);
+  // Recuerda para qué poder ya se activó: React reutiliza este componente al pasar
+  // de /admin a /programador, así que no basta con «ya se activó una vez».
+  const yaActivo = useRef<Poder | null>(null);
   useEffect(() => {
     // Solo al llegar a la ruta: si después se sale del modo, no se reactiva solo.
-    if (ok && !yaActivo.current) {
-      yaActivo.current = true;
+    if (ok && yaActivo.current !== poder) {
+      yaActivo.current = poder;
       if (modo !== poder) activar(poder);
     }
   }, [ok, modo, poder, activar]);

@@ -1,11 +1,11 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020800';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva } from './store.js?v=202612020800';
-import { hoyISO } from './datos.js?v=202612020800';
-import { Interruptores, MODOS } from './admin.js?v=202612020800';
-import { Composicion } from './bloques.js?v=202612020800';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020900';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx } from './store.js?v=202612020900';
+import { hoyISO } from './datos.js?v=202612020900';
+import { Interruptores, MODOS } from './admin.js?v=202612020900';
+import { Composicion } from './bloques.js?v=202612020900';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -42,7 +42,7 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
   });
   return html`<nav class="menu-lateral" aria-label="Principal">
     <a class="ml-logo" href="#/" aria-label="Inicio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>${ui.tema.subtitulo}</small></span></a>
-    <button class="ml-nueva" onClick=${nuevaTarea}>${I('mas')}<span>Nueva tarea</span></button>
+    <button class="ml-nueva" onClick=${nuevaTarea}>${I('mas')}<span>${tx('menu.nueva')}</span></button>
     ${bloques.map((b) => b.grupo ? (b.id === 'areas' ? html`<p class="ml-etq">${b.etq}</p>
     <div class="ml-grupo">${AREAS_PORTAL.map((a) => html`<a key=${a.id} href=${'#/area/' + a.id} class="ml-it ml-area" aria-current=${area === a.id ? 'page' : null}><span>${a.nombre}</span></a>`)}</div>`
       : html`<p class="ml-etq">${b.etq}</p>
@@ -161,7 +161,7 @@ export function MiPagina({ ctx, MiTrabajo, MiDesempeno, persona }) {
   useEffect(() => { if (prefsDe(ctx.yo).inicioCliente) guardarPrefs(ctx.yo, { inicioCliente: null }); }, []);
   const p = ctx.db.personas.find((x) => x.id === quien);
   // Otro colaborador nunca ve la pestaña Mi trabajo de alguien más.
-  const pests = propia ? [['trabajo', 'Mi trabajo'], ['desempeno', 'Mi desempeño']] : [['desempeno', 'Desempeño']];
+  const pests = propia ? [['trabajo', tx('mi.trabajo')], ['desempeno', tx('mi.desempeno')]] : [['desempeno', 'Desempeño']];
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>${p?.nombre || 'Mi página'}</h1><span class="sub">${p?.puesto || ''}</span></div>
       <div class="segmentado" role="tablist">${pests.map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div></header>
     <${Composicion} pagina="mi" ctx=${ctx} secciones=${{ contenido: pest === 'trabajo' && propia ? html`<${MiTrabajo} ctx=${ctx} />` : html`<${MiDesempeno} ctx=${ctx} persona=${quien} />` }} />`;

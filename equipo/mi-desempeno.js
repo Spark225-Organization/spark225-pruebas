@@ -3,14 +3,15 @@
 // Panel «Mis reportes directos» para quien tiene gente a cargo en la base Team.
 // Tablero de área: equipo, KPIs del área y por persona, desempeño por cuenta, orgánico, tareas, acciones por cerrar y recursos.
 // Un bloque sin datos dice «no aplica» o «sin datos»; nunca un 0 % engañoso.
-import { Composicion } from './bloques.js?v=202612020800';
+import { reglas } from './store.js?v=202612020900';
+import { Composicion } from './bloques.js?v=202612020900';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020800';
-import { hoyISO, sumarDias } from './datos.js?v=202612020800';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020900';
+import { hoyISO, sumarDias } from './datos.js?v=202612020900';
 import { vigentes, visiblePara, participa, esAdmin, mismaPersona, evaluarEntrega, guardarPrefs, equipoDe, scorecardDe, areasDePersona, configEquipo,
-  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612020800';
-import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612020800';
-import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612020800';
+  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612020900';
+import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612020900';
+import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612020900';
 
 const fmtFecha = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : null);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -30,11 +31,11 @@ export function entregasPorSemana(filtro, hoy = hoyISO(), n = 8) {
     return { ini, n: l.length, pct: peso ? Math.round((ok / peso) * 100) : null };
   });
 }
-const colorPct = (p) => (p === null ? 'nada' : p >= 100 ? 'super' : p >= 95 ? 'verde' : p >= 85 ? 'ambar' : 'rojo');
+const colorPct = (p) => { const r = reglas(); return p === null ? 'nada' : p >= 100 ? 'super' : p >= r.metaATiempo ? 'verde' : p >= r.umbralAtencion ? 'ambar' : 'rojo'; };
 
 function Barras({ datos }) {
   return html`<div class="md-barras" role="img" aria-label="Entregas a tiempo por semana">
-    <i class="md-meta" style="bottom:95%"><span>meta 95 %</span></i>
+    <i class="md-meta" style=${`bottom:${reglas().metaATiempo}%`}><span>meta ${reglas().metaATiempo} %</span></i>
     ${datos.map((d) => html`<div key=${d.ini} class="md-barra"><b class=${'c-' + colorPct(d.pct)} style=${`height:${d.pct ?? 0}%`}></b>
       <span class="num">${d.pct === null ? '—' : d.pct + '%'}</span><small>${new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(d.ini + 'T12:00:00')).replace('.', '')}</small></div>`)}
   </div>`;

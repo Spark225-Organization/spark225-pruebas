@@ -1,10 +1,11 @@
 // Mi página › Mi trabajo (spec 28 nov · Fase 3). Solo tareas donde estás en «R- Responsable / Ejecutor».
 // Orden fijo Cliente › Proyecto; arriba lo vencido y «Por decidir». Lista o Kanban; todo se guarda en Notion.
+import { reglas } from './store.js?v=202612020900';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020800';
-import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612020800';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020900';
+import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612020900';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, semaforoCliente, SEMAFORO, porDecidir, diasTarde, vecesReprogramada,
-  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612020800';
+  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612020900';
 
 const PRI = { alta: { n: 'Alta', o: 0 }, media: { n: 'Media', o: 1 }, baja: { n: 'Baja', o: 2 } };
 const COLS = [
@@ -78,7 +79,7 @@ export function MiTrabajo({ ctx }) {
     </div>
 
     ${decidir.length > 0 && html`<section class="mt-decidir" aria-label="Por decidir">
-      <h3>${I('alerta')}Por decidir <span class="num">${decidir.length}</span><small>más de ${21} días vencidas · elige Reprogramar, On Hold o Descartar</small></h3>
+      <h3>${I('alerta')}Por decidir <span class="num">${decidir.length}</span><small>más de ${reglas().diasDecidir} días vencidas · elige Reprogramar, On Hold o Descartar</small></h3>
       <ul>${decidir.map((a) => { const c = db.clientes.find((x) => x.id === a.cliente); const p = db.proyectos.find((x) => x.id === a.proyecto); const v = vecesReprogramada(a);
         return html`<li key=${a.id}>
           <button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${a.titulo}</b><small>${c?.nombre || 'Spark225'}${p && p.nombre !== 'General' ? ' · ' + p.nombre : ''} · ${diasTarde(a, hoy)} d tarde${v ? ` · reprogramada ${v} ${v === 1 ? 'vez' : 'veces'}` : ''}</small></button>
@@ -183,7 +184,7 @@ export function HojaMT({ hoja, ctx, cerrar, cambiar }) {
   return html`<div class="velo" onClick=${cerrar}></div>
   <div class="hoja mt-hoja" role="dialog" aria-label=${titulo}>
     <h2>${titulo}</h2><p class="mt-hoja-t">${a.titulo}</p>
-    ${tipo === 'decidir' ? html`<p class="ob-ayuda">Lleva más de 21 días vencida. Elige qué pasa con ella; la decisión queda registrada.</p>
+    ${tipo === 'decidir' ? html`<p class="ob-ayuda">Lleva más de ${reglas().diasDecidir} días vencida. Elige qué pasa con ella; la decisión queda registrada.</p>
       <div class="mt-hoja-ops"><button class="btn" onClick=${() => cambiar('reprogramar')}>Reprogramar</button><button class="btn" onClick=${() => cambiar('espera')}>On Hold</button><button class="btn peligro" onClick=${() => cambiar('descartar')}>Descartar</button></div>`
     : html`
       ${tipo === 'reprogramar' && html`<label class="ob-campo"><span>Nueva fecha</span><input class="control" type="date" value=${fecha} onInput=${(e) => setFecha(e.target.value)} /></label>

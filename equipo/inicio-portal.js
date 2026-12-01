@@ -2,14 +2,15 @@
 // encabezado · banner Objetivos 2027 · 4 indicadores · Clientes activos / potenciales / proyectos internos ·
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
-import { Composicion } from './bloques.js?v=202612020800';
+import { Composicion } from './bloques.js?v=202612020900';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612020800';
-import { hoyISO, sumarDias } from './datos.js?v=202612020800';
+import { I } from './ui.js?v=202612020900';
+import { hoyISO, sumarDias } from './datos.js?v=202612020900';
+import { reglas, tx } from './store.js?v=202612020900';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612020800';
-import { WidgetSuelto } from './widgets.js?v=202612020800';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612020800';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612020900';
+import { WidgetSuelto } from './widgets.js?v=202612020900';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612020900';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -111,9 +112,9 @@ function Indicadores({ ctx, hoy }) {
   const nps = null; // Fuente: encuesta NPS de GoHighLevel (fase de Clientes). Sin encuesta no se inventa un número.
   const tarjeta = (t, v, s, cls = '') => html`<div class=${'ind ' + cls}><span class="ind-t">${t}</span><b class="ind-v num">${v}</b><small>${s}</small></div>`;
   return html`<section class="ind-fila" aria-label="Indicadores">
-    ${tarjeta('A tiempo · 90 d', cu.pct === null ? '—' : cu.pct + ' %', 'entrega vs fecha comprometida', cu.salud ? 'i-' + cu.salud : '')}
-    ${tarjeta('Cerradas esta semana', cerradas, 'desde el lunes')}
-    ${tarjeta('Vencidas ejecutables', vencidas, 'sin contar espera de OC', vencidas ? 'i-riesgo' : '')}
+    ${tarjeta(tx('inicio.aTiempo'), cu.pct === null ? '—' : cu.pct + ' %', 'entrega vs fecha comprometida', cu.salud ? 'i-' + cu.salud : '')}
+    ${tarjeta(tx('inicio.cerradas'), cerradas, 'desde el lunes')}
+    ${tarjeta(tx('inicio.vencidas'), vencidas, 'sin contar espera de OC', vencidas ? 'i-riesgo' : '')}
     ${tarjeta('NPS', nps === null ? '—' : nps, 'aún sin encuesta')}
   </section>`;
 }
@@ -151,10 +152,10 @@ function TarjetasCuentas({ ctx, hoy }) {
   const estoyP = internos.filter((x) => vivas.some((a) => a.proyecto === x.p.id && participa(a, yo)) || mismaPersona(x.p.responsable, yo)).length;
   const peoresP = [...internos].sort((a, b) => ORDEN[a.s] - ORDEN[b.s]).slice(0, 2);
   return html`<section class="cta-fila">
-    ${tarjetaClientes('Clientes activos', 'activo', '#/clientes')}
-    ${tarjetaClientes('Clientes potenciales', 'potencial', '#/pipeline')}
+    ${tarjetaClientes(tx('inicio.activos'), 'activo', '#/clientes')}
+    ${tarjetaClientes(tx('inicio.potenciales'), 'potencial', '#/pipeline')}
     <a class="cta-card" href="#/proyectos">
-      <div class="cta-cab"><span>Proyectos internos</span>${estoyP > 0 && html`<em class="cta-estoy">Estás en ${estoyP}</em>`}</div>
+      <div class="cta-cab"><span>${tx('inicio.internos')}</span>${estoyP > 0 && html`<em class="cta-estoy">Estás en ${estoyP}</em>`}</div>
       <b class="cta-n num">${internos.length}</b>
       <p class="cta-sema"><span class="s-control">● ${cuentaP('control')}</span><span class="s-atencion">◆ ${cuentaP('atencion')}</span><span class="s-riesgo">■ ${cuentaP('riesgo')}</span></p>
       <ul>${peoresP.map((x) => html`<li key=${x.p.id}><i class=${'s-' + x.s}>${SEMAFORO[x.s].simbolo}</i><b>${x.p.nombre}</b><small>${saludProyecto(x.p, hoy).razones[0] || ''}</small></li>`)}</ul>
@@ -176,7 +177,7 @@ function LoQuePasa({ ctx, hoy }) {
   const vis = lineas.slice(0, 3);
   if (!vis.length) return null;
   const ico = { logro: html`<i class="lqp-ok">${I('check')}</i>`, hito: html`<i class="lqp-hito">${I('mapa')}</i>`, riesgo: html`<i class="lqp-riesgo">${I('alerta')}</i>` };
-  return html`<section class="lqp" aria-label="Lo que está pasando"><h2 class="pt-h">Lo que está pasando</h2>
+  return html`<section class="lqp" aria-label="Lo que está pasando"><h2 class="pt-h">${tx('inicio.lqp')}</h2>
     <ul>${vis.map((l, i) => html`<li key=${i}>${ico[l.tipo]}<span>${l.t}</span></li>`)}</ul></section>`;
 }
 
@@ -185,16 +186,16 @@ function Hoy({ ctx, hoy }) {
   const { yo } = ctx;
   const mias = vigentes().filter((a) => a.estatus !== 'hecho' && participa(a, yo) && visiblePara(a, yo));
   const hoyL = mias.filter((a) => !a.sinFecha && a.fecha <= hoy);
-  const decidir = hoyL.filter((a) => a.fecha < sumarDias(hoy, -21));
+  const decidir = hoyL.filter((a) => a.fecha < sumarDias(hoy, -reglas().diasDecidir));
   const resto = hoyL.filter((a) => !decidir.includes(a));
   const enOC = mias.filter((a) => a.esperaOC).length;
   return html`<section class="pt-panel hoy-panel" aria-label="Hoy">
-    <h2 class="pt-h">Hoy <span class="num">${hoyL.length}</span></h2>
-    ${decidir.length > 0 && html`<div class="por-decidir"><p>${I('alerta')}Por decidir · más de 21 días vencidas</p>
+    <h2 class="pt-h">${tx('inicio.hoy')} <span class="num">${hoyL.length}</span></h2>
+    ${decidir.length > 0 && html`<div class="por-decidir"><p>${I('alerta')}${tx('inicio.decidir', { n: reglas().diasDecidir })}</p>
       <${ListaAgrupada} grupos=${agrupar(decidir, ctx, hoy)} ctx=${ctx} hoy=${hoy} max=${4} /></div>`}
     ${resto.length ? html`<${ListaAgrupada} grupos=${agrupar(resto, ctx, hoy)} ctx=${ctx} hoy=${hoy} max=${Math.max(0, 8 - Math.min(decidir.length, 4))} />`
-      : !decidir.length && html`<p class="pt-vacio">Nada vencido ni para hoy.</p>`}
-    <div class="hoy-pie"><a href="#/mi">Ver todo en Mi trabajo ${I('adelante')}</a>${enOC > 0 && html`<span>${enOC} ${enOC === 1 ? 'tarea' : 'tareas'} en espera de OC</span>`}</div>
+      : !decidir.length && html`<p class="pt-vacio">${tx('inicio.vacio')}</p>`}
+    <div class="hoy-pie"><a href="#/mi">${tx('inicio.verTodo')} ${I('adelante')}</a>${enOC > 0 && html`<span>${enOC} ${enOC === 1 ? 'tarea' : 'tareas'} en espera de OC</span>`}</div>
   </section>`;
 }
 
@@ -202,7 +203,7 @@ function MinutasPorRevisar({ ctx }) {
   const { db, yo } = ctx;
   const pend = db.minutas.filter((m) => porRevisar(m) && (m.asistentes || []).some((x) => mismaPersona(x, yo)));
   return html`<section class="pt-panel mpr" aria-label="Minutas por revisar">
-    <h2 class="pt-h">Minutas por revisar <span class="num">${pend.length}</span></h2>
+    <h2 class="pt-h">${tx('inicio.minutas')} <span class="num">${pend.length}</span></h2>
     ${pend.length === 0 ? html`<p class="pt-vacio">Todo asignado.</p>` : html`<ul>${pend.slice(0, 5).map((m) => {
       const av = avanceRevision(m); const n = av.total;
       const dias = Math.max(0, Math.round((Date.now() - new Date(m.fecha)) / 864e5));
@@ -221,7 +222,7 @@ export function InicioPortal(ctx) {
   const fecha = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(hoy + 'T12:00:00')).replace(/ de (\d{4})$/, ' de $1');
   return html`<div class="inicio-portal">
     <header class="ip-cab">
-      <button class="ip-buscar" onClick=${ctx.abrirBuscar}>${I('buscar')}<span>Buscar tareas, clientes, minutas…</span></button>
+      <button class="ip-buscar" onClick=${ctx.abrirBuscar}>${I('buscar')}<span>${tx('inicio.buscar')}</span></button>
       <div class="ip-dia"><h1>Hoy · ${fecha}</h1>
         <div class="ip-pastillas"><a href="#/mi" class=${'ip-p roja' + (venc ? '' : ' cero')}><b class="num">${venc}</b> vencidas</a><a href="#/mi" class=${'ip-p' + (deHoy ? '' : ' cero')}><b class="num">${deHoy}</b> para hoy</a></div>
       </div>

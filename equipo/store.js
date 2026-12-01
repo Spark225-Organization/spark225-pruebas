@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020800';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020900';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020800';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020900';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -659,7 +659,7 @@ export function evaluarEntrega(a, hoy = hoyISO()) {
   return { aTiempo: !!cerrada && cerrada <= limite, limite, cerrada, peso: PESO_PRIORIDAD[a.prioridad] || 2, diasTarde: cerrada ? Math.max(0, diasEntreISO(limite, cerrada)) : diasEntreISO(limite, hoy) };
 }
 function diasEntreISO(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / DIA_MS); }
-export function cumplimiento(filtro = () => true, hoy = hoyISO(), dias = VENTANA_DIAS) {
+export function cumplimiento(filtro = () => true, hoy = hoyISO(), dias = reglas().ventanaDias) {
   const desde = sumarDias(hoy, -dias);
   const evaluadas = [];
   for (const a of estado.actividades) {
@@ -673,7 +673,7 @@ export function cumplimiento(filtro = () => true, hoy = hoyISO(), dias = VENTANA
   const pct = total ? Math.round((bien / total) * 100) : null;
   return { pct, salud: saludPorPct(pct), evaluadas, tarde: evaluadas.filter((x) => !x.aTiempo).sort((x, y) => y.peso - x.peso || y.diasTarde - x.diasTarde), nATiempo: evaluadas.filter((x) => x.aTiempo).length };
 }
-export function saludPorPct(pct) { return pct === null ? null : pct >= 95 ? 'bien' : pct >= 85 ? 'atencion' : 'riesgo'; }
+export function saludPorPct(pct) { const r = reglas(); return pct === null ? null : pct >= r.metaATiempo ? 'bien' : pct >= r.umbralAtencion ? 'atencion' : 'riesgo'; }
 export const cumplimientoCliente = (cid, hoy) => cumplimiento((a) => a.cliente === cid, hoy);
 
 // ---------- Organigrama y documentos (Recursos Humanos) ----------
@@ -767,11 +767,12 @@ export function saludProyecto(p, hoy = hoyISO()) {
   const fase = p.fase || 'en_curso';
   if (fase === 'terminado' || fase === 'por_iniciar') return { ...base, salud: 'sin_evaluar', razones: [fase === 'terminado' ? 'Proyecto terminado' : 'Aún no arranca'] };
   const rojo = [], amarillo = [];
-  if (vencidas.length >= 6) rojo.push(`${vencidas.length} tareas vencidas`);
+  const R = reglas();
+  if (vencidas.length >= R.rojoVencidas) rojo.push(`${vencidas.length} tareas vencidas`);
   if (dias === null) rojo.push('Sin actualización ejecutiva');
-  else if (dias > 35) rojo.push(`${dias} días sin actualización`);
-  if (vencidas.length >= 3 && vencidas.length <= 5) amarillo.push(`${vencidas.length} tareas vencidas`);
-  if (dias !== null && dias > 21 && dias <= 35) amarillo.push(`${dias} días sin actualización`);
+  else if (dias > R.diasRojo) rojo.push(`${dias} días sin actualización`);
+  if (vencidas.length >= R.amarilloVencidas && vencidas.length < R.rojoVencidas) amarillo.push(`${vencidas.length} tareas vencidas`);
+  if (dias !== null && dias > R.diasAmarillo && dias <= R.diasRojo) amarillo.push(`${dias} días sin actualización`);
   if (!p.responsable) amarillo.push('Sin responsable');
   if (p.decision) amarillo.push('Hay una decisión requerida');
   if (!vivas.length) amarillo.push('Sin tareas vivas');
@@ -847,7 +848,7 @@ export const vecesReprogramada = (a) => aplicadas(a).length;
 export const reprogramacionPendiente = (a) => (a.reprogramaciones || []).find((r) => r.estado === 'pendiente') || null;
 export function diasTarde(a, hoy = hoyISO()) { return a.sinFecha || !a.fecha || a.fecha >= hoy ? 0 : Math.round((new Date(hoy + 'T12:00:00') - new Date(a.fecha + 'T12:00:00')) / DIA_MS); }
 // Más de 21 días vencida: pide decidir (aplica a todos, incluido el Founder). No aplica a espera de OC.
-export function porDecidir(a, hoy = hoyISO()) { return a.estatus !== 'hecho' && !a.esperaOC && !reprogramacionPendiente(a) && diasTarde(a, hoy) > DIAS_DECIDIR; }
+export function porDecidir(a, hoy = hoyISO()) { return a.estatus !== 'hecho' && !a.esperaOC && !reprogramacionPendiente(a) && diasTarde(a, hoy) > reglas().diasDecidir; }
 
 // Reprogramar: la primera vez se aplica de inmediato; de la segunda en adelante queda pendiente hasta que la aprueba el manager.
 export function reprogramar(id, nueva, motivo, uId) {
@@ -901,7 +902,7 @@ export function revisorDe(m, cuando = Date.now()) {
   if (m.revisorFijo) return m.revisorFijo; // lo fijó el Administrador
   const orden = [...new Set([organizadorDe(m), ...asistentesSpark(m)].filter(Boolean))];
   if (!orden.length) return null;
-  const turnos = Math.floor(Math.max(0, cuando - new Date(m.fecha).getTime()) / DIA_MS);
+  const turnos = Math.floor(Math.max(0, cuando - new Date(m.fecha).getTime()) / ((reglas().relevoHoras || 24) * 3600000));
   return orden[Math.min(turnos, orden.length - 1)];
 }
 export const puedeRevisar = (m, uId) => !m.archivada && (mismaPersona(revisorDe(m), uId) || esAdmin(uId));
@@ -1084,19 +1085,27 @@ export function normalizarUI(u) {
   const extras = guard.filter((g) => g.id.startsWith('l-'));
   const todos = [...base, ...extras].sort((a, b) => { const ia = orden.indexOf(a.id), ib = orden.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
   return { menu: todos.map((m) => ({ roles: 'todos', oculto: false, ...m })), tema: { ...TEMA_BASE, ...(u?.tema || {}) },
-    composicion: u?.composicion || {}, bloques: u?.bloques || {}, paginas: u?.paginas || [] };
+    composicion: u?.composicion || {}, bloques: u?.bloques || {}, paginas: u?.paginas || [], reglas: u?.reglas || {}, textos: u?.textos || {} };
 }
-const piezasUI = (d) => ({ menu: limpio(d?.menu || []), tema: limpio(d?.tema || {}), composicion: limpio(d?.composicion || {}), bloques: limpio(d?.bloques || {}), paginas: limpio(d?.paginas || []) });
+const piezasUI = (d) => ({ menu: limpio(d?.menu || []), tema: limpio(d?.tema || {}), composicion: limpio(d?.composicion || {}), bloques: limpio(d?.bloques || {}), paginas: limpio(d?.paginas || []), reglas: limpio(d?.reglas || {}), textos: limpio(d?.textos || {}) });
 export const uiPublicado = () => docEquipo('ui-publicado');
 export const uiBorrador = () => docEquipo('ui-borrador');
 // La que se aplica: en modo programador, el borrador (vista previa); para los demás, lo publicado.
-export function uiActiva(modo) { return normalizarUI(modo === 'programador' ? (uiBorrador() || uiPublicado()) : uiPublicado()); }
+// Se calcula una vez por cambio del documento (lo usan reglas que corren por cada tarea).
+const cacheUI = new Map();
+export function uiActiva(modo) {
+  const doc = modo === 'programador' ? (uiBorrador() || uiPublicado()) : uiPublicado();
+  const k = modo === 'programador' ? 'p' : 'n';
+  const c = cacheUI.get(k);
+  if (c && c.doc === doc) return c.ui;
+  const ui = normalizarUI(doc); cacheUI.set(k, { doc, ui }); return ui;
+}
 export const borradorPendiente = () => { const b = uiBorrador(); if (!b) return false; const p = uiPublicado(); return JSON.stringify(normalizarUI(b)) !== JSON.stringify(normalizarUI(p)); };
 export function guardarBorradorUI(ui, uId) {
   if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
   const n = normalizarUI(ui);
   ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: n.menu.map(({ href, grupo, ...m }) => (m.id.startsWith('l-') ? { ...m, href } : m)), tema: n.tema,
-    composicion: limpio(n.composicion), bloques: limpio(n.bloques), paginas: limpio(n.paginas), editado: ahora(), por: uId });
+    composicion: limpio(n.composicion), bloques: limpio(n.bloques), paginas: limpio(n.paginas), reglas: limpio(n.reglas), textos: limpio(n.textos), editado: ahora(), por: uId });
   return { ok: true };
 }
 export const versionesUI = () => (estado.equipo || []).filter((d) => String(d.id).startsWith('ui-v-')).sort((a, b) => (b.publicado || '').localeCompare(a.publicado || ''));
@@ -1147,4 +1156,51 @@ export function tareasDeBloque(f, uId) {
     && (f.estado !== 'semana' || (!a.sinFecha && a.fecha >= hoy && a.fecha <= fin))
     && (f.estado !== 'espera' || a.estatus === 'bloqueado'))
     .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'));
+}
+
+// ---------- Modo programador · Fase P3: reglas y textos sin código ----------
+export const REGLAS_BASE = { diasDecidir: 21, metaATiempo: 95, umbralAtencion: 85, ventanaDias: 30, rojoVencidas: 6, amarilloVencidas: 3, diasAmarillo: 21, diasRojo: 35, relevoHoras: 24, diasEsperaRiesgo: 60 };
+export const REGLAS_INFO = {
+  diasDecidir: { t: 'Días vencida para pedir decisión', d: 'Pasado este número, la tarea pide Reprogramar, On Hold o Descartar.', min: 1, max: 180 },
+  metaATiempo: { t: 'Meta de entrega a tiempo (%)', d: 'Verde desde aquí.', min: 50, max: 100 },
+  umbralAtencion: { t: 'Amarillo desde (%)', d: 'Debajo de esto es rojo.', min: 0, max: 99 },
+  ventanaDias: { t: 'Ventana del semáforo de clientes (días)', d: 'Cuántos días hacia atrás cuenta la entrega a tiempo.', min: 7, max: 180 },
+  rojoVencidas: { t: 'Proyecto en rojo con (tareas vencidas)', d: 'Desde este número de vencidas.', min: 1, max: 50 },
+  amarilloVencidas: { t: 'Proyecto en amarillo con (tareas vencidas)', d: 'Desde este número y hasta antes del rojo.', min: 1, max: 50 },
+  diasAmarillo: { t: 'Amarillo sin actualización ejecutiva (días)', d: 'Más de estos días sin actualización.', min: 1, max: 120 },
+  diasRojo: { t: 'Rojo sin actualización ejecutiva (días)', d: 'Más de estos días sin actualización.', min: 1, max: 180 },
+  relevoHoras: { t: 'Relevo de quien revisa una minuta (horas)', d: 'Si no la revisa en este tiempo, pasa al siguiente asistente.', min: 1, max: 168 },
+  diasEsperaRiesgo: { t: 'En espera de OC pasa a riesgo (días)', d: 'Pendiente: se aplica cuando Notion tenga la fecha «en espera desde».', min: 7, max: 365, pendiente: true },
+};
+// Textos de la interfaz que se pueden cambiar sin código (el valor de base es el de siempre).
+export const DICCIONARIO = {
+  'menu.nueva': { base: 'Nueva tarea', donde: 'Botón naranja del menú' },
+  'inicio.buscar': { base: 'Buscar tareas, clientes, minutas…', donde: 'Buscador del Inicio' },
+  'inicio.hoy': { base: 'Hoy', donde: 'Título de la sección Hoy' },
+  'inicio.decidir': { base: 'Por decidir · más de {n} días vencidas', donde: 'Aviso en Hoy ({n} = días de la regla)' },
+  'inicio.vacio': { base: 'Nada vencido ni para hoy.', donde: 'Hoy sin pendientes' },
+  'inicio.verTodo': { base: 'Ver todo en Mi trabajo', donde: 'Pie de Hoy' },
+  'inicio.lqp': { base: 'Lo que está pasando', donde: 'Título en Inicio' },
+  'inicio.minutas': { base: 'Minutas por revisar', donde: 'Título en Inicio' },
+  'inicio.aTiempo': { base: 'A tiempo · 90 d', donde: 'Indicador del Inicio' },
+  'inicio.cerradas': { base: 'Cerradas esta semana', donde: 'Indicador del Inicio' },
+  'inicio.vencidas': { base: 'Vencidas ejecutables', donde: 'Indicador del Inicio' },
+  'inicio.activos': { base: 'Clientes activos', donde: 'Tarjeta del Inicio' },
+  'inicio.potenciales': { base: 'Clientes potenciales', donde: 'Tarjeta del Inicio' },
+  'inicio.internos': { base: 'Proyectos internos', donde: 'Tarjeta del Inicio' },
+  'mi.trabajo': { base: 'Mi trabajo', donde: 'Pestaña de Mi página' },
+  'mi.desempeno': { base: 'Mi desempeño', donde: 'Pestaña de Mi página' },
+};
+// En modo programador, reglas y textos salen del borrador (vista previa); para los demás, de lo publicado.
+let modoUI = null;
+export function ponerModoUI(m) { modoUI = m || null; }
+export function reglas() {
+  const r = uiActiva(modoUI).reglas || {};
+  const out = { ...REGLAS_BASE };
+  for (const k of Object.keys(REGLAS_BASE)) { const n = Number(r[k]); if (r[k] !== '' && r[k] != null && Number.isFinite(n)) out[k] = n; }
+  return out;
+}
+export function tx(clave, vars) {
+  const t = uiActiva(modoUI).textos?.[clave] || DICCIONARIO[clave]?.base || clave;
+  return vars ? t.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : t;
 }

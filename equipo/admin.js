@@ -2,15 +2,15 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020800';
+import { I, Avatar } from './ui.js?v=202612020900';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
   cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
-  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe } from './store.js?v=202612020800';
-import { hoyISO, sumarDias } from './datos.js?v=202612020800';
-import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612020800';
-import { EditorObjetivos } from './inicio-portal.js?v=202612020800';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612020800';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020800';
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612020900';
+import { hoyISO, sumarDias } from './datos.js?v=202612020900';
+import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612020900';
+import { EditorObjetivos } from './inicio-portal.js?v=202612020900';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612020900';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020900';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -383,10 +383,10 @@ export function PanelProgramador({ ctx }) {
   if (!tienePoder(ctx.yo, 'programador')) return html`<p class="pt-vacio">Esta sección es solo para quien tiene el modo programador.</p>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Modo programador</h1><span class="sub">Cambia el Portal sin código · borrador, vista previa, publicar y versiones</span></div></header>
     <div class="pd-grid">
-      <${Seccion} ico="documento" t="Textos y reglas" d="Diccionario de textos de la interfaz y umbrales: 21 días, meta 95 %, semáforo, 24 h y 60 días." fase="Fase P3" />
     </div>
     <${MenuYTema} ctx=${ctx} />
     <${BloquesYPaginas} ctx=${ctx} />
+    <${ReglasYTextos} ctx=${ctx} />
     <${Bitacora} ctx=${ctx} filtroAccion="programador" />`;
 }
 
@@ -576,4 +576,42 @@ function FormBloque({ b, db, cambiar, toast }) {
     ${b.tipo === 'contador' && html`${filtros}<label class="ob-campo chico"><span>Meta (opcional)</span><input class="control chico pd-num" type="number" value=${b.meta || ''} onChange=${(e) => cambiar({ meta: e.target.value })} /></label>`}
     <p class="pt-nota">Las listas y contadores solo cuentan lo que cada persona puede ver; nunca muestran tareas personales de otros.</p>
   </div>`;
+}
+
+// ---------- Fase P3 · Reglas y textos ----------
+function ReglasYTextos({ ctx }) {
+  const { yo, toast } = ctx;
+  const ui = uiActiva('programador');
+  const [q, setQ] = useState('');
+  const poner = (cambio) => { const r = guardarBorradorUI({ ...ui, ...cambio }, yo); if (!r.ok) toast(r.motivo); };
+  const setRegla = (k, v) => {
+    const inf = REGLAS_INFO[k]; const n = Number(v);
+    if (v === '' || n === REGLAS_BASE[k]) { const r = { ...ui.reglas }; delete r[k]; return poner({ reglas: r }); }
+    if (!Number.isFinite(n) || n < inf.min || n > inf.max) return toast(`Usa un valor entre ${inf.min} y ${inf.max}`);
+    const r = { ...ui.reglas, [k]: n };
+    const val = { ...REGLAS_BASE, ...r };
+    if (val.umbralAtencion >= val.metaATiempo) return toast('El amarillo debe empezar abajo de la meta');
+    if (val.amarilloVencidas >= val.rojoVencidas) return toast('El amarillo por vencidas debe ser menor que el rojo');
+    if (val.diasAmarillo >= val.diasRojo) return toast('Los días para amarillo deben ser menos que para rojo');
+    poner({ reglas: r });
+  };
+  const setTexto = (k, v) => { const t = { ...ui.textos }; if (!v.trim() || v.trim() === DICCIONARIO[k].base) delete t[k]; else t[k] = v.trim(); poner({ textos: t }); };
+  const qq = q.trim().toLowerCase();
+  const claves = Object.keys(DICCIONARIO).filter((k) => !qq || [DICCIONARIO[k].base, DICCIONARIO[k].donde, ui.textos[k] || ''].some((x) => x.toLowerCase().includes(qq)));
+  return html`<section class="pt-panel pg-cust"><h2 class="pt-h">Reglas</h2>
+      <p class="pt-nota">Cambian cómo calcula el Portal; igual que lo demás, las ves tú primero y el equipo hasta que publiques.</p>
+      <table class="ta-tabla"><thead><tr><th>Regla</th><th>Valor</th><th>De siempre</th></tr></thead><tbody>
+        ${Object.entries(REGLAS_INFO).map(([k, inf]) => html`<tr key=${k}><td><b>${inf.t}</b><br /><small class="tenue">${inf.d}</small></td>
+          <td><input class="control chico pd-num" type="number" min=${inf.min} max=${inf.max} value=${ui.reglas[k] ?? REGLAS_BASE[k]} onChange=${(e) => setRegla(k, e.target.value)} /></td>
+          <td class="num tenue">${REGLAS_BASE[k]}${ui.reglas[k] != null && ui.reglas[k] !== REGLAS_BASE[k] ? html` <button class="btn chico" onClick=${() => setRegla(k, '')}>Restaurar</button>` : null}</td></tr>`)}
+      </tbody></table>
+    </section>
+    <section class="pt-panel pg-cust"><h2 class="pt-h">Textos de la interfaz <span class="num">${Object.keys(ui.textos).length} cambiados</span></h2>
+      <label class="mt-buscar">${I('buscar')}<input placeholder="Buscar texto" value=${q} onInput=${(e) => setQ(e.target.value)} /></label>
+      <table class="ta-tabla"><thead><tr><th>Dónde</th><th>Texto</th></tr></thead><tbody>
+        ${claves.map((k) => html`<tr key=${k}><td class="tenue">${DICCIONARIO[k].donde}</td>
+          <td><input class="control chico pd-ancho" placeholder=${DICCIONARIO[k].base} value=${ui.textos[k] || ''} onChange=${(e) => setTexto(k, e.target.value)} /></td></tr>`)}
+      </tbody></table>
+      <p class="pt-nota">Vacío = el texto de siempre (el gris). Se publica con el botón de «Menú y tema».</p>
+    </section>`;
 }

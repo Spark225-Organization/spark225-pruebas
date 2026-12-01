@@ -1,12 +1,13 @@
 // Tablero «Cómo va Spark225»: entrega a tiempo de toda la agencia, semáforo de clientes,
 // tendencia por semana, cómo va cada persona y qué hay abierto por prioridad.
 // Todo sale de las tareas del Portal (que ya traen lo de Notion). No hay cifras de ejemplo.
+import { reglas } from './store.js?v=202612020900';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612020800';
-import { vigentes, visiblePara, cumplimiento, evaluarEntrega, VENTANA_DIAS, saludProyecto, personasUnicas, mismaPersona } from './store.js?v=202612020800';
-import { I, Avatar, LogoCliente, Info, fechaCorta } from './ui.js?v=202612020800';
+import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612020900';
+import { vigentes, visiblePara, cumplimiento, evaluarEntrega, VENTANA_DIAS, saludProyecto, personasUnicas, mismaPersona } from './store.js?v=202612020900';
+import { I, Avatar, LogoCliente, Info, fechaCorta } from './ui.js?v=202612020900';
 const T_ENTREGA = 'Porcentaje de tareas que se cerraron en su fecha compromiso, de las que vencieron en el periodo. Una tarea Alta pesa 3, una Media 2 y una Baja 1. Si la fecha la movió el cliente o algo externo, cuenta la nueva; si la movimos nosotros, cuenta la original. Verde: 95 % o más · amarillo: 85 a 94 % · rojo: menos de 85 %.';
-import { Semaforo, NOMBRE_SALUD } from './archivero.js?v=202612020800';
+import { Semaforo, NOMBRE_SALUD } from './archivero.js?v=202612020900';
 
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
 const fmtDia = (iso) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(iso + 'T12:00:00')).replace('.', '');
@@ -18,7 +19,7 @@ export function Tablero({ ctx, pestana = 'enfoque' }) {
     const tema = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     return html`<div class="tablero tb-fm">
       <header class="cab-inicio"><div class="cab-dia"><h1>Cómo va Spark225</h1></div>${pestanas}</header>
-      <iframe class="fm-marco" src=${`./focusmap/?v=202612020800&tema=${tema}${ctx.enNube ? '' : '&demo=1'}`} title="Focus Map"></iframe>
+      <iframe class="fm-marco" src=${`./focusmap/?v=202612020900&tema=${tema}${ctx.enNube ? '' : '&demo=1'}`} title="Focus Map"></iframe>
       <a class="fm-abrir" href=${`./focusmap/?tema=${tema}${ctx.enNube ? '' : '&demo=1'}`} target="_blank" rel="noopener">${I('externo')}Abrir el Focus Map en pantalla completa</a>
     </div>`;
   }
@@ -31,7 +32,7 @@ export function Tablero({ ctx, pestana = 'enfoque' }) {
 function TableroEntregas({ ctx, pestanas }) {
   const { db, yo } = ctx;
   const hoy = hoyISO();
-  const [ventana, setVentana] = useState(VENTANA_DIAS);
+  const [ventana, setVentana] = useState(reglas().ventanaDias);
   const total = cumplimiento(() => true, hoy, ventana);
   const activos = db.clientes.filter((c) => !c.privado && (c.etapa || 'activo') === 'activo' && c.id !== 'interno');
   const porCliente = activos.map((c) => ({ c, cu: cumplimiento((a) => a.cliente === c.id, hoy, ventana) }))
@@ -63,7 +64,7 @@ function TableroEntregas({ ctx, pestanas }) {
         <div><dt>Vencen esta semana</dt><dd>${semana7.length}</dd></div>
         <div><dt>Clientes en riesgo</dt><dd class=${conteo.riesgo ? 'rojo' : ''}>${conteo.riesgo}<small> de ${activos.length}</small></dd></div>
       </dl>
-      <p class="tb-regla"><span class="sema s-bien"><i></i>95 % o más</span><span class="sema s-atencion"><i></i>85 a 94 %</span><span class="sema s-riesgo"><i></i>menos de 85 %</span><span class="tenue">Alta pesa 3, Media 2, Baja 1 · últimos ${ventana} días</span></p>
+      <p class="tb-regla"><span class="sema s-bien"><i></i>${reglas().metaATiempo} % o más</span><span class="sema s-atencion"><i></i>${reglas().umbralAtencion} a ${reglas().metaATiempo - 1} %</span><span class="sema s-riesgo"><i></i>menos de ${reglas().umbralAtencion} %</span><span class="tenue">Alta pesa 3, Media 2, Baja 1 · últimos ${ventana} días</span></p>
     </section>
 
     <div class="tb-rejilla">
@@ -172,7 +173,7 @@ function PorPrioridad({ abiertas, hoy }) {
 export function HighlightsSpark({ ctx }) {
   const { db, yo } = ctx;
   const hoy = hoyISO();
-  const total = cumplimiento(() => true, hoy, VENTANA_DIAS);
+  const total = cumplimiento(() => true, hoy, reglas().ventanaDias);
   const lunes = lunesDe(hoy);
   const visibles = vigentes().filter((a) => visiblePara(a, yo) && a.cliente !== 'personal');
   const cerradas = visibles.filter((a) => a.estatus === 'hecho' && (a.cerrada || '').slice(0, 10) >= lunes)

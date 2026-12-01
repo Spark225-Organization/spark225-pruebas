@@ -9,7 +9,7 @@ const DemoBanner = () => {
   const rol = r === "client" ? `cliente · ${laboratorioDemo().nombre}` : r === "disenador" ? "Paco (diseño)" : r === "interno" ? `${perfilInternoDemo().nombre} · ${perfilInternoDemo().rol.toLowerCase()}` : "administrador";
   return (
     // z-40: queda debajo de paneles y diálogos (z-50) para no tapar sus botones.
-    <div className="fixed bottom-20 left-4 z-40 md:bottom-10 flex items-center gap-3 rounded-full border border-border bg-card/95 py-1.5 pl-4 pr-1.5 text-xs shadow-card backdrop-blur">
+    <div className={`fixed bottom-20 left-4 z-40 md:bottom-6 ${r === "client" ? "" : "md:left-[17rem]"} flex items-center gap-3 rounded-full border border-border bg-card/95 py-1.5 pl-4 pr-1.5 text-xs shadow-card backdrop-blur`}>
       <span className="text-muted-foreground">
         Demo como <b className="text-foreground">{rol}</b> · datos ficticios
       </span>

@@ -1,8 +1,8 @@
 // Personaliza tu perfil: foto (subida, de Google o de Notion), color, nombre corto y puesto,
 // y cómo se ve tu Portal (tema, color de acento, tamaño y los highlights del Inicio).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { cambiarMiPerfil, prefsDe, guardarPrefs, esAdmin, refrescarPersonas } from './store.js?v=202612021200';
-import { I, Avatar } from './ui.js?v=202612021200';
+import { cambiarMiPerfil, prefsDe, guardarPrefs, esAdmin, refrescarPersonas } from './store.js?v=202612021300';
+import { I, Avatar } from './ui.js?v=202612021300';
 
 export const ACENTOS = [
   { id: 'spark', nombre: 'Spark225', color: '#E47739' },
@@ -61,21 +61,47 @@ export function EditarPerfil({ db, yo, tema, setTema, cerrar, toast, enNube }) {
   };
   const deGoogle = async () => {
     setOcupado('google');
-    const { fotoDeGoogle } = await import('./nube.js?v=202612021200');
+    const { fotoDeGoogle } = await import('./nube.js?v=202612021300');
     const url = await fotoDeGoogle().catch(() => null);
     setOcupado('');
     if (!url) return toast('Tu cuenta de Google no tiene foto');
     guardar({ foto: url }, 'Listo: usamos tu foto de Google');
   };
+  // Foto de presentación: la imagen de la página en Team de Notion (ícono o portada), recortada y guardada aquí.
+  // Si la página no tiene imagen, se usa la foto de la cuenta de Notion como antes.
+  const deTeam = async (persona) => {
+    const { colaborador } = await import('./nube.js?v=202612021300');
+    const r = await colaborador('notion_foto_team', persona ? { persona } : {});
+    if (!r?.ok) throw new Error(r?.error || 'No pude leer la página de Team');
+    if (!r.b64) return null;
+    const bin = atob(r.b64); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return reducirFoto(new Blob([bytes], { type: r.tipo }));
+  };
   const deNotion = async (todos) => {
     setOcupado(todos ? 'equipo' : 'notion');
-    const { fotosNotion } = await import('./nube.js?v=202612021200');
-    const r = await fotosNotion(todos).catch((e) => ({ ok: false, error: e.message }));
-    setOcupado('');
-    if (!r?.ok) return toast(r?.error || 'No pude traer la foto de Notion');
-    // La foto la guarda el servidor: se releen los perfiles para que se vea sin recargar.
-    if (r.actualizadas) { const { cargarTodo } = await import('./nube.js?v=202612021200'); const { perfiles } = await cargarTodo().catch(() => ({})); if (perfiles) refrescarPersonas(perfiles); }
-    toast(todos ? `Listo: ${r.actualizadas} ${r.actualizadas === 1 ? 'foto' : 'fotos'} del equipo` : r.actualizadas ? 'Listo: usamos tu foto de Notion' : 'Tu cuenta de Notion no tiene foto');
+    const nube = await import('./nube.js?v=202612021300');
+    try {
+      if (!todos) {
+        const f = await deTeam(null).catch(() => null);
+        if (f) { await guardar({ foto: f }, 'Listo: usamos tu foto de Team en Notion'); return; }
+        const r = await nube.fotosNotion(false).catch((e) => ({ ok: false, error: e.message }));
+        if (!r?.ok) return toast(r?.error || 'No pude traer la foto de Notion');
+        if (r.actualizadas) { const { perfiles } = await nube.cargarTodo().catch(() => ({})); if (perfiles) refrescarPersonas(perfiles); }
+        return toast(r.actualizadas ? 'Listo: usamos tu foto de Notion' : 'Ni tu página de Team ni tu cuenta de Notion tienen foto');
+      }
+      // Todo el equipo: solo a quien no tiene foto (no se pisa la que alguien eligió).
+      let n = 0;
+      for (const per of db.personas.filter((x) => !x.foto)) {
+        const f = await deTeam(per.id).catch(() => null);
+        if (f) { await nube.cambiarPerfilAdmin(per.id, { foto: f }); n++; }
+      }
+      const r = await nube.fotosNotion(true).catch(() => ({ actualizadas: 0 }));
+      n += r?.actualizadas || 0;
+      const { perfiles } = await nube.cargarTodo().catch(() => ({})); if (perfiles) refrescarPersonas(perfiles);
+      toast(`Listo: ${n} ${n === 1 ? 'foto' : 'fotos'} del equipo`);
+    } catch (e) { toast(e.message); }
+    finally { setOcupado(''); }
   };
   const pref = (cambios) => guardarPrefs(yo, cambios);
   const guardarTexto = () => {

@@ -34,6 +34,7 @@ const Planeacion = lazy(() => import("./pages/Planeacion"));
 const ClientPortal = lazy(() => import("./pages/ClientPortal"));
 const Calidad = lazy(() => import("./pages/Calidad"));
 const MisClientes = lazy(() => import("./pages/MisClientes"));
+const PorEntregar = lazy(() => import("./pages/PorEntregar"));
 const PanelAdmin = lazy(() => import("./pages/admin/PanelAdmin"));
 const PanelProgramador = lazy(() => import("./pages/admin/PanelProgramador"));
 
@@ -252,6 +253,14 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute permission="misClientes">
             <MisClientes />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/por-entregar"
+        element={
+          <ProtectedRoute permission="materials">
+            <PorEntregar />
           </ProtectedRoute>
         }
       />

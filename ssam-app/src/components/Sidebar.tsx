@@ -17,6 +17,7 @@ import {
   CalendarRange,
   FolderOpen,
   FilePlus2,
+  ListTodo,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export interface NavItem {
 // solo cuando hacen falta (catálogos y equipo).
 export const PRINCIPAL: NavItem[] = [
   { label: "Inicio", icon: LayoutDashboard, href: "/", permission: "dashboard" },
+  { label: "Por entregar", icon: ListTodo, href: "/por-entregar", permission: "materials" },
   { label: "Mis clientes", icon: FolderOpen, href: "/mis-clientes", permission: "misClientes" },
   { label: "Planeación", icon: CalendarRange, href: "/planeacion", permission: "planeacion" },
   { label: "Materiales", icon: Files, href: "/materials", permission: "materials", tambien: ["/kanban"] },

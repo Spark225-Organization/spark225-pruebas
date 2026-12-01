@@ -1,39 +1,39 @@
 import { html, render, useState, useEffect, useRef, useCallback, useErrorBoundary } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612020610';
+import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612020700';
 import {
   store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar, tienePoder, conPoderes, ponerSoloLectura,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo } from './store.js?v=202612020610';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612020610';
-import { CajonActividad, HojaMotivo } from './actividad.js?v=202612020610';
-import { AltaRapida } from './mecha.js?v=202612020610';
-import { Inicio } from './vistas.js?v=202612020610';
-import { Pipeline, HojaMinuta } from './pipeline.js?v=202612020610';
-import { Archivero, DetalleCliente } from './archivero.js?v=202612020610';
-import { Tablero } from './tablero.js?v=202612020610';
-import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612020610';
-import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612020610';
-import { RecursosHumanos, areaDe } from './rh.js?v=202612020610';
-import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612020610';
-import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612020610';
-import { Chat } from './chat.js?v=202612020610';
-import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612020610';
-import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612020610';
-import { FranjaModo, FranjaVerComo, FranjaAnuncio, PantallaMantenimiento, PanelAdmin, PanelProgramador } from './admin.js?v=202612020610';
-import { Bienvenida as Conexiones } from './bienvenida.js?v=202612020610';
-import { Instalar } from './instalar.js?v=202612020610';
-import { notificar, activarPush } from './avisos.js?v=202612020610';
-import { Bienvenida, Recorrido } from './tour.js?v=202612020610';
-import { useArrastre } from './arrastre.js?v=202612020610';
-import { Galeria } from './widgets.js?v=202612020610';
-import { ListaReportes, EditorReporte } from './reportes.js?v=202612020610';
-import { Ayuda } from './ayuda.js?v=202612020610';
-import { InicioPortal } from './inicio-portal.js?v=202612020610';
-import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612020610';
-import { MiTrabajo } from './mi-trabajo.js?v=202612020610';
-import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612020610';
-import { RevisionMinuta } from './minuta-revision.js?v=202612020610';
-import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612020610';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE } from './store.js?v=202612020700';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612020700';
+import { CajonActividad, HojaMotivo } from './actividad.js?v=202612020700';
+import { AltaRapida } from './mecha.js?v=202612020700';
+import { Inicio } from './vistas.js?v=202612020700';
+import { Pipeline, HojaMinuta } from './pipeline.js?v=202612020700';
+import { Archivero, DetalleCliente } from './archivero.js?v=202612020700';
+import { Tablero } from './tablero.js?v=202612020700';
+import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612020700';
+import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612020700';
+import { RecursosHumanos, areaDe } from './rh.js?v=202612020700';
+import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612020700';
+import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612020700';
+import { Chat } from './chat.js?v=202612020700';
+import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612020700';
+import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612020700';
+import { FranjaModo, FranjaVerComo, FranjaAnuncio, PantallaMantenimiento, PanelAdmin, PanelProgramador } from './admin.js?v=202612020700';
+import { Bienvenida as Conexiones } from './bienvenida.js?v=202612020700';
+import { Instalar } from './instalar.js?v=202612020700';
+import { notificar, activarPush } from './avisos.js?v=202612020700';
+import { Bienvenida, Recorrido } from './tour.js?v=202612020700';
+import { useArrastre } from './arrastre.js?v=202612020700';
+import { Galeria } from './widgets.js?v=202612020700';
+import { ListaReportes, EditorReporte } from './reportes.js?v=202612020700';
+import { Ayuda } from './ayuda.js?v=202612020700';
+import { InicioPortal } from './inicio-portal.js?v=202612020700';
+import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612020700';
+import { MiTrabajo } from './mi-trabajo.js?v=202612020700';
+import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612020700';
+import { RevisionMinuta } from './minuta-revision.js?v=202612020700';
+import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612020700';
 
 function useStore() {
   const [, set] = useState(0);
@@ -90,6 +90,7 @@ function App() {
   const [modoGuardado, setModoGuardado] = useState(() => leerLocal('ssam-modo', ''));
   // «Ver como» (Fase A1): guarda quién es en realidad; mientras, el Portal se ve como la otra persona y en solo lectura.
   const [viendoComo, setViendoComo] = useState(null);
+  const [rolPrevia, setRolPrevia] = useState(null);
   const [fecha, setFecha] = useState(hoyISO());
   const [cajon, setCajon] = useState(null);
   const [menu, setMenu] = useState(null);
@@ -223,6 +224,7 @@ function App() {
       ponerSoloLectura(false); location.hash = '#/admin'; setTimeout(() => location.reload(), 50); // al recargar se descarta todo lo que se haya movido en pantalla
     },
     // Todo lo que se haga con poderes queda en la bitácora (la base solo acepta registros de quien los tiene).
+    rolPrevia: modoGuardado === 'programador' ? rolPrevia : null, setRolPrevia,
     registrar: (accion, extra = {}) => { const real = viendoComo || yo; if (fase === 'nube' && conPoderes(real)) registrarAuditoria(real, { accion, ...extra }).catch(() => {}); },
     cambiarModo: (m) => {
       const antes = modoGuardado && tienePoder(yo, modoGuardado) ? modoGuardado : null;
@@ -278,7 +280,9 @@ function App() {
 
   const yoP = db.personas.find((p) => p.id === yo);
   const prefsYo = prefsDe(yo);
-  aplicarInterfaz(prefsYo); // barato e idempotente; aquí no puede ir un hook (hay returns antes). Incluye el menú abajo o a un lado.
+  const uiTema = uiActiva(ctx.modo).tema;
+  aplicarInterfaz({ ...prefsYo, densidad: prefsYo.densidad || uiTema.densidad });
+  aplicarTema(uiTema); // barato e idempotente; aquí no puede ir un hook (hay returns antes). Incluye el menú abajo o a un lado.
   const misAvisos = db.avisos.filter((n) => n.para === yo);
   const sinLeer = misAvisos.filter((n) => !n.leido).length;
   const arrastrandoAlgo = !!arr && !arr.datos?.nodo;
@@ -677,4 +681,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   let recargado = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; location.reload(); } });
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {}));
+}
+
+// Tema del Modo programador (Fase P1): acento, color del menú y ancho. Solo toca variables CSS.
+function aplicarTema(t) {
+  const r = document.documentElement.style;
+  const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
+  const acento = hex(t.acento, TEMA_BASE.acento), fondo = hex(t.menuFondo, TEMA_BASE.menuFondo);
+  r.setProperty('--naranja', acento);
+  r.setProperty('--marino', fondo);
+  r.setProperty('--marino-2', `color-mix(in srgb, ${fondo} 88%, #fff)`);
+  r.setProperty('--marino-3', `color-mix(in srgb, ${fondo} 78%, #fff)`);
+  r.setProperty('--ml-ancho', Math.min(320, Math.max(200, Number(t.menuAncho) || 236)) + 'px');
 }

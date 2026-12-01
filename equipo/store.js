@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020610';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020700';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020610';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020700';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -547,13 +547,13 @@ async function subirAhora() {
     const k = col + ':' + d.id; vistos.add(k);
     // 'equipo' lo llena Notion (Team y la capa privada, con su visible_para). Desde el Portal solo se suben
     // los documentos de administración; así nunca se reescribe la visibilidad de algo privado.
-    if (col === 'equipo' && !EQUIPO_EDITABLE.has(d.id)) continue;
+    if (col === 'equipo' && !equipoEditable(d.id)) continue;
     const s = JSON.stringify(d);
     if (foto.get(k) !== s) filas.push({ coleccion: col, id: d.id, datos: d, visible_para: visibleParaDoc(col, d), borrado: false, _k: k, _s: s });
   }
   for (const [k, s] of foto) {
     const [col, ...r] = k.split(':');
-    if (!vistos.has(k) && !SIN_BORRADO.has(col) && !(col === 'equipo' && !EQUIPO_EDITABLE.has(r.join(':')))) { const d = JSON.parse(s); filas.push({ coleccion: col, id: r.join(':'), datos: d, visible_para: visibleParaDoc(col, d), borrado: true, _k: k, _s: null }); }
+    if (!vistos.has(k) && !SIN_BORRADO.has(col) && !(col === 'equipo' && !equipoEditable(r.join(':')))) { const d = JSON.parse(s); filas.push({ coleccion: col, id: r.join(':'), datos: d, visible_para: visibleParaDoc(col, d), borrado: true, _k: k, _s: null }); }
   }
   const aj = JSON.stringify(ajustesPropios());
   nube.pendientes = filas.length + (aj !== fotoAjustes ? 1 : 0);
@@ -1009,6 +1009,8 @@ export const conPoderes = (uId) => tienePoder(uId, 'administrador') || tienePode
 
 // ---------- Contenido y operación (Fase A2) ----------
 const EQUIPO_EDITABLE = new Set(['anuncio', 'mantenimiento', 'config']);
+// Los 'ui-' (menú y tema del Modo programador) también se suben; la base exige poder de programador (SQL 29).
+function equipoEditable(id) { return EQUIPO_EDITABLE.has(id) || String(id).startsWith('ui-'); }
 const docEquipo = (id) => (estado.equipo || []).find((d) => d.id === id) || null;
 function ponerDocEquipo(id, datos) {
   estado.equipo = [...(estado.equipo || []).filter((d) => d.id !== id), { ...datos, id }];
@@ -1055,4 +1057,65 @@ export function reabrirMinuta(mid, uId) {
   const m = estado.minutas.find((x) => x.id === mid); if (!m || !esAdmin(uId)) return { ok: false };
   m.archivada = null; m.revision = { ...(m.revision || {}), estado: 'borrador', reabiertaPor: uId, reabierta: ahora() };
   estado.minutas = [...estado.minutas]; guardar(); return { ok: true };
+}
+
+
+// ---------- Modo programador · Fase P1: menú y tema sin código ----------
+// Tres piezas en la colección 'equipo': ui-borrador (lo que se edita y se ve en vista previa),
+// ui-publicado (lo que ve todo el equipo) y ui-v-… (una copia por cada versión publicada).
+export const MENU_BASE = [
+  { id: 'inicio', etq: 'Inicio', href: '#/', ico: 'inicio' },
+  { id: 'mi', etq: 'Mi página', href: '#/mi', ico: 'persona' },
+  { id: 'enfoque', etq: 'Focus Map', href: '#/tablero/enfoque', ico: 'foco' },
+  { id: 'clientes', etq: 'Clientes', href: '#/clientes', ico: 'clientes' },
+  { id: 'proyectos', etq: 'Proyectos', href: '#/proyectos', ico: 'proyectos' },
+  { id: 'pipeline', etq: 'Pipeline', href: '#/pipeline', ico: 'columnas' },
+  { id: 'reportes', etq: 'Reportes', href: '#/reportes', ico: 'documento' },
+  { id: 'areas', etq: 'Áreas', grupo: true },
+  { id: 'consulta', etq: 'Consulta', grupo: true },
+];
+export const TEMA_BASE = { acento: '#E8743B', menuFondo: '#0F1A2A', nombre: 'Spark225', subtitulo: 'Portal de colaboradores', logo: '', menuAncho: 236, densidad: 'comoda' };
+const limpio = (x) => JSON.parse(JSON.stringify(x));
+// Une lo guardado con la base: lo nuevo del código aparece aunque la versión guardada sea vieja.
+export function normalizarUI(u) {
+  const guard = u?.menu || [];
+  const base = MENU_BASE.map((b) => ({ ...b, ...(guard.find((g) => g.id === b.id) || {}), href: b.href, grupo: b.grupo }));
+  const orden = guard.map((g) => g.id);
+  const extras = guard.filter((g) => g.id.startsWith('l-'));
+  const todos = [...base, ...extras].sort((a, b) => { const ia = orden.indexOf(a.id), ib = orden.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+  return { menu: todos.map((m) => ({ roles: 'todos', oculto: false, ...m })), tema: { ...TEMA_BASE, ...(u?.tema || {}) } };
+}
+export const uiPublicado = () => docEquipo('ui-publicado');
+export const uiBorrador = () => docEquipo('ui-borrador');
+// La que se aplica: en modo programador, el borrador (vista previa); para los demás, lo publicado.
+export function uiActiva(modo) { return normalizarUI(modo === 'programador' ? (uiBorrador() || uiPublicado()) : uiPublicado()); }
+export const borradorPendiente = () => { const b = uiBorrador(); if (!b) return false; const p = uiPublicado(); return JSON.stringify(normalizarUI(b)) !== JSON.stringify(normalizarUI(p)); };
+export function guardarBorradorUI(ui, uId) {
+  if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
+  const n = normalizarUI(ui);
+  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: n.menu.map(({ href, grupo, ...m }) => (m.id.startsWith('l-') ? { ...m, href } : m)), tema: n.tema, editado: ahora(), por: uId });
+  return { ok: true };
+}
+export const versionesUI = () => (estado.equipo || []).filter((d) => String(d.id).startsWith('ui-v-')).sort((a, b) => (b.publicado || '').localeCompare(a.publicado || ''));
+export function publicarUI(nota, uId) {
+  if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
+  const b = uiBorrador(); if (!b) return { ok: false, motivo: 'No hay borrador.' };
+  const num = versionesUI().length + 1;
+  const datos = { menu: limpio(b.menu || []), tema: limpio(b.tema || {}), version: num, publicado: ahora(), por: uId, nota: nota || '' };
+  ponerDocEquipo('ui-v-' + String(num).padStart(4, '0'), { ...datos, id: 'ui-v-' + String(num).padStart(4, '0') });
+  ponerDocEquipo('ui-publicado', { ...datos, id: 'ui-publicado' });
+  return { ok: true, version: num };
+}
+// Lleva una versión al borrador para revisarla en vista previa; se vuelve real al publicar.
+export function restaurarVersionUI(id, uId) {
+  if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
+  const v = docEquipo(id); if (!v) return { ok: false, motivo: 'No existe esa versión.' };
+  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: limpio(v.menu || []), tema: limpio(v.tema || {}), editado: ahora(), por: uId, desde: v.version });
+  return { ok: true };
+}
+export function descartarBorradorUI(uId) {
+  if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
+  const p = uiPublicado();
+  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: limpio(p?.menu || []), tema: limpio(p?.tema || {}), editado: ahora(), por: uId });
+  return { ok: true };
 }

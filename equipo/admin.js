@@ -2,13 +2,14 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020610';
+import { I, Avatar } from './ui.js?v=202612020700';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
-  cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo } from './store.js?v=202612020610';
-import { hoyISO, sumarDias } from './datos.js?v=202612020610';
-import { EditorObjetivos } from './inicio-portal.js?v=202612020610';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612020610';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020610';
+  cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE } from './store.js?v=202612020700';
+import { hoyISO, sumarDias } from './datos.js?v=202612020700';
+import { EditorObjetivos } from './inicio-portal.js?v=202612020700';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612020700';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020700';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -381,9 +382,79 @@ export function PanelProgramador({ ctx }) {
   if (!tienePoder(ctx.yo, 'programador')) return html`<p class="pt-vacio">Esta sección es solo para quien tiene el modo programador.</p>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Modo programador</h1><span class="sub">Cambia el Portal sin código · borrador, vista previa, publicar y versiones</span></div></header>
     <div class="pd-grid">
-      <${Seccion} ico="menu" t="Menú y tema" d="Ordenar, renombrar y ocultar el menú por rol; colores, logo y densidad con vista previa." fase="Fase P1" />
       <${Seccion} ico="cuadricula" t="Bloques y páginas" d="Inicio, Mi página y áreas con bloques que se arrastran; páginas nuevas con texto, enlaces, embebidos y listas." fase="Fase P2" />
       <${Seccion} ico="documento" t="Textos y reglas" d="Diccionario de textos de la interfaz y umbrales: 21 días, meta 95 %, semáforo, 24 h y 60 días." fase="Fase P3" />
     </div>
+    <${MenuYTema} ctx=${ctx} />
     <${Bitacora} ctx=${ctx} filtroAccion="programador" />`;
 }
+
+// ---------- Fase P1 · Menú y tema (borrador con vista previa, publicar y versiones) ----------
+const PALETA_ACENTO = ['#E8743B', '#F5C245', '#E4572E', '#2F80ED', '#27AE60', '#8E5CD9'];
+const PALETA_MENU = ['#0F1A2A', '#1E2430', '#4E5964', '#13293D', '#2B1E3A', '#14302A'];
+function MenuYTema({ ctx }) {
+  const { yo, toast, db } = ctx;
+  const ui = uiActiva('programador');
+  const [enlace, setEnlace] = useState({ etq: '', href: '' });
+  const [nota, setNota] = useState('');
+  const pendiente = borradorPendiente();
+  const pub = uiPublicado();
+  const versiones = versionesUI();
+  const poner = (cambio) => { const r = guardarBorradorUI({ ...ui, ...cambio }, yo); if (!r.ok) toast(r.motivo); };
+  const setItem = (id, k, v) => poner({ menu: ui.menu.map((m) => (m.id === id ? { ...m, [k]: v } : m)) });
+  const mover = (i, d) => { const l = [...ui.menu]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; poner({ menu: l }); };
+  const setTema = (k, v) => poner({ tema: { ...ui.tema, [k]: v } });
+  const publicar = () => {
+    const r = publicarUI(nota.trim(), yo); if (!r.ok) return toast(r.motivo);
+    ctx.registrar('programador: publicó menú y tema', { objeto: 'versión ' + r.version, antes: pub ? { menu: pub.menu, tema: pub.tema } : null, despues: { menu: ui.menu, tema: ui.tema }, motivo: nota.trim() || null });
+    setNota(''); toast('Publicado: versión ' + r.version);
+  };
+  const arrastre = { desde: null };
+  return html`<section class="pt-panel pg-cust"><h2 class="pt-h">Menú y tema
+      <span class=${'pd-tag' + (pendiente ? ' rojo' : '')}>${pendiente ? 'borrador sin publicar' : 'igual a lo publicado'}</span></h2>
+    <p class="pt-nota">Lo que cambias aquí ya lo ves en tu Portal (menú de la izquierda, colores); el resto del equipo lo ve hasta que das «Publicar».</p>
+    <div class="pd-filtros"><span>Vista previa como</span>
+      <div class="segmentado chico">${[[null, 'Mi rol'], ['admin', 'Administrador'], ['colaborador', 'Colaborador']].map(([k, t]) => html`<button key=${t} aria-pressed=${(ctx.rolPrevia || null) === k} onClick=${() => ctx.setRolPrevia(k)}>${t}</button>`)}</div></div>
+
+    <h3 class="pg-h3">Menú</h3>
+    <div class="pg-menu" role="list">${ui.menu.map((m, i) => html`<div key=${m.id} role="listitem" class=${'pg-it' + (m.oculto ? ' oculto' : '') + (m.grupo ? ' grupo' : '')} draggable="true"
+        onDragStart=${() => { arrastre.desde = i; }} onDragOver=${(e) => e.preventDefault()} onDrop=${() => { if (arrastre.desde == null || arrastre.desde === i) return; const l = [...ui.menu]; const [x] = l.splice(arrastre.desde, 1); l.splice(i, 0, x); poner({ menu: l }); }}>
+      <span class="pg-asa" aria-hidden="true">⋮⋮</span>
+      <input class="control chico" aria-label=${'Nombre de ' + m.etq} value=${m.etq} onChange=${(e) => setItem(m.id, 'etq', e.target.value.trim() || MENU_ETQ(m))} />
+      <small class="tenue">${m.grupo ? 'sección' : m.id.startsWith('l-') ? m.href : m.href}</small>
+      <select class="control chico" aria-label="Quién lo ve" value=${m.roles || 'todos'} onChange=${(e) => setItem(m.id, 'roles', e.target.value)}><option value="todos">Todos</option><option value="admin">Solo administradores</option></select>
+      <label class="pg-chk"><input type="checkbox" checked=${!m.oculto} disabled=${m.id === 'inicio'} onChange=${(e) => setItem(m.id, 'oculto', !e.target.checked)} />Visible</label>
+      <button class="icon-btn" aria-label="Subir" disabled=${i === 0} onClick=${() => mover(i, -1)}>↑</button>
+      <button class="icon-btn" aria-label="Bajar" disabled=${i === ui.menu.length - 1} onClick=${() => mover(i, 1)}>↓</button>
+      ${m.id.startsWith('l-') && html`<button class="icon-btn peligro" aria-label=${'Quitar ' + m.etq} onClick=${() => poner({ menu: ui.menu.filter((x) => x.id !== m.id) })}>${I('x')}</button>`}
+    </div>`)}</div>
+    <div class="pd-filtros"><input class="control chico" placeholder="Nombre del enlace" value=${enlace.etq} onInput=${(e) => setEnlace({ ...enlace, etq: e.target.value })} />
+      <input class="control chico pd-ancho" placeholder="https://…" value=${enlace.href} onInput=${(e) => setEnlace({ ...enlace, href: e.target.value })} />
+      <button class="btn chico" disabled=${!enlace.etq.trim() || !/^https:\/\//.test(enlace.href.trim())} onClick=${() => { poner({ menu: [...ui.menu, { id: 'l-' + Date.now().toString(36), etq: enlace.etq.trim(), href: enlace.href.trim(), roles: 'todos', oculto: false }] }); setEnlace({ etq: '', href: '' }); }}>Agregar enlace al menú</button></div>
+    <p class="pt-nota">Arrastra para ordenar. «Inicio» no se puede ocultar. Las secciones Áreas y Consulta se mueven completas.</p>
+
+    <h3 class="pg-h3">Tema</h3>
+    <div class="pg-tema">
+      <div><span class="pg-lbl">Color de acento</span><div class="pg-sw">${PALETA_ACENTO.map((c) => html`<button key=${c} style=${'background:' + c} aria-label=${'Acento ' + c} aria-pressed=${ui.tema.acento.toLowerCase() === c.toLowerCase()} onClick=${() => setTema('acento', c)}></button>`)}
+        <input type="color" aria-label="Otro color de acento" value=${ui.tema.acento} onChange=${(e) => setTema('acento', e.target.value)} /></div></div>
+      <div><span class="pg-lbl">Fondo del menú</span><div class="pg-sw">${PALETA_MENU.map((c) => html`<button key=${c} style=${'background:' + c} aria-label=${'Menú ' + c} aria-pressed=${ui.tema.menuFondo.toLowerCase() === c.toLowerCase()} onClick=${() => setTema('menuFondo', c)}></button>`)}
+        <input type="color" aria-label="Otro color de menú" value=${ui.tema.menuFondo} onChange=${(e) => setTema('menuFondo', e.target.value)} /></div></div>
+      <label class="ob-campo"><span>Nombre</span><input class="control" value=${ui.tema.nombre} onChange=${(e) => setTema('nombre', e.target.value.trim() || TEMA_BASE.nombre)} /></label>
+      <label class="ob-campo"><span>Subtítulo</span><input class="control" value=${ui.tema.subtitulo} onChange=${(e) => setTema('subtitulo', e.target.value.trim())} /></label>
+      <label class="ob-campo"><span>Logo (enlace https a una imagen cuadrada; vacío = el de Spark)</span><input class="control" value=${ui.tema.logo} onChange=${(e) => { const v = e.target.value.trim(); if (v && !/^https:\/\//.test(v)) return toast('El logo debe ser un enlace https'); setTema('logo', v); }} /></label>
+      <label class="ob-campo"><span>Ancho del menú · ${ui.tema.menuAncho} px</span><input type="range" min="200" max="320" step="4" value=${ui.tema.menuAncho} onInput=${(e) => setTema('menuAncho', Number(e.target.value))} /></label>
+      <div><span class="pg-lbl">Densidad por defecto (cada quien puede cambiar la suya)</span><div class="segmentado chico">${[['comoda', 'Cómoda'], ['compacta', 'Compacta']].map(([k, t]) => html`<button key=${k} aria-pressed=${ui.tema.densidad === k} onClick=${() => setTema('densidad', k)}>${t}</button>`)}</div></div>
+    </div>
+
+    <div class="pd-guardar"><input class="control chico pd-ancho" placeholder="Qué cambió (opcional, queda en la versión)" value=${nota} onInput=${(e) => setNota(e.target.value)} />
+      <button class="btn chico" disabled=${!pendiente} onClick=${() => { if (!confirm('¿Descartar el borrador y volver a lo publicado?')) return; descartarBorradorUI(yo); ctx.registrar('programador: descartó el borrador'); toast('Borrador descartado'); }}>Descartar</button>
+      <button class="btn chico prim" disabled=${!pendiente} onClick=${publicar}>Publicar</button></div>
+  </section>
+  <section class="pt-panel"><h2 class="pt-h">Versiones <span class="num">${versiones.length}</span></h2>
+    ${!versiones.length ? html`<p class="pt-vacio">Aún no hay versiones publicadas. Hasta entonces todos ven el menú y el tema de siempre.</p>`
+      : html`<div class="pd-tabla">${versiones.slice(0, 20).map((v) => html`<div key=${v.id} class="pd-fila"><span class="pd-n"><span><b>Versión ${v.version}${pub?.version === v.version ? ' · publicada' : ''}</b>
+          <small>${new Date(v.publicado).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${db.personas.find((p) => p.id === v.por)?.corto || ''}${v.nota ? ' · ' + v.nota : ''}</small></span></span>
+        <span class="pd-acc"><button class="btn chico" onClick=${() => { restaurarVersionUI(v.id, yo); ctx.registrar('programador: llevó una versión al borrador', { objeto: 'versión ' + v.version }); toast('Versión ' + v.version + ' en el borrador: revísala y publica'); }}>Llevar al borrador</button></span></div>`)}</div>`}
+  </section>`;
+}
+const MENU_ETQ = (m) => ({ inicio: 'Inicio', mi: 'Mi página', enfoque: 'Focus Map', clientes: 'Clientes', proyectos: 'Proyectos', pipeline: 'Pipeline', reportes: 'Reportes', areas: 'Áreas', consulta: 'Consulta' }[m.id] || m.etq);

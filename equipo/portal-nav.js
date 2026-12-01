@@ -1,10 +1,10 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020610';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612020610';
-import { hoyISO } from './datos.js?v=202612020610';
-import { Interruptores, MODOS } from './admin.js?v=202612020610';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020700';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva } from './store.js?v=202612020700';
+import { hoyISO } from './datos.js?v=202612020700';
+import { Interruptores, MODOS } from './admin.js?v=202612020700';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -21,25 +21,30 @@ const NOTION = {
   wiki: 'https://app.notion.com/p/c2984bcb63c7494d9eb22f1c05589d6e', // Spark225 Home mientras no exista una página «Wiki»
 };
 
+const ACTIVO = {
+  inicio: (v) => v === 'dia', mi: (v) => v === 'mi', enfoque: (v) => v === 'tablero', clientes: (v) => v === 'clientes' || v === 'cliente',
+  proyectos: (v) => v === 'proyectos' || v === 'proyecto', pipeline: (v) => v === 'pipeline', reportes: (v) => v === 'reportes' || v === 'reporte',
+};
+
 export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) {
   const [base, setBase] = useState(['tareas', 'minutas', 'riesgos', 'base'].includes(vista));
   const it = (href, ico, txt, activo) => html`<a href=${href} class="ml-it" aria-current=${activo ? 'page' : null}>${I(ico)}<span>${txt}</span></a>`;
   const area = ruta.startsWith('/area/') ? ruta.split('/')[2] : null;
+  // Menú del Modo programador: orden, nombres, ocultos y por rol (en modo programador se ve el borrador).
+  const ui = uiActiva(ctx.modo);
+  const comoAdmin = ctx.rolPrevia ? ctx.rolPrevia === 'admin' : esAdmin(ctx.yo);
+  const bloques = [];
+  ui.menu.filter((m) => !m.oculto && (m.roles !== 'admin' || comoAdmin)).forEach((m) => {
+    if (m.grupo) bloques.push(m);
+    else if (bloques.length && !bloques[bloques.length - 1].grupo) bloques[bloques.length - 1].items.push(m);
+    else bloques.push({ items: [m] });
+  });
   return html`<nav class="menu-lateral" aria-label="Principal">
-    <a class="ml-logo" href="#/" aria-label="Inicio"><img src="./icons/iso.png" alt="" /><span>Spark225<small>Portal de colaboradores</small></span></a>
+    <a class="ml-logo" href="#/" aria-label="Inicio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>${ui.tema.subtitulo}</small></span></a>
     <button class="ml-nueva" onClick=${nuevaTarea}>${I('mas')}<span>Nueva tarea</span></button>
-    <div class="ml-grupo">
-      ${it('#/', 'inicio', 'Inicio', vista === 'dia')}
-      ${it('#/mi', 'persona', 'Mi página', vista === 'mi')}
-      ${it('#/tablero/enfoque', 'foco', 'Focus Map', vista === 'tablero')}
-      ${it('#/clientes', 'clientes', 'Clientes', vista === 'clientes' || vista === 'cliente')}
-      ${it('#/proyectos', 'proyectos', 'Proyectos', vista === 'proyectos' || vista === 'proyecto')}
-      ${it('#/pipeline', 'columnas', 'Pipeline', vista === 'pipeline')}
-      ${it('#/reportes', 'documento', 'Reportes', vista === 'reportes' || vista === 'reporte')}
-    </div>
-    <p class="ml-etq">Áreas</p>
-    <div class="ml-grupo">${AREAS_PORTAL.map((a) => html`<a key=${a.id} href=${'#/area/' + a.id} class="ml-it ml-area" aria-current=${area === a.id ? 'page' : null}><span>${a.nombre}</span></a>`)}</div>
-    <p class="ml-etq">Consulta</p>
+    ${bloques.map((b) => b.grupo ? (b.id === 'areas' ? html`<p class="ml-etq">${b.etq}</p>
+    <div class="ml-grupo">${AREAS_PORTAL.map((a) => html`<a key=${a.id} href=${'#/area/' + a.id} class="ml-it ml-area" aria-current=${area === a.id ? 'page' : null}><span>${a.nombre}</span></a>`)}</div>`
+      : html`<p class="ml-etq">${b.etq}</p>
     <div class="ml-grupo">
       <button class="ml-it" aria-expanded=${base} onClick=${() => setBase(!base)}>${I('carpeta')}<span>Base de conocimiento</span>${I('flecha', base ? 'rot-90n' : 'rot-180')}</button>
       ${base && html`<div class="ml-sub">
@@ -50,7 +55,10 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
         <a href=${NOTION.entregables} target="_blank" rel="noopener" class="ml-it">Master Entregables${I('externo')}</a>
         <a href=${NOTION.wiki} target="_blank" rel="noopener" class="ml-it">Wiki${I('externo')}</a>
       </div>`}
-    </div>
+    </div>`)
+      : html`<div class="ml-grupo">${b.items.map((m) => m.id.startsWith('l-')
+        ? html`<a key=${m.id} href=${m.href} target="_blank" rel="noopener" class="ml-it">${I('externo')}<span>${m.etq}</span></a>`
+        : it(m.href, m.ico, m.etq, ACTIVO[m.id]?.(vista)))}</div>`)}
     ${ctx.modo && html`<a class="ml-it ml-panel" href=${MODOS[ctx.modo].ruta} aria-current=${vista === (ctx.modo === 'administrador' ? 'admin' : 'programador') ? 'page' : null}>${I(MODOS[ctx.modo].ico)}<span>${ctx.modo === 'administrador' ? 'Panel de administrador' : 'Panel de programador'}</span></a>`}
     <${Interruptores} ctx=${ctx} />
     <button class="ml-yo" onClick=${abrirPerfil}><${Avatar} p=${yoP} /><span><b>${yoP?.nombre || ''}</b><small>${esAdmin(ctx.yo) ? 'Administrador' : 'Colaborador'}${yoP?.puesto ? ' · ' + yoP.puesto : ''}</small></span></button>

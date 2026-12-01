@@ -1,8 +1,8 @@
 // Personaliza tu perfil: foto (subida, de Google o de Notion), color, nombre corto y puesto,
 // y cómo se ve tu Portal (tema, color de acento, tamaño y los highlights del Inicio).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { cambiarMiPerfil, prefsDe, guardarPrefs, esAdmin } from './store.js?v=202612021100';
-import { I, Avatar } from './ui.js?v=202612021100';
+import { cambiarMiPerfil, prefsDe, guardarPrefs, esAdmin, refrescarPersonas } from './store.js?v=202612021200';
+import { I, Avatar } from './ui.js?v=202612021200';
 
 export const ACENTOS = [
   { id: 'spark', nombre: 'Spark225', color: '#E47739' },
@@ -61,7 +61,7 @@ export function EditarPerfil({ db, yo, tema, setTema, cerrar, toast, enNube }) {
   };
   const deGoogle = async () => {
     setOcupado('google');
-    const { fotoDeGoogle } = await import('./nube.js?v=202612021100');
+    const { fotoDeGoogle } = await import('./nube.js?v=202612021200');
     const url = await fotoDeGoogle().catch(() => null);
     setOcupado('');
     if (!url) return toast('Tu cuenta de Google no tiene foto');
@@ -69,10 +69,12 @@ export function EditarPerfil({ db, yo, tema, setTema, cerrar, toast, enNube }) {
   };
   const deNotion = async (todos) => {
     setOcupado(todos ? 'equipo' : 'notion');
-    const { fotosNotion } = await import('./nube.js?v=202612021100');
+    const { fotosNotion } = await import('./nube.js?v=202612021200');
     const r = await fotosNotion(todos).catch((e) => ({ ok: false, error: e.message }));
     setOcupado('');
     if (!r?.ok) return toast(r?.error || 'No pude traer la foto de Notion');
+    // La foto la guarda el servidor: se releen los perfiles para que se vea sin recargar.
+    if (r.actualizadas) { const { cargarTodo } = await import('./nube.js?v=202612021200'); const { perfiles } = await cargarTodo().catch(() => ({})); if (perfiles) refrescarPersonas(perfiles); }
     toast(todos ? `Listo: ${r.actualizadas} ${r.actualizadas === 1 ? 'foto' : 'fotos'} del equipo` : r.actualizadas ? 'Listo: usamos tu foto de Notion' : 'Tu cuenta de Notion no tiene foto');
   };
   const pref = (cambios) => guardarPrefs(yo, cambios);

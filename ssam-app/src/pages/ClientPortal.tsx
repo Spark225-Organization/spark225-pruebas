@@ -4,6 +4,7 @@
 // (por revisar → en desarrollo → aprobados → por producirse → entregados),
 // tabla de materiales con búsqueda y filtros, y abajo sus productos con sus
 // indicaciones médicas y las próximas entregas.
+import { useConfigActiva } from "@/lib/config";
 import { estadoPlazo, TONO_PLAZO } from "@/lib/plazos";
 import { RecordatorioPlazos } from "@/components/portal/RecordatorioPlazos";
 import { useMemo, useState } from "react";
@@ -59,6 +60,7 @@ type Vista = "lista" | "tablero" | "tiempo";
 const fechaCorta = (f?: string | null) => (f ? formatDate(f) : "—");
 
 const ClientPortal = () => {
+  useConfigActiva();
   const { user } = useAuth();
   const data = useOperacion();
   const [vista, setVista] = useState<Vista>("lista");

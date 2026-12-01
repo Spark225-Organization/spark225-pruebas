@@ -2,6 +2,7 @@
 // días, en qué etapa y de quién depende), acciones en grupo con motivo,
 // decisiones del cliente que se pueden reabrir sin borrar la original, y la
 // papelera (restaurar o borrar para siempre).
+import { useConfigActiva } from "@/lib/config";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -39,6 +40,7 @@ export default function MaterialesAdmin() {
 }
 
 function Activos() {
+  useConfigActiva();
   const { registrar } = usePoderes();
   const pulso = usePulso();
   const [d, setD] = useState<Datos | null>(null);

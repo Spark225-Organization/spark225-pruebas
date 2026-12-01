@@ -1,3 +1,4 @@
+import { useConfigActiva } from "@/lib/config";
 import React, { Suspense } from "react";
 import { Sidebar } from "./Sidebar";
 import { Bell, Search, LogOut } from "lucide-react";
@@ -31,6 +32,7 @@ interface AppLayoutProps {
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
+  useConfigActiva();
   const { user, signOut } = useAuth();
 
   // Arranca la suscripción Realtime única (viva mientras hay sesión).

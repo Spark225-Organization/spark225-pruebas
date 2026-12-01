@@ -1,5 +1,6 @@
 // «¿Cómo quedó?» en el inicio del cliente (Bloque 4): lo que ya aprobó o recibió
 // y aún no califica. Un toque en las estrellas abre la calificación.
+import { useConfigActiva } from "@/lib/config";
 import { useEffect, useState } from "react";
 import type { Material } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth";
@@ -12,6 +13,7 @@ import { tx } from "@/lib/configBase";
 export const calificable = (m: Material) => ["aprobado", "producir", "entregado"].includes(momento(m));
 
 export function PorCalificar({ materiales }: { materiales: Material[] }) {
+  useConfigActiva();
   const { user } = useAuth();
   const pulso = usePulso();
   const [mias, setMias] = useState<Calificacion[] | null>(null);

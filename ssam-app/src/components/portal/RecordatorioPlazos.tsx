@@ -1,5 +1,6 @@
 // Recordatorio en el portal del cliente: si algo vence hoy o ya venció, se le
 // avisa arriba (y una vez por día con un aviso emergente al entrar).
+import { useConfigActiva } from "@/lib/config";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { AlarmClock, ArrowRight } from "lucide-react";
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils";
 const CLAVE = "ssam-recordatorio-dia";
 
 export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material[]; abrir: (id: string) => void }) {
+  useConfigActiva();
   const urgentes = materiales
     .map((m) => ({ m, e: estadoPlazo(m) }))
     // Avisa desde «recordarAntes» días antes del plazo (regla editable, Bloque 7).

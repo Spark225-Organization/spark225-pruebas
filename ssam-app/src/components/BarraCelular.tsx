@@ -1,6 +1,7 @@
 // Menú de abajo en el celular para internos (Bloque 1, 1 dic 2026). Las 4
 // primeras secciones del menú van en la barra; el resto, los poderes y la
 // sesión, en «Más». Sigue las mismas reglas de permisos que el menú lateral.
+import { useConfigActiva } from "@/lib/config";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { MoreHorizontal, LogOut, FilePlus2, X, ExternalLink } from "lucide-react";
@@ -11,6 +12,7 @@ import { useAuth, ROLE_LABELS } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 export function BarraCelular() {
+  useConfigActiva();
   const { user, can, signOut } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();

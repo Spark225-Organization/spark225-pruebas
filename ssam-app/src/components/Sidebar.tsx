@@ -1,3 +1,4 @@
+import { useConfigActiva } from "@/lib/config";
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -96,6 +97,7 @@ export function menuPrincipal(can: (p: keyof RolePermissions) => boolean, rol: s
 }
 
 export const Sidebar = () => {
+  useConfigActiva();
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut, can } = useAuth();

@@ -1,6 +1,7 @@
 // Calificación dentro de la ficha del material (Bloque 4): muestra la del
 // cliente (editable) o le invita a calificar. Se abre sola justo después de
 // aprobar el diseño.
+import { useConfigActiva } from "@/lib/config";
 import { useEffect, useState } from "react";
 import type { Material } from "@/lib/api-types";
 import { useAuth } from "@/lib/auth";
@@ -17,6 +18,7 @@ export function pedirCalificacion(materialId: string) {
 }
 
 export function CalificarFicha({ material }: { material: Material }) {
+  useConfigActiva();
   const { user } = useAuth();
   const pulso = usePulso();
   const [mia, setMia] = useState<Calificacion | null | undefined>(undefined);

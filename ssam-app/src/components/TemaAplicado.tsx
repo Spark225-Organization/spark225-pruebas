@@ -2,6 +2,7 @@
 // código de cada pantalla: el acento reemplaza el naranja de marca donde se use
 // (fondos, textos, bordes, anillos, con y sin transparencia, y sus estados) y
 // la densidad compacta reduce un poco la escala. Con el tema de siempre no hace nada.
+import { useConfigActiva } from "@/lib/config";
 import { tema, TEMA_BASE } from "@/lib/configBase";
 
 const NARANJA = "#E37439";
@@ -49,6 +50,7 @@ function css(acento: string) {
 
 let cache = { acento: "", texto: "" };
 export function TemaAplicado() {
+  useConfigActiva();
   const t = tema();
   try {
     document.documentElement.dataset.densidad = t.densidad;

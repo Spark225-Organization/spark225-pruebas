@@ -1,6 +1,7 @@
 // «Esperando al cliente» (inicio de Paco): lo que está en revisión del cliente,
 // ordenado por plazo, con un botón para mandarle un recordatorio. El
 // recordatorio llega como mensaje de Spark225 en su portal.
+import { useConfigActiva } from "@/lib/config";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 export type UltimoRecordatorio = Record<string, { fecha: string; veces: number }>;
 
 export function EsperandoCliente({ materiales, recordatorios, abrir, mostrarCliente }: { materiales: Material[]; recordatorios: UltimoRecordatorio; abrir: (id: string) => void; mostrarCliente: boolean }) {
+  useConfigActiva();
   const [recordar, setRecordar] = useState<Material | null>(null);
   const lista = materiales
     .map((m) => ({ m, e: estadoPlazo(m) }))

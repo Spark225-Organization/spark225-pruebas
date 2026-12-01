@@ -109,6 +109,11 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   return <ConfigCtx.Provider value={valor}>{children}</ConfigCtx.Provider>;
 }
 
+/** Suscribe el componente a la configuración activa: se vuelve a pintar cuando cambia (borrador en vivo). */
+export function useConfigActiva() {
+  useContext(ConfigCtx);
+}
+
 export function useConfig(): Ctx {
   const c = useContext(ConfigCtx);
   if (!c) throw new Error("useConfig va dentro de ConfigProvider");

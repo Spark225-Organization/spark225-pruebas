@@ -281,7 +281,7 @@ const ClientPortal = () => {
       <MensajesSpark materiales={mios} abrir={setAbierto} />
 
       {/* Lo que pidió y lo que puede calificar (Bloque 4) */}
-      <div className="grid gap-4 empty:hidden lg:grid-cols-2 [&>*:only-child]:lg:col-span-2">
+      <div className="grid gap-4 empty:hidden lg:grid-cols-2 [&>*]:min-w-0 [&>*:only-child]:lg:col-span-2">
         <MisSolicitudes abrir={setAbierto} />
         <PorCalificar materiales={mios} />
       </div>

@@ -1,6 +1,6 @@
 // Google: correo (solo lectura) y agenda de hoy, con el permiso que da Google al entrar.
 // Las transcripciones de juntas (notas de Gemini, Plaud, etc.) se vuelven minuta para todo el equipo.
-import { obtenerTokenGoogle } from './nube.js?v=202612012200';
+import { obtenerTokenGoogle } from './nube.js?v=202612012300';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const ES_TRANSCRIPCION = /(notas?\b.*(reuni|junta|meeting)|transcrip|minuta|meeting notes|notes by gemini|resumen de la reuni)/i;
@@ -90,20 +90,32 @@ export async function leerTranscripcion(correo, personas, yo) {
       if (acuerdos.length >= 15) break;
     }
   }
-  // Organizador y asistentes: se toman del evento del calendario con el mismo nombre (hasta 6 h antes de las notas).
-  let organizador = null, asistentes = [];
+  const { organizador, asistentes, encontrado } = await asistentesDeJunta(correo.asunto, correo.cuando, personas);
+  return { resumen: resumen || correo.asunto, acuerdos, organizador, asistentes, encontrado };
+}
+
+// Organizador y asistentes de una junta: se toman del evento del calendario con el mismo nombre (hasta 6 h antes de las notas).
+export async function asistentesDeJunta(asunto, cuando, personas) {
+  let organizador = null, asistentes = [], encontrado = false;
   try {
-    const titulo = correo.asunto.replace(/^(notas|transcripci[oó]n|notes|meeting notes)\s*[:·-]\s*/i, '').replace(/[“”"«»]/g, '').replace(/,\s*\d{1,2}\s+\w{3,10}\.?\s+\d{4}\s*$/, '').trim();
-    const fin = new Date(correo.cuando), ini = new Date(fin.getTime() - 6 * 36e5);
-    const r = await pedir(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&timeMin=${ini.toISOString()}&timeMax=${fin.toISOString()}&q=${encodeURIComponent(titulo)}&maxResults=5`);
-    const ev = (r.items || []).find((e) => (e.summary || '').trim().toLowerCase() === titulo.toLowerCase()) || (r.items || [])[0];
+    // Quita «Notas:», comillas y la fecha del final (en español o en inglés: «, 25 nov 2026», «Nov 30, 2026», «· Dec 1»).
+    const titulo = asunto.replace(/^(notas|transcripci[oó]n|notes|meeting notes)\s*[:·-]\s*/i, '').replace(/[“”"«»]/g, '')
+      .replace(/,\s*\d{1,2}\s+\w{3,10}\.?\s+\d{4}\s*$/, '')
+      .replace(/[\s·,-]*\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|ene|abr|ago|dic)[a-z]*\.?\s+\d{1,2}(,\s*\d{4})?\s*$/i, '').trim();
+    const fin = new Date(new Date(cuando).getTime() + 36e5), ini = new Date(fin.getTime() - 8 * 36e5);
+    // Se buscan los eventos de esas horas y se elige el que tenga el mismo nombre (o que lo contenga).
+    const r = await pedir(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&timeMin=${ini.toISOString()}&timeMax=${fin.toISOString()}&maxResults=25`);
+    const t = titulo.toLowerCase();
+    const items = (r.items || []).filter((e) => e.status !== 'cancelled' && e.summary);
+    const ev = items.find((e) => e.summary.trim().toLowerCase() === t) || items.find((e) => t.includes(e.summary.trim().toLowerCase()) || e.summary.trim().toLowerCase().includes(t));
     const porCorreo = (mail) => personas.find((x) => (x.email || '').toLowerCase() === (mail || '').toLowerCase())?.id || null;
     if (ev) {
+      encontrado = true;
       organizador = porCorreo(ev.organizer?.email) || porCorreo(ev.creator?.email);
       asistentes = (ev.attendees || []).filter((a) => a.responseStatus !== 'declined').map((a) => porCorreo(a.email)).filter(Boolean);
     }
   } catch (_) { /* sin calendario: queda quien recibió las notas */ }
-  return { resumen: resumen || correo.asunto, acuerdos, organizador, asistentes };
+  return { organizador, asistentes, encontrado };
 }
 
 // Juntas por aceptar: invitaciones de alguien de Spark225 (próximos 14 días) que aún no respondes.

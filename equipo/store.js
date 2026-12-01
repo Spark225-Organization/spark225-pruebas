@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612012200';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612012300';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -301,7 +301,7 @@ export function mover(id, { fecha, bloque }, uId, motivo) {
   if (bloque !== undefined) cambios.bloque = bloque;
   if (Object.keys(cambios).length) actualizar(id, cambios, uId, motivo);
 }
-export function visiblePara(a, uId) { return a.cliente !== 'personal' || a.responsable === uId; }
+export function visiblePara(a, uId) { return (a.cliente !== 'personal' && !a.personal) || mismaPersona(a.responsable, uId); }
 // Filtro por cliente del Inicio (cada persona guarda el suyo).
 export function enFiltroInicio(a, uId) { const c = prefsDe(uId).inicioCliente; return !c || a.cliente === c; }
 
@@ -446,7 +446,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612012200';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612012300';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos']);
@@ -465,7 +465,9 @@ let dejarDeEscuchar = null;
 // Quién puede ver cada documento (las reglas de Supabase lo hacen cumplir).
 function visibleParaDoc(col, d) {
   if (col === 'avisos') return [...new Set([d.para, nube.yo])]; // quien lo crea también debe poder leerlo (regla de Supabase al guardar)
-  if (col === 'actividades' && estado.clientes.find((c) => c.id === d.cliente)?.privado) return [d.responsable];
+  // Privacidad (spec 28 nov · sección 6): se hace cumplir en la base (visible_para + RLS), no solo en pantalla.
+  if (col === 'actividades' && (d.personal || estado.clientes.find((c) => c.id === d.cliente)?.privado)) return conEspejos([d.responsable]);
+  if (col === 'minutas' && minutaPrivada(d)) return conEspejos([...(d.asistentes || []), nube.yo]);
   if (col === 'mensajes') return estado.chat.canales.find((c) => c.id === d.canal)?.miembros || null;
   if (col === 'documentos' && d.soloDireccion) return [...new Set([...estado.personas.filter((p) => p.permiso === 'admin' || p.permiso === 'dueno').map((p) => p.id), nube.yo])];
   if (col === 'canales') return d.id === 'general' ? null : d.miembros;
@@ -603,13 +605,13 @@ export function ponerCorreos(lista) {
   oyentes.forEach((f) => f(estado));
 }
 // Una transcripción real se vuelve minuta (una sola vez por correo) y la ve todo el equipo.
-export function minutaDeCorreo(correo, { resumen, acuerdos, organizador, asistentes }, uId) {
+export function minutaDeCorreo(correo, { resumen, acuerdos, organizador, asistentes, encontrado }, uId) {
   const ya = estado.minutas.find((m) => m.correo === correo.id);
   if (ya) return ya;
   const H = hoyISO();
   const m = {
     id: 'mi-' + correo.gmail, cliente: correo.cliente, titulo: limpiarTitulo(correo.asunto),
-    fecha: correo.cuando, correo: correo.id, asistentes: [...new Set([organizador, ...(asistentes || []), uId].filter(Boolean))], organizador: organizador || uId, resumen, origen: correo.url,
+    fecha: correo.cuando, correo: correo.id, asistentes: [...new Set([organizador, ...(asistentes || []), uId].filter(Boolean))], organizador: organizador || uId, asistentesCalendario: encontrado ? 'si' : 'no', resumen, origen: correo.url,
     acuerdos: acuerdos.map((k) => ({ id: uid('k'), texto: k.texto, detalle: k.detalle || '', responsable: k.responsable, fecha: sumarDiasHabiles(H, 2), tarea: null })),
   };
   estado.minutas = [m, ...estado.minutas];
@@ -925,4 +927,32 @@ export function archivarMinuta(mid, uId) {
   evento(uId, `revisó la minuta «${m.titulo}» y creó ${creadas} tareas`, { cliente: m.cliente });
   estado.minutas = [...estado.minutas]; guardar();
   return { ok: true, creadas };
+}
+
+// ---------- Privacidad (Fase 6) ----------
+// Una persona y su cuenta espejo son la misma: si una puede ver algo, la otra también.
+export function conEspejos(ids) {
+  const set = new Set(ids.filter(Boolean));
+  estado.personas.forEach((p) => { if (p.espejoDe && set.has(p.espejoDe)) set.add(p.id); if (p.espejoDe && set.has(p.id)) set.add(p.espejoDe); });
+  return [...set];
+}
+// Minuta privada: la del correo a la que no asistió todo el equipo. Solo la ven sus asistentes (Portal y base).
+// Las de Master Minutas de Notion ya son de todo el equipo en Notion; el Portal no amplía quién las ve.
+export function minutaPrivada(m) {
+  if (!m || m.fuente === 'notion') return false;
+  const equipo = estado.personas.filter((p) => !p.espejoDe && p.permiso !== 'pendiente').map((p) => p.id);
+  const vino = new Set(conEspejos(m.asistentes || []));
+  return !equipo.every((id) => vino.has(id));
+}
+
+// Completa organizador y asistentes de una minuta con lo que dice el calendario (una sola vez por minuta).
+// Al guardarse, minutaPrivada() decide si queda solo para sus asistentes (visible_para) o para todo el equipo.
+export function completarAsistentes(mid, { organizador, asistentes, encontrado }) {
+  const m = estado.minutas.find((x) => x.id === mid); if (!m) return;
+  m.asistentesCalendario = encontrado ? 'si' : 'no';
+  if (encontrado) {
+    m.asistentes = [...new Set([organizador, ...(asistentes || []), ...(m.asistentes || [])].filter(Boolean))];
+    if (organizador) m.organizador = organizador;
+  }
+  estado.minutas = [...estado.minutas]; guardar();
 }

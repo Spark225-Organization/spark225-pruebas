@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612012200';
-import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante } from './store.js?v=202612012200';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612012200';
-import { hoyISO } from './datos.js?v=202612012200';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612012200';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar } from './google.js?v=202612012200';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612012200';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612012300';
+import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona } from './store.js?v=202612012300';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612012300';
+import { hoyISO } from './datos.js?v=202612012300';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612012300';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612012300';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612012300';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -420,6 +420,12 @@ function WCorreoReal({ ctx }) {
           const datos = await leerTranscripcion(c, ctx.db.personas, ctx.yo);
           minutaDeCorreo(c, datos, ctx.yo);
         } catch (_) { /* se reintenta en la siguiente carga */ }
+      }
+      // Fase 6: minutas ya existentes sin asistentes del calendario (solo traen a quien recibió las notas).
+      // Se completan una vez desde el calendario de esa persona; así cada minuta queda solo para quienes asistieron.
+      const faltan = ctx.db.minutas.filter((m) => m.fuente !== 'notion' && !m.asistentesCalendario && (m.asistentes || []).length <= 1 && (m.asistentes || []).some((x) => mismaPersona(x, ctx.yo))).slice(0, 8);
+      for (const m of faltan) {
+        try { completarAsistentes(m.id, await asistentesDeJunta(m.titulo, m.fecha, ctx.db.personas)); } catch (_) { /* siguiente carga */ }
       }
     } catch (e) { setEstado(e.sinPermiso ? 'sin' : 'error'); }
   };

@@ -3,9 +3,9 @@
 // Modificar (responsable, cliente/proyecto, fecha y prioridad) · Descartar (no se crea tarea).
 // «Guardar borrador» permite revisar en varias sesiones; «Crear N tareas y archivar minuta» la cierra.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612012200';
-import { PRIORIDADES } from './datos.js?v=202612012200';
-import { revisorDe, puedeRevisar, avanceRevision, decidirAcuerdo, archivarMinuta, organizadorDe, personasUnicas } from './store.js?v=202612012200';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612012300';
+import { PRIORIDADES } from './datos.js?v=202612012300';
+import { revisorDe, puedeRevisar, avanceRevision, decidirAcuerdo, archivarMinuta, organizadorDe, personasUnicas, minutaPrivada } from './store.js?v=202612012300';
 
 const OPCIONES = [['aceptar', 'Aceptar'], ['reformular', 'Reformular'], ['modificar', 'Modificar'], ['descartar', 'Descartar']];
 
@@ -45,7 +45,7 @@ export function RevisionMinuta({ id, ctx, cerrar }) {
   return html`<div class="velo alto" onClick=${cerrar}></div>
   <div class="hoja rm-hoja" role="dialog" aria-modal="true" aria-label=${'Revisar ' + m.titulo}>
     <header class="rm-cab">
-      <div><p class="rm-meta">${c?.nombre || 'Spark225'} · ${new Date(m.fecha).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}${m.privada ? html` · ${I('candado')} privada` : ''}</p>
+      <div><p class="rm-meta">${c?.nombre || 'Spark225'} · ${new Date(m.fecha).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}${minutaPrivada(m) ? html` · ${I('candado')} privada · solo sus asistentes` : ''}</p>
         <h2>${m.titulo}</h2>
         <div class="rm-asis">${(m.asistentes || []).map((pid) => per(pid) && html`<${Avatar} key=${pid} p=${per(pid)} />`)}
           <small>Organiza ${per(organizadorDe(m))?.corto || '—'} · ${m.archivada ? 'archivada' : editable ? 'te toca revisarla' : `la revisa ${per(revisor)?.corto || '—'} · solo lectura`}</small></div></div>

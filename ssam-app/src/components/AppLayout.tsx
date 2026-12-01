@@ -13,6 +13,8 @@ import { ThemeToggle } from "./ThemeToggle";
 import { CalidadDatosBanner } from "./CalidadDatosBanner";
 import { RealtimeIndicator } from "./RealtimeIndicator";
 import { startRealtime } from "@/data/operacion";
+import { FranjaModo } from "./poderes/Poderes";
+import { BarraCelular } from "./BarraCelular";
 
 // Mientras se descarga una sección, el menú y la barra se quedan en su lugar.
 const Cargando = () => (
@@ -63,8 +65,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     <div className="flex h-screen overflow-hidden bg-[#F8F9FA] text-[#1F2124] font-sans antialiased">
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+        <FranjaModo />
         {/* Top Header: Clean white background, 1px border #DBDBDB */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#DBDBDB] bg-white px-6 gap-4">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#DBDBDB] bg-white px-4 gap-3 md:px-6 md:gap-4">
           <div className="flex w-full max-w-md items-center gap-3">
             <BuscadorGlobal />
           </div>
@@ -110,11 +113,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         </header>
 
         {/* Content Area: #F8F9FA, ample white space */}
-        <main className="flex-1 overflow-y-auto bg-[#F8F9FA] p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto bg-[#F8F9FA] p-4 pb-24 md:p-6 lg:p-8">
           <CalidadDatosBanner />
           <Suspense fallback={<Cargando />}>{children}</Suspense>
         </main>
       </div>
+      <BarraCelular />
     </div>
   );
 };

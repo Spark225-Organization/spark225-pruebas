@@ -6,7 +6,7 @@
 
 export const DEMO = import.meta.env.VITE_SSAM_DEMO === "1";
 
-export type DemoRol = "admin" | "client" | "disenador";
+export type DemoRol = "admin" | "client" | "disenador" | "interno";
 
 const CLAVE_ROL = "ssam-demo-rol";
 
@@ -37,7 +37,7 @@ function guardarSesion(clave: string, valor: string | null) {
 export function rolDemo(): DemoRol | null {
   try {
     const v = leerSesion(CLAVE_ROL);
-    return v === "admin" || v === "client" || v === "disenador" ? v : null;
+    return v === "admin" || v === "client" || v === "disenador" || v === "interno" ? v : null;
   } catch {
     return null;
   }
@@ -62,6 +62,23 @@ export const DEMO_LABORATORIOS = [
 ];
 export const DEMO_CLIENTES_PACO = DEMO_LABORATORIOS.map((l) => l.empresa);
 
+// Otros internos ficticios para probar roles y poderes (Bloque 1, 1 dic 2026):
+// uno de cada rol y un administrador SIN poderes, para comprobar que el rol de
+// trabajo no da acceso al panel ni al modo programador.
+export const DEMO_COORDINACION_ID = "e1000000-0000-4000-8000-000000000009";
+export const DEMO_INTERNOS = [
+  { perfil: "e1000000-0000-4000-8000-000000000003", nombre: "Dra. Valeria Ríos", rol: "Médico" },
+  { perfil: "e1000000-0000-4000-8000-000000000004", nombre: "Diego Montes", rol: "Diseño" },
+  { perfil: "e1000000-0000-4000-8000-000000000006", nombre: "Iván Peña", rol: "Veeva" },
+  { perfil: DEMO_COORDINACION_ID, nombre: "Coordinación demo", rol: "Administrador sin poderes" },
+];
+const CLAVE_PERFIL = "ssam-demo-perfil";
+/** Perfil con el que entra el rol «interno» de la demo. */
+export function perfilInternoDemo() {
+  const id = leerSesion(CLAVE_PERFIL);
+  return DEMO_INTERNOS.find((i) => i.perfil === id) ?? DEMO_INTERNOS[0];
+}
+
 const CLAVE_LAB = "ssam-demo-laboratorio";
 /** Laboratorio con el que entra la cuenta de cliente demo. */
 export function laboratorioDemo() {
@@ -73,9 +90,11 @@ export function laboratorioDemo() {
 /** Entra con un rol y recarga la app en la pantalla que le toca. */
 export function entrarDemo(rol: DemoRol, empresa?: string) {
   guardarRolDemo(rol);
-  if (empresa) guardarSesion(CLAVE_LAB, empresa);
+  if (empresa && rol === "client") guardarSesion(CLAVE_LAB, empresa);
+  if (empresa && rol === "interno") guardarSesion(CLAVE_PERFIL, empresa);
   const base = import.meta.env.BASE_URL || "/";
   window.location.assign(base + (rol === "client" ? "portal" : rol === "disenador" ? "mis-clientes" : ""));
+  // (El rol «interno» entra al inicio; si su rol no tiene tablero, la app lo manda a su sección.)
 }
 
 /** Sale del rol y vuelve a la pantalla de elección. */

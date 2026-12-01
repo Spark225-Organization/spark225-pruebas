@@ -13,7 +13,9 @@ import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import { AppLayout } from "./components/AppLayout";
 import { AuthProvider, useAuth, type RolePermissions } from "./lib/auth";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { PoderesProvider, usePoderes, type Poder } from "./lib/poderes";
+import { SinPoder } from "./components/poderes/Poderes";
 
 // Cada sección se descarga al abrirla: el cliente no baja los tableros internos.
 const Index = lazy(() => import("./pages/Index"));
@@ -31,6 +33,27 @@ const Planeacion = lazy(() => import("./pages/Planeacion"));
 const ClientPortal = lazy(() => import("./pages/ClientPortal"));
 const Calidad = lazy(() => import("./pages/Calidad"));
 const MisClientes = lazy(() => import("./pages/MisClientes"));
+const PanelAdmin = lazy(() => import("./pages/admin/PanelAdmin"));
+const PanelProgramador = lazy(() => import("./pages/admin/PanelProgramador"));
+
+// /admin y /programador: solo con el poder. Quien entra por la dirección sin él
+// ve un aviso (la base tampoco le entrega nada). Con el poder, entrar aquí
+// activa el modo y queda en la bitácora.
+const RutaPoder = ({ poder, children }: { poder: Poder; children: React.ReactNode }) => {
+  const { user } = useAuth();
+  const { tiene, modo, activar } = usePoderes();
+  const ok = tiene(poder);
+  const yaActivo = useRef(false);
+  useEffect(() => {
+    // Solo al llegar a la ruta: si después se sale del modo, no se reactiva solo.
+    if (ok && !yaActivo.current) {
+      yaActivo.current = true;
+      if (modo !== poder) activar(poder);
+    }
+  }, [ok, modo, poder, activar]);
+  if (!user) return <Navigate to="/login" replace />;
+  return <AppLayout>{ok ? children : <SinPoder poder={poder} />}</AppLayout>;
+};
 
 const PendingActivation = () => (
   <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F8F9FA] p-6 text-center">
@@ -220,6 +243,8 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      <Route path="/admin" element={<RutaPoder poder="administrador"><PanelAdmin /></RutaPoder>} />
+      <Route path="/programador" element={<RutaPoder poder="programador"><PanelProgramador /></RutaPoder>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
@@ -241,6 +266,7 @@ const TemaSegunRol = ({ children }: { children: React.ReactNode }) => {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
+      <PoderesProvider>
       <TemaSegunRol>
         <TooltipProvider>
           <Toaster />
@@ -259,6 +285,7 @@ const App = () => (
           </BrowserRouter>
         </TooltipProvider>
       </TemaSegunRol>
+      </PoderesProvider>
     </AuthProvider>
   </QueryClientProvider>
 );

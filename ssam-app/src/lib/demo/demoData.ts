@@ -3,7 +3,7 @@
 // Las fechas se calculan respecto a hoy para que riesgos, pronósticos y
 // tableros se vean vivos.
 
-import { DEMO_ADMIN_ID, DEMO_CLIENTE_ID, DEMO_CLIENTE_EMPRESA, DEMO_DISENADOR_ID, DEMO_CLIENTES_PACO } from "./demoState";
+import { DEMO_ADMIN_ID, DEMO_CLIENTE_ID, DEMO_CLIENTE_EMPRESA, DEMO_DISENADOR_ID, DEMO_COORDINACION_ID } from "./demoState";
 import { CHECKLIST_DEMO } from "./checklistDemo";
 
 export type Fila = Record<string, any>;
@@ -103,10 +103,25 @@ export function crearBase(): Base {
     { id: "e1000000-0000-4000-8000-000000000006", nombre: "Iván Peña", email: "veeva@demo.spark225.mx", rol: "veeva", cliente_id: null },
     { id: "e1000000-0000-4000-8000-000000000007", nombre: "Marta Gil (BioNova)", email: "marta@bionova-demo.mx", rol: "cliente", cliente_id: clientes[1].id },
     { id: "e1000000-0000-4000-8000-000000000008", nombre: "Luis Vega (Delta)", email: "luis@delta-demo.mx", rol: "cliente", cliente_id: clientes[2].id },
-  ].map((p) => ({ ...p, estado: "activo", created_at: iso(masDias(hoy, -200)) }));
+    // Bloque 1: un administrador SIN poderes y un segundo contacto por laboratorio.
+    { id: DEMO_COORDINACION_ID, nombre: "Coordinación demo", email: "coordinacion@demo.spark225.mx", rol: "admin", cliente_id: null },
+    { id: "e1000000-0000-4000-8000-000000000010", nombre: "Jorge Salas (Aurora)", email: "jorge@aurora-demo.mx", rol: "cliente", cliente_id: DEMO_CLIENTE_EMPRESA },
+    { id: "e1000000-0000-4000-8000-000000000011", nombre: "Elena Cruz (BioNova)", email: "elena@bionova-demo.mx", rol: "cliente", cliente_id: clientes[1].id },
+    { id: "e1000000-0000-4000-8000-000000000012", nombre: "Rosa Medina (Delta)", email: "rosa@delta-demo.mx", rol: "cliente", cliente_id: clientes[2].id },
+  ].map((p) => ({
+    ...p,
+    estado: "activo",
+    // Poderes aparte del rol: en la demo solo «Admin demo» los tiene.
+    poderes: p.id === DEMO_ADMIN_ID ? ["administrador", "programador"] : [],
+    suspendido: false,
+    created_at: iso(masDias(hoy, -200)),
+  }));
   const internos = perfiles.filter((p) => p.rol !== "cliente" && p.rol !== "admin" && p.id !== DEMO_DISENADOR_ID);
+  const porId = (id: string) => perfiles.find((p) => p.id === id)!;
+  const VALERIA = "e1000000-0000-4000-8000-000000000003", DIEGO = "e1000000-0000-4000-8000-000000000004", SOFIA = "e1000000-0000-4000-8000-000000000005";
   const paco = perfiles.find((p) => p.id === DEMO_DISENADOR_ID)!;
-  const marta = perfiles.find((p) => p.email === "marta@bionova-demo.mx")!;
+  // Contacto principal de cada laboratorio: firma sus comentarios y decisiones (nunca el de otro laboratorio).
+  const contacto = (clienteId: string) => perfiles.find((p) => p.rol === "cliente" && p.cliente_id === clienteId)!;
 
   // ── Materiales ──
   const formatos = ["Visual de ayuda", "Folleto para paciente", "Banner digital", "Email médico", "Video corto", "Infografía", "Presentación para congreso", "Post para redes"];
@@ -114,13 +129,28 @@ export function crearBase(): Base {
   // Ejercicio con Paco (26 nov 2026): solo 3 materiales, uno por laboratorio
   // ficticio, todos de Paco y esperando la revisión del cliente. Sin historial
   // previo, para que el ciclo cliente → Paco se vea desde cero.
-  const EJERCICIO = [
+  // Bloque 1 (1 dic 2026): los 3 del ejercicio siguen igual (folios 1001–1003, sin
+  // historial) y se suman 12 en todas las etapas, con historial y varios
+  // responsables, para probar el panel de administrador.
+  type Plan = { prod: number; etapa: number; formato: string; tema: string; resp?: string; hist?: boolean; tarde?: boolean };
+  const EJERCICIO: Plan[] = [
     { prod: 0, etapa: 7, formato: "Visual de ayuda", tema: "lanzamiento" },        // Aurora · diseño
     { prod: 3, etapa: 3, formato: "Folleto para paciente", tema: "técnica de inhalación" }, // BioNova · contenido médico
     { prod: 5, etapa: 7, formato: "Post para redes", tema: "recordatorio de marca" }, // Delta · diseño
+    { prod: 1, etapa: 1, formato: "Folleto para paciente", tema: "adherencia", resp: VALERIA, hist: true },
+    { prod: 2, etapa: 2, formato: "Email médico", tema: "mecanismo de acción", resp: VALERIA, hist: true },
+    { prod: 0, etapa: 4, formato: "Banner digital", tema: "beneficios clave", resp: DIEGO, hist: true, tarde: true },
+    { prod: 4, etapa: 5, formato: "Infografía", tema: "posología", resp: SOFIA, hist: true },
+    { prod: 6, etapa: 6, formato: "Presentación para congreso", tema: "estudio clínico", resp: VALERIA, hist: true, tarde: true },
+    { prod: 3, etapa: 8, formato: "Video corto", tema: "preguntas frecuentes", resp: DEMO_DISENADOR_ID, hist: true },
+    { prod: 1, etapa: 9, formato: "Post para redes", tema: "lanzamiento", resp: DIEGO, hist: true },
+    { prod: 5, etapa: 10, formato: "Folleto para paciente", tema: "beneficios clave", resp: SOFIA, hist: true },
+    { prod: 2, etapa: 11, formato: "Visual de ayuda", tema: "posología", resp: DEMO_DISENADOR_ID, hist: true },
+    { prod: 0, etapa: 12, formato: "Email médico", tema: "recordatorio de marca", resp: DIEGO, hist: true },
+    { prod: 6, etapa: 0, formato: "Infografía", tema: "adherencia", resp: DEMO_DISENADOR_ID },
+    { prod: 4, etapa: 4, formato: "Banner digital", tema: "lanzamiento", resp: SOFIA, hist: true },
   ];
   const plan = EJERCICIO.map((e) => e.etapa);
-  const CON_HISTORIAL = false;
 
   const materiales: Fila[] = [];
   const historial: Fila[] = [];
@@ -137,8 +167,9 @@ export function crearBase(): Base {
     const cli = clientes.find((c) => c.id === prod.cliente_id)!;
     const ind = indicaciones[pick(prod._ind as number[])];
     // Paco lleva las cuentas de Aurora y BioNova; los demás, el resto.
-    const otro = pick(internos);
-    const resp = DEMO_CLIENTES_PACO.includes(cli.id) ? paco : otro;
+    pick(internos); // conserva la secuencia de la semilla de los 3 originales
+    const resp = EJERCICIO[i].resp ? porId(EJERCICIO[i].resp!) : paco;
+    const CON_HISTORIAL = !!EJERCICIO[i].hist;
     const formato = EJERCICIO[i].formato;
     const id = `f0000000-0000-4000-8000-${(i + 1).toString().padStart(12, "0")}`;
     // Cuántos días lleva: más avanzado, más antiguo.
@@ -155,7 +186,7 @@ export function crearBase(): Base {
     const restantes = Math.max(0, 10 - etapa);
     const comprometidaOriginal = masDias(solicitado, 30 + Math.round(r() * 10));
     // Algunos van tarde a propósito.
-    const tarde = false;
+    const tarde = !!EJERCICIO[i].tarde;
     const comprometida = tarde ? masDias(hoy, -(2 + (i % 5))) : masDias(hoy, restantes * 3 + 4 + Math.round(r() * 6));
     const requerida = masDias(comprometida, (i % 4) - 1);
     const aprobadoAt = etapa >= 10 ? masDias(solicitado, edad - 3) : null;
@@ -218,18 +249,18 @@ export function crearBase(): Base {
       comentarios.push({ id: nuevoId("c"), material_id: id, texto: "Referencias revisadas; falta validar la cita del estudio en la lámina 3.", autor_id: internos[0].id, visibilidad: "interno", parent_id: null, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 5)) });
     }
     if (CON_HISTORIAL && etapa >= 3) {
-      const cc = { id: nuevoId("c"), material_id: id, texto: "¿Podemos destacar más el beneficio principal en la portada?", autor_id: cli.id === DEMO_CLIENTE_EMPRESA ? DEMO_CLIENTE_ID : marta.id, visibilidad: "visible_para_cliente", parent_id: null, version_id: null, requiere_cambio: etapa === 3 || etapa === 7, estado: etapa === 3 || etapa === 7 ? "abierto" : "resuelto", created_at: iso(masDias(solicitado, 9)) };
+      const cc = { id: nuevoId("c"), material_id: id, texto: "¿Podemos destacar más el beneficio principal en la portada?", autor_id: contacto(cli.id).id, visibilidad: "visible_para_cliente", parent_id: null, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 9)) };
       comentarios.push(cc);
       comentarios.push({ id: nuevoId("c"), material_id: id, texto: "Claro, lo ajustamos en la siguiente versión.", autor_id: resp.id, visibilidad: "visible_para_cliente", parent_id: cc.id, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 10)) });
     }
     if (CON_HISTORIAL && etapa >= 4) {
-      aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_medico", decision: i % 4 === 0 ? "cambios" : "aprobado", motivo: i % 4 === 0 ? ["referencias_incorrectas", "ortografia_redaccion", "solicitud_fuera_plan", "otro"][(i / 4) % 4] : null, approver_id: cli.id === DEMO_CLIENTE_EMPRESA ? DEMO_CLIENTE_ID : marta.id, comentario: i % 4 === 0 ? "Ajustar el claim de eficacia." : "Contenido médico aprobado.", version_id: null, created_at: iso(masDias(solicitado, 12)) });
+      aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_medico", decision: i % 4 === 0 ? "cambios" : "aprobado", motivo: i % 4 === 0 ? ["referencias_incorrectas", "ortografia_redaccion", "solicitud_fuera_plan", "otro"][(i / 4) % 4] : null, approver_id: contacto(cli.id).id, comentario: i % 4 === 0 ? "Ajustar el claim de eficacia." : "Contenido médico aprobado.", version_id: null, created_at: iso(masDias(solicitado, 12)) });
     }
     if (CON_HISTORIAL && etapa >= 8 && i % 3 === 1) {
-      aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_grafico", decision: "cambios", motivo: i % 2 ? "error_diseno" : "ortografia_redaccion", approver_id: cli.id === DEMO_CLIENTE_EMPRESA ? DEMO_CLIENTE_ID : marta.id, comentario: "Ajustar el diseño de la portada.", version_id: null, created_at: iso(masDias(solicitado, 18)) });
+      aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_grafico", decision: "cambios", motivo: i % 2 ? "error_diseno" : "ortografia_redaccion", approver_id: contacto(cli.id).id, comentario: "Ajustar el diseño de la portada.", version_id: null, created_at: iso(masDias(solicitado, 18)) });
     }
     if (CON_HISTORIAL && etapa >= 8) {
-      aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_grafico", decision: "aprobado", approver_id: cli.id === DEMO_CLIENTE_EMPRESA ? DEMO_CLIENTE_ID : marta.id, comentario: "Diseño aprobado.", version_id: null, created_at: iso(masDias(solicitado, 22)) });
+      aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_grafico", decision: "aprobado", approver_id: contacto(cli.id).id, comentario: "Diseño aprobado.", version_id: null, created_at: iso(masDias(solicitado, 22)) });
     }
     if (etapa >= 10) {
       ["PDF final para impresión", "Archivos abiertos (AI/INDD)", "Versión digital optimizada"].forEach((n, k) => {
@@ -271,6 +302,8 @@ export function crearBase(): Base {
       created_at: iso(masDias(hoy, -60)),
     })),
     pre_send_items: [],
+    // Bitácora de acciones con poderes (SQL 09). La llena la app; nadie la edita ni la borra.
+    auditoria: [],
   };
 }
 

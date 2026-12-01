@@ -5,9 +5,9 @@
 // lo marcado como visible y los comentarios no internos.
 
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
-import { rolDemo, guardarRolDemo, laboratorioDemo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
+import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v6"; // v6: ejercicio con Paco (3 materiales, uno por laboratorio)
+const CLAVE_BASE = "ssam-demo-base-v7"; // v7: Bloque 1 (poderes, bitácora, más contactos y 15 materiales)
 
 function cargar(): Base {
   try {
@@ -79,8 +79,29 @@ export function reiniciarDemo() {
 }
 
 // ── Quién soy y qué puedo ver ─────────────────────────────────────────────
-const yo = () => (rolDemo() === "client" ? laboratorioDemo().perfil : rolDemo() === "admin" ? DEMO_ADMIN_ID : rolDemo() === "disenador" ? DEMO_DISENADOR_ID : null);
+const yo = () => {
+  const r = rolDemo();
+  return r === "client" ? laboratorioDemo().perfil : r === "admin" ? DEMO_ADMIN_ID : r === "disenador" ? DEMO_DISENADOR_ID : r === "interno" ? perfilInternoDemo().perfil : null;
+};
 const soyCliente = () => rolDemo() === "client";
+
+// ── Poderes (imita tiene_poder() y las reglas del SQL 09) ──
+const miPerfil = () => db.profiles.find((p) => p.id === yo());
+const tienePoder = (p: string) => !miPerfil()?.suspendido && ((miPerfil()?.poderes ?? []) as string[]).includes(p);
+const conPoderes = () => tienePoder("administrador") || tienePoder("programador");
+/** Reglas de la base para escribir con poderes. Devuelve el error o null. */
+function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null): string | null {
+  if (t === "auditoria") {
+    if (op === "update" || op === "delete") return "La bitácora no se edita ni se borra.";
+    if (!conPoderes()) return "Solo quien tiene poderes escribe en la bitácora.";
+    if ((Array.isArray(carga) ? carga : [carga]).some((x: Fila) => x && x.actor_id && x.actor_id !== yo())) return "La bitácora solo registra a quien hace la acción.";
+  }
+  if (t === "profiles" && carga && (op === "update" || op === "upsert" || op === "insert")) {
+    const cambia = (k: string) => k in carga && filas.some((f) => JSON.stringify(f[k] ?? null) !== JSON.stringify(carga[k] ?? null));
+    if ((cambia("poderes") || (op === "insert" && (carga.poderes ?? []).length)) && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia los poderes.";
+  }
+  return null;
+}
 
 function baseVisible(): Base {
   if (!soyCliente()) return db;
@@ -106,10 +127,13 @@ function baseVisible(): Base {
     material_assignees: porMaterial(db.material_assignees),
     pre_send_items: [],
     checklist_templates: [],
+    auditoria: [],
   };
 }
 
 function leer(tabla: string): Fila[] {
+  // Como RLS: sin poderes, la bitácora sale vacía (no da error).
+  if (tabla === "auditoria" && !conPoderes()) return [];
   const vis = baseVisible();
   const vista = calcularVista(tabla, vis);
   if (vista) return vista;
@@ -227,7 +251,10 @@ class Consulta implements PromiseLike<Res> {
         ...p,
       }));
       db[t] = db[t] ?? [];
+      const regla = reglaPoderes(t, this.op, lista.map((n: Fila) => db[t].find((x) => x.id === n.id) ?? {}), this.carga);
+      if (regla) return { data: null, error: { message: regla } };
       for (const n of lista) {
+        if (t === "auditoria") { n.actor_id = n.actor_id ?? yo(); n.at = n.at ?? n.created_at; }
         if (t === "comments" && !n.autor_id) n.autor_id = yo();
         if (t === "files" && !n.created_by) n.created_by = yo();
         if (t === "file_versions" && !n.fecha_carga) n.fecha_carga = n.created_at; // como el default de la base
@@ -246,11 +273,15 @@ class Consulta implements PromiseLike<Res> {
     } else if (this.op === "update") {
       if (soyCliente() && t !== "comments") return { data: null, error: { message: "Sin permiso en modo cliente." } };
       const tocadas = this.filtrar(db[t] ?? []);
+      const regla = reglaPoderes(t, "update", tocadas, this.carga);
+      if (regla) return { data: null, error: { message: regla } };
       tocadas.forEach((r) => Object.assign(r, this.carga));
       filas = tocadas;
       guardar();
     } else if (this.op === "delete") {
       if (soyCliente()) return { data: null, error: { message: "Sin permiso en modo cliente." } };
+      const reglaB = reglaPoderes(t, "delete", [], null);
+      if (reglaB) return { data: null, error: { message: reglaB } };
       const quitar = new Set(this.filtrar(db[t] ?? []).map((r) => r.id));
       db[t] = (db[t] ?? []).filter((r) => !quitar.has(r.id));
       guardar();

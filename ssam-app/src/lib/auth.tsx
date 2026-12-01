@@ -232,6 +232,8 @@ export interface User {
   role: Role;
   avatar: string;
   clientId: string | null;
+  /** Poderes aparte del rol: "administrador" y/o "programador" (SQL 09). */
+  poderes: string[];
 }
 
 interface ProfileRow {
@@ -260,6 +262,7 @@ function mapUser(su: SupabaseUser, profile: ProfileRow | null): User {
     role,
     avatar: initials(name, email),
     clientId: profile?.cliente_id ?? null,
+    poderes: [],
   };
 }
 
@@ -314,7 +317,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const su = session.user;
       const { data: profile } = (await supabase
         .from("profiles")
-        .select("id, rol, nombre, cliente_id, estado")
+        .select("*")
         .eq("id", su.id)
         .maybeSingle()) as { data: ProfileRow | null };
 
@@ -336,8 +339,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         return null;
       }
+      if ((profile as any)?.suspendido === true) {
+        setPendingActivation(true);
+        setUser(null);
+        return null;
+      }
       setPendingActivation(false);
       const u = mapUser(su, profile);
+      // Poderes: se leen con «*», así, si la base aún no tiene la columna
+      // (SQL 09 sin correr), simplemente nadie tiene poderes.
+      const pod = (profile as any)?.poderes;
+      u.poderes = Array.isArray(pod) && u.role !== "client" ? pod.filter((x: string) => x === "administrador" || x === "programador") : [];
+catch {
+        u.poderes = [];
+      }
       setUser(u);
       return u;
     },

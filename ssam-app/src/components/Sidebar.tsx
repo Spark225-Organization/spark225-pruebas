@@ -29,8 +29,9 @@ import {
   type RolePermissions,
 } from "@/lib/auth";
 import { Marca } from "@/components/Marca";
+import { Interruptores } from "@/components/poderes/Poderes";
 
-interface NavItem {
+export interface NavItem {
   label: string;
   icon: React.ElementType;
   href: string;
@@ -41,7 +42,7 @@ interface NavItem {
 
 // Menú corto: cinco secciones de trabajo diario y dos grupos que se abren
 // solo cuando hacen falta (catálogos y equipo).
-const PRINCIPAL: NavItem[] = [
+export const PRINCIPAL: NavItem[] = [
   { label: "Inicio", icon: LayoutDashboard, href: "/", permission: "dashboard" },
   { label: "Mis clientes", icon: FolderOpen, href: "/mis-clientes", permission: "misClientes" },
   { label: "Planeación", icon: CalendarRange, href: "/planeacion", permission: "planeacion" },
@@ -50,7 +51,7 @@ const PRINCIPAL: NavItem[] = [
   { label: "Reportes", icon: BarChart3, href: "/reports", permission: "reports", tambien: ["/calidad"] },
   { label: "Mis Materiales", icon: Columns3, href: "/portal", permission: "clientPortal" },
 ];
-const GRUPOS: { titulo: string; icon: React.ElementType; items: NavItem[] }[] = [
+export const GRUPOS: { titulo: string; icon: React.ElementType; items: NavItem[] }[] = [
   {
     titulo: "Catálogos",
     icon: Tag,
@@ -91,7 +92,7 @@ export const Sidebar = () => {
   return (
     <aside
       aria-label="Navegación principal"
-      className="flex h-screen w-64 flex-col bg-[#0E1E2A] text-white shrink-0 border-r border-[#1B2D3C] select-none"
+      className="hidden h-screen w-64 flex-col bg-[#0E1E2A] md:flex text-white shrink-0 border-r border-[#1B2D3C] select-none"
     >
       {/* Logo header: Navy background, official Spark225 white-text logo @ ~150px wide, 20px padding */}
       <div className="flex h-20 items-center px-5 border-b border-[#1B2D3C]">
@@ -193,6 +194,8 @@ export const Sidebar = () => {
       {/* User profile section */}
       {user && (
         <div className="border-t border-[#1B2D3C] p-3.5 bg-[#0A1721]">
+          {/* Poderes (aparte del rol): solo aparecen si la persona los tiene */}
+          <div className="mb-2 empty:hidden"><Interruptores /></div>
           <div className="flex items-center gap-3 rounded-[8px] bg-[#122332] p-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E37439] font-bold text-white text-xs">
               {user.avatar}

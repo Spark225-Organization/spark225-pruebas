@@ -2,7 +2,7 @@
 // Solo existe en el sitio de pruebas (VITE_SSAM_DEMO=1).
 import { Building2, ShieldCheck, RotateCcw, Palette } from "lucide-react";
 import { Marca } from "@/components/Marca";
-import { entrarDemo, DEMO_LABORATORIOS } from "@/lib/demo/demoState";
+import { entrarDemo, DEMO_LABORATORIOS, DEMO_INTERNOS } from "@/lib/demo/demoState";
 import { reiniciarDemo } from "@/lib/demo/fakeSupabase";
 import { toast } from "sonner";
 
@@ -11,7 +11,7 @@ const opciones = [
     rol: "admin" as const,
     icono: ShieldCheck,
     titulo: "Entrar como administrador",
-    texto: "Lo que ve Carlos: todos los clientes, el tablero, el kanban, el riesgo, la planeación y los reportes.",
+    texto: "Con poderes de administrador y programador: todos los clientes, el tablero, el kanban, el riesgo, la planeación y los reportes.",
   },
   {
     rol: "disenador" as const,
@@ -81,6 +81,20 @@ const SelectorDemo = () => (
             </button>
             ),
           )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <span className="mr-1 text-[#4E5964]">Otros internos, sin poderes:</span>
+          {DEMO_INTERNOS.map((i) => (
+            <button
+              key={i.perfil}
+              type="button"
+              onClick={() => entrarDemo("interno", i.perfil)}
+              className="rounded-full border border-[#DBDBDB] bg-white px-3 py-1.5 font-semibold text-[#0E1E2A] transition-colors hover:border-[#E37439] hover:text-[#E37439] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
+            >
+              {i.nombre} <span className="font-normal text-[#8894A0]">· {i.rol}</span>
+            </button>
+          ))}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8894A0]">

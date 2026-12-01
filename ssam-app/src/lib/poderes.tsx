@@ -147,7 +147,7 @@ export const ACCIONES: Record<string, string> = {
   retirar_anuncio: "Retiró el anuncio",
   mantenimiento_on: "Activó el modo mantenimiento",
   mantenimiento_off: "Quitó el modo mantenimiento",
-  publicar_config: "Publicó textos y reglas",
+  publicar_config: "Publicó cambios del editor",
   descartar_borrador: "Descartó el borrador",
   llevar_version_al_borrador: "Llevó al borrador la versión",
   aceptar_invitacion: "Aceptó su invitación",

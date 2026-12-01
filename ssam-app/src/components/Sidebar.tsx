@@ -18,6 +18,7 @@ import {
   FolderOpen,
   FilePlus2,
   ListTodo,
+  ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import {
 } from "@/lib/auth";
 import { Marca } from "@/components/Marca";
 import { Interruptores } from "@/components/poderes/Poderes";
+import { menuConfig, registrarMenuCodigo, tema, type RolMenu } from "@/lib/configBase";
 
 export interface NavItem {
   label: string;
@@ -73,12 +75,33 @@ export const GRUPOS: { titulo: string; icon: React.ElementType; items: NavItem[]
   },
 ];
 
+// El modo programador (Bloque 8) puede ordenar, renombrar, ocultar por rol y
+// agregar enlaces propios al menú principal. Los grupos (Catálogos, Equipo) no cambian.
+registrarMenuCodigo(PRINCIPAL.map((i) => i.href));
+export type Entrada = { tipo: "codigo"; item: NavItem; etiqueta: string } | { tipo: "enlace"; id: string; etiqueta: string; url: string };
+export function menuPrincipal(can: (p: keyof RolePermissions) => boolean, rol: string | undefined): Entrada[] {
+  const r = rol as RolMenu;
+  const out: Entrada[] = [];
+  for (const cfg of menuConfig()) {
+    if (cfg.oculto) continue;
+    if (cfg.roles?.length && !cfg.roles.includes(r)) continue;
+    if (cfg.propio) {
+      if (cfg.url) out.push({ tipo: "enlace", id: cfg.id, etiqueta: cfg.etiqueta || cfg.url, url: cfg.url });
+      continue;
+    }
+    const item = PRINCIPAL.find((i) => i.href === cfg.id);
+    if (item && can(item.permission)) out.push({ tipo: "codigo", item, etiqueta: cfg.etiqueta || item.label });
+  }
+  return out;
+}
+
 export const Sidebar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut, can } = useAuth();
 
-  const visibleItems = PRINCIPAL.filter((item) => can(item.permission));
+  const entradas = menuPrincipal(can, user?.role);
+  const t = tema();
   const activo = (item: NavItem) =>
     [item.href, ...(item.tambien ?? [])].some(
       (h) => location.pathname === h || (h !== "/" && location.pathname.startsWith(h)),
@@ -94,15 +117,17 @@ export const Sidebar = () => {
   return (
     <aside
       aria-label="Navegación principal"
-      className="hidden h-screen w-64 flex-col bg-[#0E1E2A] md:flex text-white shrink-0 border-r border-[#1B2D3C] select-none"
+      className="hidden h-screen w-64 flex-col md:flex text-white shrink-0 border-r border-white/10 select-none"
+      style={{ backgroundColor: t.menuFondo }}
     >
       {/* Logo header: Navy background, official Spark225 white-text logo @ ~150px wide, 20px padding */}
-      <div className="flex h-20 items-center px-5 border-b border-[#1B2D3C]">
+      <div className="flex h-20 items-center px-5 border-b border-white/10">
         <Link
           to="/"
-          className="flex items-center transition-opacity hover:opacity-90"
+          className="flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-90"
         >
-          <Marca tono="claro" ancho={112} />
+          {t.logo ? <img src={t.logo} alt={t.nombre || "Logo"} className="h-8 max-w-[120px] object-contain" /> : <Marca tono="claro" ancho={112} />}
+          {t.nombre && <span className="truncate text-sm font-semibold text-white/80">{t.nombre}</span>}
         </Link>
       </div>
 
@@ -118,7 +143,15 @@ export const Sidebar = () => {
           </Link>
         )}
         <nav className="space-y-1">
-          {visibleItems.map((item) => {
+          {entradas.map((en) => {
+            if (en.tipo === "enlace")
+              return (
+                <a key={en.id} href={en.url} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-[8px] px-3.5 py-2.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white">
+                  <ExternalLink className="h-4 w-4 shrink-0 text-white/50 group-hover:text-white" />
+                  <span className="flex-1 truncate">{en.etiqueta}</span>
+                </a>
+              );
+            const item = en.item;
             const isActive = activo(item);
             return (
               <Link
@@ -126,30 +159,13 @@ export const Sidebar = () => {
                 to={item.href}
                 className={cn(
                   "relative group flex items-center gap-3 rounded-[8px] px-3.5 py-2.5 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-[#162A3B] text-white font-semibold"
-                    : "text-[#B4BAC2] hover:bg-[#142433] hover:text-white",
+                  isActive ? "bg-white/10 text-white font-semibold" : "text-white/70 hover:bg-white/5 hover:text-white",
                 )}
               >
-                {/* Active indicator: solid orange left bar */}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#E37439]"
-                  />
-                )}
-                <item.icon
-                  className={cn(
-                    "h-4 w-4 shrink-0 transition-colors",
-                    isActive
-                      ? "text-[#E37439]"
-                      : "text-[#8894A0] group-hover:text-white",
-                  )}
-                />
-                <span className="flex-1 truncate">{item.label}</span>
-                {isActive && (
-                  <ChevronRight className="h-3.5 w-3.5 text-[#E37439]/80 shrink-0" />
-                )}
+                {isActive && <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#E37439]" />}
+                <item.icon className={cn("h-4 w-4 shrink-0 transition-colors", isActive ? "text-[#E37439]" : "text-white/50 group-hover:text-white")} />
+                <span className="flex-1 truncate">{en.etiqueta}</span>
+                {isActive && <ChevronRight className="h-3.5 w-3.5 text-[#E37439]/80 shrink-0" />}
               </Link>
             );
           })}
@@ -169,7 +185,7 @@ export const Sidebar = () => {
                   <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", abierto && "rotate-90")} />
                 </button>
                 {abierto && (
-                  <div className="ssam-subir mt-0.5 space-y-0.5 border-l border-[#1B2D3C] ml-5 pl-2">
+                  <div className="ssam-subir mt-0.5 space-y-0.5 border-l border-white/10 ml-5 pl-2">
                     {g.items.map((item) => {
                       const on = activo(item);
                       return (
@@ -178,7 +194,7 @@ export const Sidebar = () => {
                           to={item.href}
                           className={cn(
                             "block rounded-[8px] px-3 py-1.5 text-[13px] transition-colors",
-                            on ? "bg-[#162A3B] font-semibold text-white" : "text-[#B4BAC2] hover:bg-[#142433] hover:text-white",
+                            on ? "bg-white/10 font-semibold text-white" : "text-white/70 hover:bg-white/5 hover:text-white",
                           )}
                         >
                           {item.label}
@@ -195,10 +211,10 @@ export const Sidebar = () => {
 
       {/* User profile section */}
       {user && (
-        <div className="border-t border-[#1B2D3C] p-3.5 bg-[#0A1721]">
+        <div className="border-t border-white/10 p-3.5 bg-black/20">
           {/* Poderes (aparte del rol): solo aparecen si la persona los tiene */}
           <div className="mb-2 empty:hidden"><Interruptores /></div>
-          <div className="flex items-center gap-3 rounded-[8px] bg-[#122332] p-2.5">
+          <div className="flex items-center gap-3 rounded-[8px] bg-white/5 p-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E37439] font-bold text-white text-xs">
               {user.avatar}
             </div>

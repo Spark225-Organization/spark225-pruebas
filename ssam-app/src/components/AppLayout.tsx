@@ -16,6 +16,7 @@ import { startRealtime } from "@/data/operacion";
 import { FranjaModo } from "./poderes/Poderes";
 import { FranjaVerComo } from "./poderes/VerComo";
 import { FranjaAnuncio } from "./poderes/Avisos";
+import { enlacesCliente, marcaDe } from "@/lib/configBase";
 import { BarraCelular } from "./BarraCelular";
 
 // Mientras se descarga una sección, el menú y la barra se quedan en su lugar.
@@ -46,7 +47,22 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         <FranjaAnuncio />
         <header className="sticky top-0 z-30 border-b border-[#E3E6EA] bg-white/90 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-            <Marca tono="oscuro" ancho={104} />
+            <div className="flex min-w-0 items-center gap-3">
+              <Marca tono="oscuro" ancho={104} />
+              {/* Co-branding (Bloque 8): el logo del laboratorio junto al de Spark225, si el programador lo activó. */}
+              {marcaDe(user.clientId)?.activo && (
+                <span className="flex min-w-0 items-center gap-3 border-l border-[#E3E6EA] pl-3">
+                  <img src={marcaDe(user.clientId)!.logo} alt="Logo del laboratorio" className="h-7 max-w-[110px] object-contain" />
+                </span>
+              )}
+            </div>
+            {enlacesCliente().length > 0 && (
+              <nav aria-label="Enlaces" className="hidden flex-1 justify-center gap-1 md:flex">
+                {enlacesCliente().map((e) => (
+                  <a key={e.id} href={e.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]">{e.etiqueta}</a>
+                ))}
+              </nav>
+            )}
             <div className="flex items-center gap-3">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold leading-tight text-[#0E1E2A]">{user.name}</p>

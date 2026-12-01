@@ -3,8 +3,9 @@
 // sesión, en «Más». Sigue las mismas reglas de permisos que el menú lateral.
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { MoreHorizontal, LogOut, FilePlus2, X } from "lucide-react";
-import { PRINCIPAL, GRUPOS, type NavItem } from "@/components/Sidebar";
+import { MoreHorizontal, LogOut, FilePlus2, X, ExternalLink } from "lucide-react";
+import { GRUPOS, menuPrincipal, type NavItem } from "@/components/Sidebar";
+import { tema } from "@/lib/configBase";
 import { Interruptores } from "@/components/poderes/Poderes";
 import { useAuth, ROLE_LABELS } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,10 @@ export function BarraCelular() {
   const [mas, setMas] = useState(false);
   if (!user) return null;
 
-  const todos = [...PRINCIPAL, ...GRUPOS.flatMap((g) => g.items)].filter((i) => can(i.permission));
+  // Sigue el menú del modo programador (Bloque 8): orden, nombres, roles y enlaces propios.
+  const entradas = menuPrincipal(can, user.role);
+  const todos = [...entradas.flatMap((e) => (e.tipo === "codigo" ? [{ ...e.item, label: e.etiqueta }] : [])), ...GRUPOS.flatMap((g) => g.items).filter((i) => can(i.permission))];
+  const enlaces = entradas.flatMap((e) => (e.tipo === "enlace" ? [e] : []));
   const barra = todos.slice(0, 4);
   const resto = todos.slice(4);
   const activo = (i: NavItem) => [i.href, ...(i.tambien ?? [])].some((h) => pathname === h || (h !== "/" && pathname.startsWith(h)));
@@ -24,7 +28,7 @@ export function BarraCelular() {
 
   return (
     <>
-      <nav aria-label="Navegación" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[#1B2D3C] bg-[#0E1E2A] pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Navegación" style={{ backgroundColor: tema().menuFondo }} className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 pb-[env(safe-area-inset-bottom)] md:hidden">
         {barra.map((i) => {
           const on = activo(i);
           return (
@@ -64,6 +68,17 @@ export function BarraCelular() {
                       <Link to={i.href} onClick={() => setMas(false)} className={cn("flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-medium", activo(i) ? "bg-[#F3F4F6] font-semibold" : "hover:bg-[#F8F9FA]")}>
                         <i.icon className={cn("h-4 w-4", activo(i) ? "text-[#E37439]" : "text-[#4E5964]")} /> {i.label}
                       </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {enlaces.length > 0 && (
+                <ul className="border-t border-[#E3E6EA] pt-3">
+                  {enlaces.map((e) => (
+                    <li key={e.id}>
+                      <a href={e.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-medium hover:bg-[#F8F9FA]">
+                        <ExternalLink className="h-4 w-4 text-[#4E5964]" /> {e.etiqueta}
+                      </a>
                     </li>
                   ))}
                 </ul>

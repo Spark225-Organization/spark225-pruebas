@@ -16,6 +16,7 @@ import { AuthProvider, useAuth, type RolePermissions } from "./lib/auth";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { PoderesProvider, usePoderes, type Poder } from "./lib/poderes";
 import { ConfigProvider } from "./lib/config";
+import { TemaAplicado } from "./components/TemaAplicado";
 import { SinPoder } from "./components/poderes/Poderes";
 import { useAvisos, PantallaMantenimiento } from "./components/poderes/Avisos";
 
@@ -294,6 +295,7 @@ const App = () => (
     <AuthProvider>
       <PoderesProvider>
       <ConfigProvider>
+      <TemaAplicado />
       <TemaSegunRol>
         <TooltipProvider>
           <Toaster />

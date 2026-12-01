@@ -59,8 +59,30 @@ export const DICCIONARIO: Record<string, { base: string; donde: string; vars: st
 export const variablesInvalidas = (clave: string, texto: string) =>
   [...texto.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((v) => !DICCIONARIO[clave]?.vars.includes(v));
 
+// ── Menú, tema y marca (Bloque 8) ──
+export type RolMenu = "admin" | "medical" | "creative" | "veeva";
+export type ItemMenu = { id: string; etiqueta?: string; oculto?: boolean; roles?: RolMenu[]; url?: string; propio?: boolean };
+export type EnlaceCliente = { id: string; etiqueta: string; url: string };
+export type Tema = { acento: string; menuFondo: string; logo: string; nombre: string; densidad: "comoda" | "compacta" };
+export const TEMA_BASE: Tema = { acento: "#E37439", menuFondo: "#0E1E2A", logo: "", nombre: "", densidad: "comoda" };
+export const PALETA_ACENTO = ["#E37439", "#F5A623", "#D6573B", "#2F80ED", "#2E9E5B", "#7A6FB0"];
+export const PALETA_MENU = ["#0E1E2A", "#1E2430", "#4E5964", "#13293D", "#2B1E3A", "#14302A"];
+/** Ids del menú interno que define el código (en orden). El Sidebar los registra. */
+let MENU_CODIGO: string[] = [];
+export const registrarMenuCodigo = (ids: string[]) => { MENU_CODIGO = ids; };
+export const esHex = (x: string) => /^#[0-9A-Fa-f]{6}$/.test(x);
+export const esUrlSegura = (x: string) => /^https:\/\/[^\s]+\.[^\s]+$/.test(x);
+
 // ── Estado ──
-export type DatosConfig = { reglas: Reglas; textos: Record<string, string> };
+export type DatosConfig = {
+  reglas: Reglas;
+  textos: Record<string, string>;
+  menu: ItemMenu[];
+  enlacesCliente: EnlaceCliente[];
+  tema: Tema;
+  /** Co-branding: logo del laboratorio en su portal (clienteId → logo https). */
+  marcaCliente: Record<string, { logo: string; activo: boolean }>;
+};
 export type FilaConfig = { id: string; datos: Partial<DatosConfig>; nota?: string | null; por_nombre?: string | null; at?: string };
 const limpio = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 /** Une lo guardado con la base del código: lo nuevo aparece y lo que ya no existe se ignora. */
@@ -69,7 +91,21 @@ export function normalizar(d?: Partial<DatosConfig> | null): DatosConfig {
   for (const k of Object.keys(REGLAS_BASE) as (keyof Reglas)[]) if (d?.reglas && k in d.reglas) (reglas as any)[k] = (d.reglas as any)[k];
   const textos: Record<string, string> = {};
   for (const k of Object.keys(DICCIONARIO)) if (d?.textos?.[k] && d.textos[k] !== DICCIONARIO[k].base) textos[k] = d.textos[k];
-  return { reglas, textos };
+  // Menú: lo guardado en su orden; lo nuevo del código aparece al final; lo que ya no existe se ignora.
+  const guardado = (d?.menu ?? []).filter((i) => i.propio ? !!i.url && esUrlSegura(i.url) : !MENU_CODIGO.length || MENU_CODIGO.includes(i.id));
+  const menu = [...guardado, ...MENU_CODIGO.filter((id) => !guardado.some((i) => i.id === id)).map((id) => ({ id }))];
+  const enlacesCliente = (d?.enlacesCliente ?? []).filter((e) => e.etiqueta && esUrlSegura(e.url)).slice(0, 4);
+  const t = { ...TEMA_BASE, ...(d?.tema ?? {}) };
+  const tema: Tema = {
+    acento: esHex(t.acento) ? t.acento : TEMA_BASE.acento,
+    menuFondo: esHex(t.menuFondo) ? t.menuFondo : TEMA_BASE.menuFondo,
+    logo: t.logo && esUrlSegura(t.logo) ? t.logo : "",
+    nombre: String(t.nombre ?? "").slice(0, 30),
+    densidad: t.densidad === "compacta" ? "compacta" : "comoda",
+  };
+  const marcaCliente: DatosConfig["marcaCliente"] = {};
+  for (const [k, v] of Object.entries(d?.marcaCliente ?? {})) if (v && esUrlSegura(v.logo)) marcaCliente[k] = { logo: v.logo, activo: !!v.activo };
+  return { reglas, textos, menu, enlacesCliente, tema, marcaCliente };
 }
 
 // Lo activo se guarda a nivel de módulo para que funciones fuera de React (plazos, semáforos) lo lean.
@@ -77,6 +113,10 @@ let activa: DatosConfig = normalizar(null);
 /** Lo pone ConfigProvider: borrador en modo programador, publicado para los demás. */
 export const ponerActiva = (d: DatosConfig) => { activa = d; };
 export const reglas = () => activa.reglas;
+export const tema = () => activa.tema;
+export const menuConfig = () => activa.menu;
+export const enlacesCliente = () => activa.enlacesCliente;
+export const marcaDe = (clienteId?: string | null) => (clienteId ? activa.marcaCliente[clienteId] : undefined);
 export const opcionesPlazo = () => opcionesDe(activa.reglas);
 export function tx(clave: string, vars: Record<string, string | number> = {}) {
   const t = activa.textos[clave] ?? DICCIONARIO[clave]?.base ?? clave;

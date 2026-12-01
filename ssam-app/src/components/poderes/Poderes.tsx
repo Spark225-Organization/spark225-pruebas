@@ -38,7 +38,7 @@ export function Interruptores({ tono = "oscuro", alElegir }: { tono?: "oscuro" |
               tono === "oscuro"
                 ? on
                   ? "bg-[#F5C245] text-[#0E1E2A]"
-                  : "text-[#D6DAE0] hover:bg-[#142433] hover:text-white"
+                  : "text-white/80 hover:bg-white/5 hover:text-white"
                 : on
                   ? "bg-[#0E1E2A] text-white"
                   : "text-[#0E1E2A] hover:bg-[#F3F4F6]",

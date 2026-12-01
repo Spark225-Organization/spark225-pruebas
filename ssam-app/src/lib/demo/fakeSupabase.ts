@@ -7,7 +7,7 @@
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v7"; // v7: Bloque 1 (poderes, bitácora, más contactos y 15 materiales)
+const CLAVE_BASE = "ssam-demo-base-v8"; // v8: Bloque 3 (papelera, solicitudes, anuncios); v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -111,18 +111,32 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
     if (["rol", "cliente_id", "estado", "tipo_contacto"].some(cambia) && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador cambia rol, laboratorio o estado.";
   }
   if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
+  if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
+  if (t === "solicitudes" && op !== "insert" && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
+  if (t === "decision_correcciones") return "Las correcciones se registran con reabrir_decision().";
+  if (["materials", "file_versions", "files"].includes(t) && carga && ("eliminado_at" in carga || "eliminado_por" in carga)) return "La papelera se usa con mandar_a_papelera() y restaurar().";
   return null;
 }
 
 function baseVisible(): Base {
   // Suspendido: la base no le entrega nada (SQL 10).
   if (miPerfil()?.suspendido) return Object.fromEntries(Object.keys(db).map((k) => [k, k === "profiles" ? db.profiles.filter((p) => p.id === yo()) : []]));
-  if (!soyCliente()) return { ...db, invitaciones: tienePoder("administrador") ? db.invitaciones ?? [] : [] };
+  // Papelera (SQL 11): lo eliminado no lo ve nadie por las consultas normales; solo por papelera_listar().
+  const vivos = (t: Fila[] = []) => t.filter((x) => !x.eliminado_at);
+  const base: Base = { ...db, materials: vivos(db.materials), files: vivos(db.files), file_versions: vivos(db.file_versions) };
+  if (!soyCliente())
+    return {
+      ...base,
+      invitaciones: tienePoder("administrador") ? db.invitaciones ?? [] : [],
+      // Bandeja de solicitudes: la ven quienes administran (por rol o por poder).
+      solicitudes: tienePoder("administrador") || esAdminDeRol() ? db.solicitudes ?? [] : [],
+      anuncios: (db.anuncios ?? []).filter((a) => tienePoder("administrador") || (a.activo && a.alcance !== "cliente")),
+    };
   const empresa = miEmpresa();
   const mios = new Set(
-    db.materials.filter((m) => m.cliente_id === empresa && m.visible_para_cliente).map((m) => m.id),
+    base.materials.filter((m) => m.cliente_id === empresa && m.visible_para_cliente).map((m) => m.id),
   );
-  const archivosMios = new Set(db.files.filter((f) => mios.has(f.material_id)).map((f) => f.id));
+  const archivosMios = new Set(base.files.filter((f) => mios.has(f.material_id)).map((f) => f.id));
   const porMaterial = (t: Fila[]) => t.filter((x) => mios.has(x.material_id));
   return {
     ...db,
@@ -132,12 +146,15 @@ function baseVisible(): Base {
     // Un cliente ve a su gente y al equipo de Spark225 (autores de mensajes), nunca a contactos de otro laboratorio.
     profiles: db.profiles.filter((p) => p.cliente_id === empresa || (!p.cliente_id && p.rol)).map(({ poderes, suspendido, ...p }) => p),
     invitaciones: [],
-    materials: db.materials.filter((m) => mios.has(m.id)),
+    solicitudes: (db.solicitudes ?? []).filter((x) => x.cliente_id === empresa),
+    anuncios: (db.anuncios ?? []).filter((a) => a.activo && (a.alcance === "todos" || (a.alcance === "cliente" && a.cliente_id === empresa))),
+    decision_correcciones: [],
+    materials: base.materials.filter((m) => mios.has(m.id)),
     status_history: porMaterial(db.status_history),
     comments: porMaterial(db.comments).filter((c) => c.visibilidad !== "interno"),
     approvals: porMaterial(db.approvals),
-    files: db.files.filter((f) => archivosMios.has(f.id)),
-    file_versions: db.file_versions.filter((v) => archivosMios.has(v.file_id) && v.visibilidad !== "interno"),
+    files: base.files.filter((f) => archivosMios.has(f.id)),
+    file_versions: base.file_versions.filter((v) => archivosMios.has(v.file_id) && v.visibilidad !== "interno"),
     commitment_date_changes: porMaterial(db.commitment_date_changes),
     final_package_items: porMaterial(db.final_package_items),
     candado_events: [],
@@ -263,7 +280,7 @@ class Consulta implements PromiseLike<Res> {
     if (this.op === "select") {
       filas = this.filtrar(leer(t));
     } else if (this.op === "insert" || this.op === "upsert") {
-      if (soyCliente() && !["comments", "approvals", "files", "file_versions"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
+      if (soyCliente() && !["comments", "approvals", "files", "file_versions", "solicitudes"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
       const lista = (Array.isArray(this.carga) ? this.carga : [this.carga]).map((p: Fila) => ({
         id: p.id ?? nuevoId("n"),
         created_at: iso(new Date()),
@@ -348,9 +365,114 @@ function moverA(m: Fila, nuevo: string) {
   if (nuevo === "crc" && !m.codigos_registrados_at) m.codigos_registrados_at = ahora;
 }
 
+/** Registro en la bitácora hecho por la «base» (como las funciones security definer del SQL 11). */
+function bitacora(accion: string, extra: Fila) {
+  db.auditoria = db.auditoria ?? [];
+  db.auditoria.push({ id: nuevoId("u"), at: iso(new Date()), created_at: iso(new Date()), actor_id: yo(), actor_nombre: miPerfil()?.nombre ?? "", accion, ...extra });
+}
+const nombreMaterial = (m: Fila) => `${m.folio ? `#${m.folio} · ` : ""}${m.titulo}`;
+/** Funciones de papelera y decisiones (SQL 11). Devuelven null si no son de este grupo. */
+function rpcBloque3(nombre: string, p: Fila): Res | null {
+  const ok = (data: any = true): Res => { guardar(); return { data, error: null }; };
+  const no = (message: string): Res => ({ data: null, error: { message } });
+  const filaDe = (tipo: string, id: string) => (tipo === "material" ? db.materials : db.file_versions).find((x) => x.id === id);
+  const conDecision = (tipo: string, f: Fila) =>
+    tipo === "material" ? db.approvals.some((a) => a.material_id === f.id) : db.approvals.some((a) => a.version_id === f.id);
+  const describir = (tipo: string, f: Fila) => {
+    if (tipo === "material") return { nombre: nombreMaterial(f), material: f };
+    const archivo = db.files.find((x) => x.id === f.file_id);
+    const m = db.materials.find((x) => x.id === archivo?.material_id);
+    return { nombre: `${archivo?.nombre ?? "Archivo"} · v${f.version_number}`, material: m };
+  };
+  switch (nombre) {
+    case "mandar_a_papelera": {
+      if (!p.p_motivo || String(p.p_motivo).trim().length < 3) return no("Escribe el motivo.");
+      const f = filaDe(p.p_tipo, p.p_id);
+      if (!f || f.eliminado_at) return no("No se encontró.");
+      if (p.p_tipo === "material" && !tienePoder("administrador") && !esAdminDeRol()) return no("Solo un administrador manda materiales a la papelera.");
+      if (soyCliente()) return no("Sin permiso en modo cliente.");
+      Object.assign(f, { eliminado_at: iso(new Date()), eliminado_por: yo(), eliminado_motivo: p.p_motivo });
+      if (p.p_tipo === "version" && !db.file_versions.some((v) => v.file_id === f.file_id && !v.eliminado_at)) {
+        const a = db.files.find((x) => x.id === f.file_id);
+        if (a) Object.assign(a, { eliminado_at: f.eliminado_at, eliminado_por: yo() });
+      }
+      const d = describir(p.p_tipo, f);
+      bitacora("papelera", { objeto: d.nombre, objeto_id: f.id, material_id: d.material?.id ?? null, cliente_id: d.material?.cliente_id ?? null, motivo: p.p_motivo, despues: { tipo: p.p_tipo } });
+      return ok();
+    }
+    case "papelera_listar": {
+      if (!tienePoder("administrador")) return no("Solo con poder de administrador.");
+      const lista = [
+        ...db.materials.filter((m) => m.eliminado_at).map((m) => ({ tipo: "material", f: m })),
+        ...db.file_versions.filter((v) => v.eliminado_at).map((v) => ({ tipo: "version", f: v })),
+      ].map(({ tipo, f }) => {
+        const d = describir(tipo, f);
+        return {
+          tipo, id: f.id, nombre: d.nombre,
+          cliente: db.clients.find((c) => c.id === d.material?.cliente_id)?.nombre ?? null,
+          eliminado_at: f.eliminado_at, eliminado_por: db.profiles.find((x) => x.id === f.eliminado_por)?.nombre ?? null,
+          motivo: f.eliminado_motivo ?? null, con_decision: conDecision(tipo, f),
+        };
+      });
+      return { data: lista.sort((a, b) => String(b.eliminado_at).localeCompare(String(a.eliminado_at))), error: null };
+    }
+    case "restaurar": {
+      if (!tienePoder("administrador")) return no("Solo con poder de administrador.");
+      const f = filaDe(p.p_tipo, p.p_id);
+      if (!f?.eliminado_at) return no("No está en la papelera.");
+      f.eliminado_at = null; f.eliminado_por = null; f.eliminado_motivo = null;
+      if (p.p_tipo === "version") { const a = db.files.find((x) => x.id === f.file_id); if (a) a.eliminado_at = null; }
+      const d = describir(p.p_tipo, f);
+      bitacora("restaurar", { objeto: d.nombre, objeto_id: f.id, material_id: d.material?.id ?? null, cliente_id: d.material?.cliente_id ?? null, motivo: p.p_motivo });
+      return ok();
+    }
+    case "borrar_para_siempre": {
+      if (!tienePoder("administrador")) return no("Solo con poder de administrador.");
+      const f = filaDe(p.p_tipo, p.p_id);
+      if (!f?.eliminado_at) return no("Primero debe estar en la papelera.");
+      if (conDecision(p.p_tipo, f)) return no("Tiene una decisión del cliente: por auditoría no se borra para siempre.");
+      const d = describir(p.p_tipo, f);
+      let rutas: string[] = [];
+      if (p.p_tipo === "material") {
+        const archivos = db.files.filter((x) => x.material_id === f.id).map((x) => x.id);
+        rutas = db.file_versions.filter((v) => archivos.includes(v.file_id)).map((v) => v.storage_path);
+        db.file_versions = db.file_versions.filter((v) => !archivos.includes(v.file_id));
+        db.files = db.files.filter((x) => x.material_id !== f.id);
+        for (const t of ["comments", "status_history", "commitment_date_changes", "final_package_items", "candado_events"]) db[t] = db[t].filter((x) => x.material_id !== f.id);
+        db.materials = db.materials.filter((x) => x.id !== f.id);
+      } else {
+        rutas = [f.storage_path];
+        db.file_versions = db.file_versions.filter((v) => v.id !== f.id);
+        if (!db.file_versions.some((v) => v.file_id === f.file_id)) db.files = db.files.filter((x) => x.id !== f.file_id);
+      }
+      bitacora("borrar_para_siempre", { objeto: d.nombre, objeto_id: f.id, material_id: d.material?.id ?? null, cliente_id: d.material?.cliente_id ?? null, motivo: p.p_motivo, antes: { tipo: p.p_tipo } });
+      return ok(rutas);
+    }
+    case "reabrir_decision": {
+      if (!tienePoder("administrador")) return no("Solo con poder de administrador.");
+      if (!p.p_motivo || String(p.p_motivo).trim().length < 3) return no("Escribe el motivo.");
+      const a = db.approvals.find((x) => x.id === p.p_approval_id);
+      if (!a) return no("No se encontró la decisión.");
+      const m = db.materials.find((x) => x.id === a.material_id);
+      if (!m) return no("No se encontró el material.");
+      const antes = m.status;
+      db.decision_correcciones = db.decision_correcciones ?? [];
+      db.decision_correcciones.push({ id: nuevoId("r"), approval_id: a.id, material_id: m.id, accion: "reabrir", status_antes: antes, status_despues: a.stage, motivo: p.p_motivo, por: yo(), at: iso(new Date()) });
+      moverA(m, a.stage);
+      m.fecha_limite_revision = null;
+      bitacora("reabrir_decision", { objeto: nombreMaterial(m), objeto_id: a.id, material_id: m.id, cliente_id: m.cliente_id, motivo: p.p_motivo, antes: { status: antes, decision: a.decision }, despues: { status: a.stage } });
+      return ok();
+    }
+  }
+  return null;
+}
+
 function rpc(nombre: string, p: Fila): Res {
   sincronizar();
   if (verComoActivo()) return { data: null, error: { message: SOLO_LECTURA } };
+  if (miPerfil()?.suspendido) return { data: null, error: { message: "Cuenta suspendida." } };
+  const r3 = rpcBloque3(nombre, p);
+  if (r3) return r3;
   const m = p.p_material_id ? material(p.p_material_id) : null;
   if (p.p_material_id && !m) return { data: null, error: { message: "Material no encontrado." } };
   switch (nombre) {

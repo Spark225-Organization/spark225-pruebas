@@ -31,7 +31,7 @@ const que = (f: FilaBitacora) => {
   const base = ACCIONES[f.accion] ?? f.accion.replace(/_/g, " ");
   const obj = f.objeto && (f.objeto in MODOS ? MODOS[f.objeto as Poder].nombre.toLowerCase().replace("modo ", "") : f.objeto);
   if (!obj) return base;
-  return /( a| de| como|Reasignó)$/.test(base) ? `${base} ${obj}` : `${base} · ${obj}`;
+  return /( a| de| como|Reasignó|papelera|Restauró|siempre|Archivó|solicitud|sobre|anuncio)$/.test(base) ? `${base} ${obj}` : `${base} · ${obj}`;
 };
 const json = (v: unknown) => (v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
 

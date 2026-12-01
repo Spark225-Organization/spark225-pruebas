@@ -1,7 +1,8 @@
 // Panel de administrador del SSAM. Bloque 1: bitácora. Bloque 2: personas y
-// accesos y la revisión mensual. Lo demás llega en los bloques siguientes.
+// accesos y la revisión mensual. Bloque 3: materiales (atorados, en grupo,
+// decisiones y papelera), solicitudes, anuncio y mantenimiento.
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck } from "lucide-react";
+import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck, Megaphone } from "lucide-react";
 import { toast } from "sonner";
 import { Bitacora } from "@/components/poderes/Bitacora";
 import { supabase } from "@/lib/supabase";
@@ -11,6 +12,9 @@ import { grupoDe, type Perfil } from "@/lib/personas";
 import { cn } from "@/lib/utils";
 
 const PersonasAccesos = lazy(() => import("./PersonasAccesos"));
+const MaterialesAdmin = lazy(() => import("./MaterialesAdmin"));
+const SolicitudesAdmin = lazy(() => import("./SolicitudesAdmin"));
+const AvisosAdmin = lazy(() => import("./AvisosAdmin"));
 const DIAS_REVISION = 30;
 
 /** Recordatorio mensual: revisar quién tiene acceso y poderes (queda en la bitácora). */
@@ -65,8 +69,9 @@ function RevisionAccesos({ irA }: { irA: (s: string) => void }) {
 const SECCIONES = [
   { id: "personas", nombre: "Personas y accesos", icono: Users, bloque: null },
   { id: "bitacora", nombre: "Bitácora", icono: ScrollText, bloque: null },
-  { id: "materiales", nombre: "Materiales y papelera", icono: Layers, bloque: 3 },
-  { id: "solicitudes", nombre: "Solicitudes", icono: Inbox, bloque: 3 },
+  { id: "materiales", nombre: "Materiales y papelera", icono: Layers, bloque: null },
+  { id: "solicitudes", nombre: "Solicitudes", icono: Inbox, bloque: null },
+  { id: "avisos", nombre: "Anuncio y mantenimiento", icono: Megaphone, bloque: null },
   { id: "configuracion", nombre: "Configuración", icono: Settings2, bloque: 6 },
   { id: "salud", nombre: "Salud", icono: HeartPulse, bloque: 6 },
 ] as const;
@@ -106,7 +111,12 @@ export default function PanelAdmin() {
         </nav>
         <div className="min-w-0">
           {sec === "bitacora" && <Bitacora />}
-          {sec === "personas" && <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}><PersonasAccesos /></Suspense>}
+          <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
+            {sec === "personas" && <PersonasAccesos />}
+            {sec === "materiales" && <MaterialesAdmin />}
+            {sec === "solicitudes" && <SolicitudesAdmin />}
+            {sec === "avisos" && <AvisosAdmin />}
+          </Suspense>
         </div>
       </div>
     </div>

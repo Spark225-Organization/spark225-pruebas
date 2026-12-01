@@ -15,6 +15,7 @@ import { RealtimeIndicator } from "./RealtimeIndicator";
 import { startRealtime } from "@/data/operacion";
 import { FranjaModo } from "./poderes/Poderes";
 import { FranjaVerComo } from "./poderes/VerComo";
+import { FranjaAnuncio } from "./poderes/Avisos";
 import { BarraCelular } from "./BarraCelular";
 
 // Mientras se descarga una sección, el menú y la barra se quedan en su lugar.
@@ -42,6 +43,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     return (
       <div className="min-h-screen bg-[#F6F7F8] text-[#1F2124] font-sans antialiased">
         <FranjaVerComo />
+        <FranjaAnuncio />
         <header className="sticky top-0 z-30 border-b border-[#E3E6EA] bg-white/90 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
             <Marca tono="oscuro" ancho={104} />
@@ -69,6 +71,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <FranjaVerComo />
         <FranjaModo />
+        <FranjaAnuncio />
         {/* Top Header: Clean white background, 1px border #DBDBDB */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#DBDBDB] bg-white px-4 gap-3 md:px-6 md:gap-4">
           <div className="flex w-full max-w-md items-center gap-3">

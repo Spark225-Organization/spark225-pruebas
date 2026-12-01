@@ -50,7 +50,7 @@ export interface UploadOptions {
 interface StorageDriver {
   upload(opts: UploadOptions): Promise<StoredFile>;
   list(materialId: string): Promise<StoredFile[]>;
-  delete(fileId: string): Promise<void>;
+  delete(fileId: string, motivo?: string): Promise<void>;
   getUrl(file: StoredFile): string;
 }
 
@@ -210,23 +210,11 @@ const supabaseDriver: StorageDriver = {
     return filas.sort((a, b) => (b.uploadedAt || "").localeCompare(a.uploadedAt || ""));
   },
 
-  async delete(fileId) {
-    // fileId es el id de la versión.
-    const { data: v } = await supabase
-      .from("file_versions")
-      .select("id, file_id, storage_path")
-      .eq("id", fileId)
-      .single();
-    if (!v) return;
-    if (v.storage_path && !esLink(v.storage_path)) {
-      await supabase.storage.from(BUCKET).remove([v.storage_path]);
-    }
-    await supabase.from("file_versions").delete().eq("id", fileId);
-    const { count } = await supabase
-      .from("file_versions")
-      .select("id", { count: "exact", head: true })
-      .eq("file_id", v.file_id);
-    if (!count) await supabase.from("files").delete().eq("id", v.file_id);
+  async delete(fileId, motivo = "Eliminado desde la ficha del material") {
+    // fileId es el id de la versión. Desde el Bloque 3 va a la papelera (se puede
+    // restaurar); borrar para siempre es solo del administrador (SQL 11).
+    const { error } = await supabase.rpc("mandar_a_papelera" as any, { p_tipo: "version", p_id: fileId, p_motivo: motivo } as any);
+    if (error) throw new Error(error.message);
   },
 
   getUrl(file) {
@@ -250,7 +238,7 @@ export const StorageService = {
   list: (materialId: string) => ACTIVE_DRIVER.list(materialId).catch(() => [] as StoredFile[]),
   /** Igual que list, pero avisa si falló: para decisiones que dependen de la versión. */
   listStrict: (materialId: string) => ACTIVE_DRIVER.list(materialId),
-  delete: (fileId: string) => ACTIVE_DRIVER.delete(fileId),
+  delete: (fileId: string, motivo?: string) => ACTIVE_DRIVER.delete(fileId, motivo),
   getUrl: (file: StoredFile) => ACTIVE_DRIVER.getUrl(file),
 
   /**

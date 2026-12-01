@@ -310,6 +310,31 @@ export function crearBase(): Base {
     auditoria: [],
     // Invitaciones pendientes (SQL 10). Al entrar por primera vez, la persona recibe su rol o laboratorio.
     invitaciones: [],
+    // Bloque 3 (SQL 11): solicitudes de los clientes, anuncios, mantenimiento y correcciones de decisiones.
+    solicitudes: [
+      { cli: 0, por: DEMO_CLIENTE_ID, prod: 1, ind: 1, tipo: "Folleto para paciente", titulo: "Folleto de inicio de tratamiento", brief: "Pieza para entregar en consulta: cómo tomar el medicamento la primera semana y qué esperar. Tono cercano, lenguaje sencillo.", dias: 21, hace: 1, estado: "nueva" },
+      { cli: 1, por: "e1000000-0000-4000-8000-000000000007", prod: 4, ind: 3, tipo: "Banner digital", titulo: "Banner para congreso de neumología", brief: "Tres tamaños para la app del congreso. Mensaje principal: alivio en la temporada de alergias.", dias: 10, hace: 3, estado: "nueva" },
+      { cli: 2, por: "e1000000-0000-4000-8000-000000000008", prod: 6, ind: 5, tipo: "Infografía", titulo: "Infografía de metas de colesterol", brief: "Para redes del laboratorio. Falta confirmar si la usaremos también impresa.", dias: 30, hace: 6, estado: "necesita_info", respuesta: "¿Se usará impresa? Si sí, ¿en qué tamaño?" },
+    ].map((x, i) => ({
+      id: `5a000000-0000-4000-8000-${(i + 1).toString().padStart(12, "0")}`,
+      at: iso(masDias(hoy, -x.hace)),
+      created_at: iso(masDias(hoy, -x.hace)),
+      cliente_id: clientes[x.cli].id,
+      solicitado_por: x.por,
+      tipo_pieza: x.tipo,
+      titulo: x.titulo,
+      brief: x.brief,
+      producto_id: productos[x.prod].id,
+      indicacion_id: indicaciones[x.ind].id,
+      fecha_deseada: fecha(masDias(hoy, x.dias)),
+      referencias: [],
+      estado: x.estado,
+      respuesta: x.respuesta ?? null,
+      material_id: null,
+    })),
+    anuncios: [],
+    ssam_estado: [{ id: "general", mantenimiento: false, mensaje: null }],
+    decision_correcciones: [],
   };
 }
 

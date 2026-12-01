@@ -16,6 +16,7 @@ import { AuthProvider, useAuth, type RolePermissions } from "./lib/auth";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { PoderesProvider, usePoderes, type Poder } from "./lib/poderes";
 import { SinPoder } from "./components/poderes/Poderes";
+import { useAvisos, PantallaMantenimiento } from "./components/poderes/Avisos";
 
 // Cada sección se descarga al abrirla: el cliente no baja los tableros internos.
 const Index = lazy(() => import("./pages/Index"));
@@ -112,6 +113,7 @@ const ProtectedRoute = ({
 
 const AppRoutes = () => {
   const { user, loading, pendingActivation, suspendido, can } = useAuth();
+  const avisos = useAvisos();
   const homePath = can("clientPortal") ? "/portal" : !can("dashboard") && can("misClientes") ? "/mis-clientes" : "/";
 
   if (loading) {
@@ -123,6 +125,8 @@ const AppRoutes = () => {
   }
 
   if (pendingActivation) return <PendingActivation suspendido={suspendido} />;
+  // Modo mantenimiento: quien no tiene poderes ve un aviso (Bloque 3).
+  if (user && avisos?.estado.mantenimiento && !user.poderes.length) return <PantallaMantenimiento mensaje={avisos.estado.mensaje} />;
 
   return (
     <Routes>

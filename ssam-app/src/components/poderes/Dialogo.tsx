@@ -13,6 +13,7 @@ export function DialogoMotivo({
   boton,
   peligro = false,
   motivoOpcional = false,
+  sinMotivo = false,
   listo = true,
   onConfirmar,
   onCerrar,
@@ -23,6 +24,8 @@ export function DialogoMotivo({
   boton: string;
   peligro?: boolean;
   motivoOpcional?: boolean;
+  /** Solo muestra información (sin campo de motivo ni bitácora). */
+  sinMotivo?: boolean;
   /** Los campos del diálogo están completos. */
   listo?: boolean;
   onConfirmar: (motivo: string) => Promise<string | null>;
@@ -31,7 +34,7 @@ export function DialogoMotivo({
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const puede = listo && (motivoOpcional || motivo.trim().length >= 3) && !enviando;
+  const puede = listo && (sinMotivo || motivoOpcional || motivo.trim().length >= 3) && !enviando;
 
   const confirmar = async () => {
     if (!puede) return;
@@ -52,7 +55,7 @@ export function DialogoMotivo({
         </div>
         <div className="space-y-4 px-6 py-3">
           {children}
-          <label className="block">
+          {!sinMotivo && <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted-foreground">Motivo{motivoOpcional ? " (opcional)" : ""} · queda en la bitácora</span>
             <textarea
               value={motivo}
@@ -60,11 +63,11 @@ export function DialogoMotivo({
               rows={2}
               className="w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20"
             />
-          </label>
+          </label>}
           {error && <p role="alert" className="rounded-lg bg-[#D64545]/10 px-3 py-2 text-sm text-[#B23A3A]">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 px-6 pb-5 pt-2">
-          <button type="button" onClick={onCerrar} className="h-10 rounded-xl px-4 text-sm font-semibold text-muted-foreground hover:bg-muted">Cancelar</button>
+          {!sinMotivo && <button type="button" onClick={onCerrar} className="h-10 rounded-xl px-4 text-sm font-semibold text-muted-foreground hover:bg-muted">Cancelar</button>}
           <button
             type="button"
             onClick={confirmar}

@@ -35,11 +35,13 @@ export type MaterialMin = { id: string; folio: number | null; titulo: string; st
 export type Grupo = "internos" | "clientes" | "pendientes" | "suspendidos";
 
 export const rolDe = (p: Perfil): Role | null => (p.rol ? normalizeRol(p.rol) : null);
-export const esPendiente = (p: Perfil) => !p.rol && !p.cliente_id && String(p.estado ?? "activo").toLowerCase() !== "inactivo";
+// En la base real, quien se registra entra con rol «cliente» y sin laboratorio (handle_new_user):
+// eso es «pendiente» hasta que un administrador le dé acceso.
+export const esPendiente = (p: Perfil) => (!p.rol || normalizeRol(p.rol) === "client") && !p.cliente_id && String(p.estado ?? "activo").toLowerCase() !== "inactivo";
 export const esRechazado = (p: Perfil) => String(p.estado ?? "").toLowerCase() === "inactivo";
 export const esContacto = (p: Perfil) => rolDe(p) === "client" && !!p.cliente_id;
 export const grupoDe = (p: Perfil): Grupo | null =>
-  p.suspendido ? "suspendidos" : esRechazado(p) ? null : esPendiente(p) ? "pendientes" : esContacto(p) ? "clientes" : p.rol ? "internos" : null;
+  p.suspendido ? "suspendidos" : esRechazado(p) ? null : esPendiente(p) ? "pendientes" : esContacto(p) ? "clientes" : p.rol && rolDe(p) !== "client" ? "internos" : null;
 
 export const ROLES_INTERNOS: Role[] = ["admin", "medical", "creative", "veeva"];
 export const TIPO_CONTACTO = { aprueba: "Aprueba", solo_ve: "Solo ve" } as const;
@@ -49,7 +51,8 @@ export const activo = (m: MaterialMin) => !TERMINALES.has(m.status);
 /** Valor que se guarda en profiles.rol: el que ya usa la base para ese rol (español o inglés). */
 export function valorRol(rol: Role, perfiles: Perfil[]): string {
   const visto = perfiles.find((p) => p.rol && normalizeRol(p.rol) === rol)?.rol;
-  return visto ?? { admin: "admin", medical: "medico", creative: "creativo", veeva: "veeva", client: "cliente" }[rol];
+  // Valores del enum app_role de la base: admin, medical, creativo, veeva, cliente.
+  return visto ?? { admin: "admin", medical: "medical", creative: "creativo", veeva: "veeva", client: "cliente" }[rol];
 }
 
 export async function cargarPersonas() {

@@ -36,7 +36,7 @@ export default function Expediente() {
       const det = d.detalle.find((x) => x.material_id === a.material_id && Math.abs(new Date(x.at).getTime() - new Date(a.created_at).getTime()) < 120000);
       ev.push({
         at: a.created_at, tipo: "Decisión", quien: quien(a.approver_id),
-        que: `${a.decision === "aprobado" ? (det?.cambios_menores ? "Aprobó con cambios menores" : "Aprobó") : `Pidió cambios · ${nombreMotivo(a.motivo)}`} · ${version(a.version_id)}`,
+        que: `${["aprobado", "approved"].includes(a.decision) ? (det?.cambios_menores ? "Aprobó con cambios menores" : "Aprobó") : `Pidió cambios · ${nombreMotivo(a.motivo)}`} · ${version(a.version_id)}`,
         detalle: [a.comentario, det ? `Checklist confirmado: ${(det.checklist ?? []).length} puntos` : ""].filter(Boolean).join(" · ") || undefined,
       });
     });

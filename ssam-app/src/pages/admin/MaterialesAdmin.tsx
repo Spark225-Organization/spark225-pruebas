@@ -274,7 +274,7 @@ function DialogoDecisiones({ m, onCerrar }: { m: MaterialFila; onCerrar: () => v
         <ol className="max-h-72 space-y-2 overflow-y-auto">
           {d.decisiones.map((x, i) => {
             const corr = d.correcciones.filter((c) => c.approval_id === x.id);
-            const aprobado = x.decision === "aprobado";
+            const aprobado = x.decision === "aprobado" || x.decision === "approved";
             return (
               <li key={x.id} className="rounded-xl border border-border px-3 py-2.5">
                 <div className="flex items-center gap-2">

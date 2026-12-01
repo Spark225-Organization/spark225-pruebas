@@ -15,6 +15,7 @@ import {
 import { DialogoMotivo, Campo, campoClase } from "@/components/poderes/Dialogo";
 import { iniciarVerComo, verComoDisponible } from "@/components/poderes/VerComo";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
 type Datos = Awaited<ReturnType<typeof cargarPersonas>>;
@@ -27,7 +28,8 @@ type Accion =
   | { tipo: "aprobar"; p: Perfil }
   | { tipo: "rechazar"; p: Perfil }
   | { tipo: "invitar" }
-  | { tipo: "cancelar"; inv: Invitacion };
+  | { tipo: "cancelar"; inv: Invitacion }
+  | { tipo: "aplicarInv"; p: Perfil; inv: Invitacion };
 
 const GRUPOS: { id: Grupo; nombre: string }[] = [
   { id: "internos", nombre: "Equipo" },
@@ -132,6 +134,13 @@ export default function PersonasAccesos() {
                     <p className="truncate text-sm font-semibold">{p.nombre ?? p.email}</p>
                     <p className="truncate text-xs text-muted-foreground">{p.email} · se registró y espera acceso</p>
                   </div>
+                  {(() => {
+                    // Si se registró con un correo invitado, su acceso ya está definido: un clic lo aplica.
+                    const inv = d.invitaciones.find((x) => x.email.toLowerCase() === (p.email ?? "").toLowerCase());
+                    return inv ? (
+                      <button type="button" onClick={() => setAccion({ tipo: "aplicarInv", p, inv })} className="inline-flex items-center gap-1.5 rounded-lg bg-[#E37439] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#C45B24]"><Mail className="h-4 w-4" /> Aplicar invitación</button>
+                    ) : null;
+                  })()}
                   <button type="button" onClick={() => setAccion({ tipo: "rechazar", p })} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-muted">Rechazar</button>
                   <button type="button" onClick={() => setAccion({ tipo: "aprobar", p })} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E1E2A] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#1B2D3C] dark:bg-white dark:text-[#0E1E2A]"><Check className="h-4 w-4" /> Dar acceso</button>
                 </li>
@@ -241,6 +250,23 @@ export default function PersonasAccesos() {
               reg,
             ).then(hecho("Invitación guardada"))
           }
+        />
+      )}
+      {accion?.tipo === "aplicarInv" && (
+        <DialogoMotivo
+          titulo={`Aplicar la invitación de ${accion.p.email}`}
+          detalle={accion.inv.cliente_id ? `Contacto de ${lab.get(accion.inv.cliente_id) ?? "cliente"} · ${TIPO_CONTACTO[(accion.inv.tipo_contacto as "aprueba" | "solo_ve") ?? "aprueba"]}` : `Equipo · ${accion.inv.rol}`}
+          boton="Dar acceso"
+          motivoOpcional
+          onCerrar={() => setAccion(null)}
+          onConfirmar={async (motivo) => {
+            const i = accion.inv;
+            const e = await cambiarPerfil(accion.p, i.cliente_id ? { rol: valorRol("client", d.perfiles), cliente_id: i.cliente_id, tipo_contacto: (i.tipo_contacto as any) ?? "aprueba" } : { rol: i.rol }, "aprobar_alta", motivo || "Invitación", reg);
+            if (e) return e;
+            await (supabase.from("invitaciones") as any).update({ estado: "aceptada" }).eq("id", i.id);
+            toast.success("Acceso dado con su invitación");
+            return null;
+          }}
         />
       )}
       {accion?.tipo === "cancelar" && (

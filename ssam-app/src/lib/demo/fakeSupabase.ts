@@ -7,7 +7,7 @@
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, esVistaPrevia, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v11"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v12"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -155,7 +155,8 @@ function baseVisible(): Base {
     business_units: db.business_units.filter((u) => u.cliente_id === empresa),
     products: db.products.filter((p) => p.cliente_id === empresa),
     // Un cliente ve a su gente y al equipo de Spark225 (autores de mensajes), nunca a contactos de otro laboratorio.
-    profiles: db.profiles.filter((p) => p.cliente_id === empresa || (!p.cliente_id && p.rol)).map(({ poderes, suspendido, ...p }) => p),
+    // Un cliente ve a su laboratorio y al equipo de Spark225; nunca a otros registros (igual que profiles_privacidad del SQL 10).
+    profiles: db.profiles.filter((p) => p.cliente_id === empresa || (!p.cliente_id && p.rol && p.rol !== "cliente")).map(({ poderes, suspendido, ...p }) => p),
     invitaciones: [],
     solicitudes: (db.solicitudes ?? []).filter((x) => x.cliente_id === empresa),
     calificaciones: (db.calificaciones ?? []).filter((x) => x.cliente_id === empresa),
@@ -483,9 +484,9 @@ function rpcBloque3(nombre: string, p: Fila): Res | null {
           versiones: vers.length,
           bytes: vers.reduce((n, v) => n + (Number(v.tamano_bytes) || 0), 0),
           en_papelera: db.materials.filter((m) => m.eliminado_at).length + db.file_versions.filter((v) => v.eliminado_at).length,
-          personas_activas: db.profiles.filter((x) => x.rol && !x.suspendido && x.estado !== "inactivo").length,
+          personas_activas: db.profiles.filter((x) => x.rol && !x.suspendido && x.estado !== "inactivo" && (x.rol !== "cliente" || x.cliente_id)).length,
           suspendidas: susp.size,
-          pendientes: db.profiles.filter((x) => !x.rol && !x.cliente_id && x.estado !== "inactivo").length,
+          pendientes: db.profiles.filter((x) => (!x.rol || x.rol === "cliente") && !x.cliente_id && x.estado !== "inactivo").length,
           invitaciones: (db.invitaciones ?? []).filter((x) => x.estado === "pendiente").length,
           solicitudes_nuevas: (db.solicitudes ?? []).filter((x) => x.estado === "nueva").length,
           ultima_actividad: (db.auditoria ?? []).map((a) => a.at).sort().pop() ?? null,

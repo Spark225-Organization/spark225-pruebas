@@ -159,11 +159,11 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
         if (e) throw new Error(e);
       }
       const comentario = [menores ? "Aprobado con cambios menores." : "", nota.trim()].filter(Boolean).join(" ");
+      // Al aprobar el diseño se le ofrece calificar: se marca antes, porque la ficha se refresca en cuanto la base registra la decisión.
+      if (material.status === "aprobacion_cliente_grafico") pedirCalificacion(material.id);
       const r = await mutateClientDecision(material.id, "aprobado", vigente?.id ?? null, comentario);
       if (r.error) throw new Error(r.error);
       await guardarDetalleDecision({ materialId: material.id, versionId: vigente?.id ?? null, userId: user.id, checklist: CHECKLIST_CLIENTE, cambiosMenores: menores ? separarPuntos(cambios) : [] });
-      // Al aprobar el diseño se le ofrece calificar el material.
-      if (material.status === "aprobacion_cliente_grafico") pedirCalificacion(material.id);
       toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplica sin otra revisión." : "Aprobado. Spark225 ya fue notificado.");
       onCerrar();
       onDone();

@@ -112,7 +112,7 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
   }
   if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
   if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
-  if (t === "solicitudes" && op !== "insert" && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
+  if (t === "solicitudes" && op !== "insert" && !soyCliente() && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
   if (t === "decision_correcciones") return "Las correcciones se registran con reabrir_decision().";
   // Bloque 4 (SQL 12): lo del cliente, solo de su laboratorio y a su nombre.
   if (soyCliente() && carga) {

@@ -1,0 +1,147 @@
+// Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
+// Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
+import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612011800';
+import { vigentes, visiblePara, esAdmin, mismaPersona } from './store.js?v=202612011800';
+import { hoyISO } from './datos.js?v=202612011800';
+
+// Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
+export const AREAS_PORTAL = [
+  { id: 'hr', nombre: 'HR & Team', busca: /\bhr\b|recursos humanos|talento|people/i },
+  { id: 'cpg', nombre: 'CPG', busca: /growth|performance|cpg|paid|medios/i },
+  { id: 'cc', nombre: 'Creative & Content', busca: /creativ|content|contenido|dise/i },
+  { id: 'so', nombre: 'Strategic Operations', busca: /operac|operations|strategic/i },
+  { id: 'comercial', nombre: 'Commercial', busca: /comercial|commercial|ventas|business|direcci|ceo|founder/i },
+];
+
+// Enlaces de Base de conocimiento que viven en Notion (se abren allá).
+const NOTION = {
+  entregables: 'https://app.notion.com/p/2d253676330f80d28d17f8af0b9024a7',
+  wiki: 'https://app.notion.com/p/c2984bcb63c7494d9eb22f1c05589d6e', // Spark225 Home mientras no exista una página «Wiki»
+};
+
+export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) {
+  const [base, setBase] = useState(['tareas', 'minutas', 'riesgos', 'base'].includes(vista));
+  const it = (href, ico, txt, activo) => html`<a href=${href} class="ml-it" aria-current=${activo ? 'page' : null}>${I(ico)}<span>${txt}</span></a>`;
+  const area = ruta.startsWith('/area/') ? ruta.split('/')[2] : null;
+  return html`<nav class="menu-lateral" aria-label="Principal">
+    <a class="ml-logo" href="#/" aria-label="Inicio"><img src="./icons/iso.png" alt="" /><span>Spark225<small>Portal de colaboradores</small></span></a>
+    <button class="ml-nueva" onClick=${nuevaTarea}>${I('mas')}<span>Nueva tarea</span></button>
+    <div class="ml-grupo">
+      ${it('#/', 'inicio', 'Inicio', vista === 'dia')}
+      ${it('#/mi', 'persona', 'Mi página', vista === 'mi')}
+      ${it('#/tablero/enfoque', 'foco', 'Focus Map', vista === 'tablero')}
+      ${it('#/clientes', 'clientes', 'Clientes', vista === 'clientes' || vista === 'cliente')}
+      ${it('#/proyectos', 'proyectos', 'Proyectos', vista === 'proyectos' || vista === 'proyecto')}
+      ${it('#/pipeline', 'columnas', 'Pipeline', vista === 'pipeline')}
+      ${it('#/reportes', 'documento', 'Reportes', vista === 'reportes' || vista === 'reporte')}
+    </div>
+    <p class="ml-etq">Áreas</p>
+    <div class="ml-grupo">${AREAS_PORTAL.map((a) => html`<a key=${a.id} href=${'#/area/' + a.id} class="ml-it ml-area" aria-current=${area === a.id ? 'page' : null}><span>${a.nombre}</span></a>`)}</div>
+    <p class="ml-etq">Consulta</p>
+    <div class="ml-grupo">
+      <button class="ml-it" aria-expanded=${base} onClick=${() => setBase(!base)}>${I('carpeta')}<span>Base de conocimiento</span>${I('flecha', base ? 'rot-90n' : 'rot-180')}</button>
+      ${base && html`<div class="ml-sub">
+        <a href="#/tareas" class="ml-it" aria-current=${vista === 'tareas' ? 'page' : null}>Master Tasks</a>
+        <a href="#/minutas" class="ml-it" aria-current=${vista === 'minutas' ? 'page' : null}>Master Minutas</a>
+        <a href="#/riesgos" class="ml-it" aria-current=${vista === 'riesgos' ? 'page' : null}>Master Riesgos y Decisiones</a>
+        <a href="#/proyectos" class="ml-it">Master Proyectos</a>
+        <a href=${NOTION.entregables} target="_blank" rel="noopener" class="ml-it">Master Entregables${I('externo')}</a>
+        <a href=${NOTION.wiki} target="_blank" rel="noopener" class="ml-it">Wiki${I('externo')}</a>
+      </div>`}
+    </div>
+    <button class="ml-yo" onClick=${abrirPerfil}><${Avatar} p=${yoP} /><span><b>${yoP?.nombre || ''}</b><small>${esAdmin(ctx.yo) ? 'Administrador' : 'Colaborador'}${yoP?.puesto ? ' · ' + yoP.puesto : ''}</small></span></button>
+  </nav>`;
+}
+
+// Tablero de área: por ahora el equipo y las tareas de sus personas (Cliente › Proyecto › Responsable).
+// KPIs del área, por persona, por cuenta, orgánico y recursos llegan en la Fase 7.
+export function TableroArea({ id, ctx }) {
+  const { db, yo } = ctx;
+  const a = AREAS_PORTAL.find((x) => x.id === id) || AREAS_PORTAL[0];
+  const hoy = hoyISO();
+  const equipo = db.personas.filter((p) => !p.espejoDe && a.busca.test(p.puesto || ''));
+  const tareas = vigentes().filter((t) => t.estatus !== 'hecho' && t.cliente !== 'personal' && visiblePara(t, yo) && equipo.some((p) => mismaPersona(t.responsable, p.id)));
+  const porCliente = agrupar(tareas, ctx);
+  return html`<header class="cab-inicio"><div class="cab-dia"><h1>${a.nombre}</h1><span class="sub">Tablero del área</span></div></header>
+    <section class="pt-panel">
+      <h2 class="pt-h">Equipo hoy</h2>
+      ${equipo.length ? html`<div class="pt-equipo">${equipo.map((p) => html`<a key=${p.id} href=${'#/persona/' + p.id} class="pt-per"><${Avatar} p=${p} /><span>${p.corto}<small>${p.puesto || ''}</small></span></a>`)}</div>`
+        : html`<p class="pt-vacio">Nadie tiene todavía esta posición. Se lee del puesto de cada persona hasta que el Portal lea la base Team.</p>`}
+    </section>
+    <section class="pt-panel">
+      <h2 class="pt-h">Tareas del área <span class="num">${tareas.length}</span></h2>
+      ${tareas.length ? html`<${ListaAgrupada} grupos=${porCliente} ctx=${ctx} hoy=${hoy} conResponsable />` : html`<p class="pt-vacio">Sin tareas abiertas.</p>`}
+    </section>
+    ${a.id === 'hr' && html`<p class="pt-nota"><a href="#/rh">Organigrama, personas y documentos de RH ${I('adelante')}</a></p>`}
+    <p class="pt-nota">KPIs del área y por persona, desempeño por cuenta, orgánico (Metricool D7), acciones por cerrar y recursos: Fase 7 del plan.</p>`;
+}
+
+// Base de conocimiento como página (la misma lista del menú, para el celular).
+export function BaseConocimiento() {
+  const fila = (href, t, s, ext) => html`<a class="pt-fila" href=${href} target=${ext ? '_blank' : null} rel=${ext ? 'noopener' : null}><b>${t}</b><small>${s}</small>${I(ext ? 'externo' : 'adelante')}</a>`;
+  return html`<header class="cab-inicio"><div class="cab-dia"><h1>Más</h1></div></header>
+    <section class="pt-panel pt-lista solo-celular">
+      ${fila('#/tablero/enfoque', 'Focus Map', 'Prioridades del trimestre')}
+      ${fila('#/proyectos', 'Proyectos', 'Proyectos internos')}
+      ${fila('#/reportes', 'Reportes', 'Reportes por área')}
+      ${AREAS_PORTAL.map((a) => fila('#/area/' + a.id, a.nombre, 'Tablero del área'))}
+    </section>
+    <h2 class="pt-h pt-h-suelto">Base de conocimiento</h2>
+    <section class="pt-panel pt-lista">
+      ${fila('#/tareas', 'Master Tasks', 'Todas las tareas del equipo')}
+      ${fila('#/minutas', 'Master Minutas', 'Juntas y acuerdos')}
+      ${fila('#/riesgos', 'Master Riesgos y Decisiones', 'Lo que está abierto y lo que se decidió')}
+      ${fila('#/proyectos', 'Master Proyectos', 'Todos los proyectos')}
+      ${fila(NOTION.entregables, 'Master Entregables', 'Se abre en Notion', true)}
+      ${fila(NOTION.wiki, 'Wiki', 'Se abre en Notion', true)}
+    </section>`;
+}
+
+// Agrupa tareas por Cliente › Proyecto (la jerarquía que manda en todo el Portal). Clientes con más vencidas primero.
+export function agrupar(tareas, ctx, hoy = hoyISO()) {
+  const { db } = ctx;
+  const venc = (t) => !t.sinFecha && t.fecha < hoy;
+  const map = new Map();
+  for (const t of tareas) {
+    const cid = t.cliente || 'interno';
+    if (!map.has(cid)) map.set(cid, { cliente: db.clientes.find((c) => c.id === cid) || { id: cid, nombre: cid === 'interno' ? 'Spark225' : cid }, proyectos: new Map(), vencidas: 0 });
+    const g = map.get(cid);
+    if (venc(t)) g.vencidas++;
+    const pid = t.proyecto || '-';
+    if (!g.proyectos.has(pid)) g.proyectos.set(pid, { proyecto: db.proyectos.find((p) => p.id === pid), tareas: [] });
+    g.proyectos.get(pid).tareas.push(t);
+  }
+  const porFecha = (x, y) => (venc(y) - venc(x)) || (x.fecha || '9999').localeCompare(y.fecha || '9999');
+  return [...map.values()].sort((a, b) => b.vencidas - a.vencidas || (a.cliente.nombre || '').localeCompare(b.cliente.nombre || ''))
+    .map((g) => ({ ...g, proyectos: [...g.proyectos.values()].map((p) => ({ ...p, tareas: p.tareas.sort(porFecha) })) }));
+}
+
+export function ListaAgrupada({ grupos, ctx, hoy, conResponsable, max }) {
+  let n = 0;
+  return html`<div class="pt-grupos">${grupos.map((g) => html`<div key=${g.cliente.id} class="pt-cli">
+    <h3 style=${`--c:${g.cliente.color || 'var(--tinta-3)'}`}><i></i>${g.cliente.nombre}${g.vencidas ? html`<em class="num">${g.vencidas} vencidas</em>` : null}</h3>
+    ${g.proyectos.map((p) => html`<div key=${p.proyecto?.id || '-'} class="pt-proy">
+      <p class="pt-proy-n">${p.proyecto?.nombre && p.proyecto.nombre !== 'General' ? p.proyecto.nombre : 'Sin proyecto'}</p>
+      <ul>${p.tareas.map((t) => { n++; if (max && n > max) return null; const tarde = !t.sinFecha && t.fecha < hoy; const per = ctx.db.personas.find((x) => x.id === t.responsable);
+        return html`<li key=${t.id} class=${tarde ? 'tarde' : ''}>
+          <button class="pt-check" aria-label=${`Terminar «${t.titulo}»`} onClick=${() => ctx.ponerEstatus(t, 'hecho')}></button>
+          <button class="pt-t" onClick=${() => ctx.abrir(t.id)}>${t.titulo}${t.esperaOC ? html`<small> · en espera de OC</small>` : null}</button>
+          ${conResponsable && per && html`<${Avatar} p=${per} />`}
+          <span class=${'pt-f num' + (tarde ? ' rojo' : '')}>${t.sinFecha ? 'sin fecha' : fechaRelativa(t.fecha)}</span>
+        </li>`; })}</ul>
+    </div>`)}
+  </div>`)}</div>`;
+}
+
+// Mi página (spec «Mi página»): pestañas Mi trabajo (por default) y Mi desempeño.
+// Fase 2: Mi trabajo usa la lista de tus tareas agrupada por cliente. La spec completa (Por decidir con acciones,
+// Kanban, reprogramar con aprobación) es la Fase 3; Mi desempeño es la Fase 7.
+export function MiPagina({ ctx, Lista }) {
+  const [pest, setPest] = useState('trabajo');
+  const yoP = ctx.db.personas.find((p) => p.id === ctx.yo);
+  return html`<header class="cab-inicio"><div class="cab-dia"><h1>${yoP?.nombre || 'Mi página'}</h1><span class="sub">${yoP?.puesto || ''}</span></div>
+      <div class="segmentado" role="tablist">${[['trabajo', 'Mi trabajo'], ['desempeno', 'Mi desempeño']].map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div></header>
+    ${pest === 'trabajo' ? html`<${Lista} ctx=${ctx} hoy=${hoyISO()} soloMias porFijo="cliente" />`
+      : html`<section class="pt-panel"><p class="pt-vacio">Tus prioridades del trimestre están en el <a href="#/tablero/enfoque">Focus Map</a>. Objetivos 2027, KPIs del scorecard, entregas a tiempo, desempeño y desarrollo llegan en la Fase 7 del plan.</p></section>`}`;
+}

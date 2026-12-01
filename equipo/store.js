@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612011500';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612011800';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -38,7 +38,7 @@ function migrar(e) {
 function reparar(e) {
   const base = semilla();
   ['personas', 'clientes', 'proyectos', 'actividades', 'avisos', 'correos', 'minutas', 'eventos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = base[k]; });
-  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
+  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
   ['personal', 'layouts', 'prefs'].forEach((k) => { if (!e[k] || typeof e[k] !== 'object') e[k] = {}; });
   if (!e.chat || !Array.isArray(e.chat.mensajes)) e.chat = base.chat;
   if (!e.personas.length) e.personas = base.personas;
@@ -445,11 +445,11 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612011500';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612011800';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
-const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes']);
-const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes'];
+const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos']);
+const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos'];
 const SIN_BORRADO = new Set(['avisos', 'eventos']); // se recortan en memoria; no se borran en la nube
 export const nube = { activa: false, yo: null, estado: 'listo', pendientes: 0, ultimoError: '' };
 const oyentesNube = new Set();
@@ -497,7 +497,7 @@ export async function conectarNube(perfil) {
     pendientes: perfiles.filter((p) => p.permiso === 'pendiente'),
     clientes: por('clientes'), proyectos: por('proyectos'), actividades: por('actividades'), minutas: por('minutas').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')),
     avisos: por('avisos').sort((a, b) => b.cuando.localeCompare(a.cuando)), eventos: por('eventos').sort((a, b) => b.cuando.localeCompare(a.cuando)),
-    correos: [], areas: por('areas'), documentos: por('documentos'), hitos: por('hitos'), riesgos: por('riesgos'), reportes: por('reportes'),
+    correos: [], areas: por('areas'), documentos: por('documentos'), hitos: por('hitos'), riesgos: por('riesgos'), reportes: por('reportes'), objetivos: por('objetivos'),
     // Focus Map: solo lectura, para los reportes (se edita en su propia app).
     // (sus documentos guardan el id fuera de «datos», igual que la app original)
     focusmap: { trimestres: conId('fm_trimestres'), prioridades: conId('fm_prioridades'), reportes: conId('fm_reportes'), ajustes: conId('fm_ajustes')[0] || null },
@@ -773,4 +773,44 @@ export function reasignarTareas(de, a, uId) {
   evento(uId, `reasignó ${abiertas.length} tareas de ${persona(de)?.corto} a ${persona(a)?.corto}`);
   guardar();
   return abiertas.length;
+}
+
+// ---------- Objetivos 2027 (banner de Inicio) ----------
+// Un documento «vigente» y una copia por cada publicación (historial: fecha, usuario y valores).
+// Solo el Administrador publica (la base lo hace cumplir con la política del SQL 23).
+export function objetivosVigentes() { return (estado.objetivos || []).find((o) => o.id === 'vigente') || null; }
+export function historialObjetivos() { return (estado.objetivos || []).filter((o) => o.id !== 'vigente').sort((a, b) => (b.publicado || '').localeCompare(a.publicado || '')); }
+export function publicarObjetivos(valores, uId) {
+  if (!esAdmin(uId)) return { ok: false, motivo: 'Solo el Administrador publica los objetivos.' };
+  const cuando = ahora();
+  const doc = { ...valores, id: 'vigente', publicado: cuando, publicadoPor: uId };
+  const copia = { ...doc, id: 'pub-' + cuando.replace(/[^0-9]/g, '').slice(0, 14) };
+  estado.objetivos = [...(estado.objetivos || []).filter((o) => o.id !== 'vigente'), doc, copia];
+  evento(uId, 'publicó los Objetivos 2027');
+  guardar();
+  return { ok: true };
+}
+
+// ---------- Rediseño (spec 28 nov): etapa y semáforo de cada cliente ----------
+// Etapa: manda el campo «Etapa» de Notion; mientras Dirección no lo llene, se usa la etapa que ya tenía el Portal.
+export function etapaCliente(c) {
+  if (!c) return null;
+  if (c.etapa === 'interna' || c.id === 'interno') return 'interna';
+  if (c.etapaNotion) return c.etapaNotion;
+  return c.etapa === 'propuesta' || c.etapa === 'prospecto' ? 'potencial' : c.etapa || 'activo';
+}
+// Semáforo: el peor estado de sus proyectos activos. Riesgo manda sobre Espera; Espera solo si nada está en Riesgo.
+export const SEMAFORO = { riesgo: { simbolo: '■', nombre: 'Riesgo' }, espera: { simbolo: '◼', nombre: 'Espera cliente' }, atencion: { simbolo: '◆', nombre: 'Atención' }, control: { simbolo: '●', nombre: 'En control' } };
+export function semaforoProyecto(p, hoy = hoyISO()) {
+  if (p.esperaOC || p.esperaCliente) return 'espera';
+  const s = saludProyecto(p, hoy).salud;
+  return s === 'en_riesgo' ? 'riesgo' : s === 'atencion' ? 'atencion' : 'control';
+}
+export function semaforoCliente(cid, hoy = hoyISO()) {
+  const activos = estado.proyectos.filter((p) => p.cliente === cid && p.fase !== 'terminado' && !String(p.id).startsWith('g-')
+    && !(p.unidades > 0 || estado.proyectos.some((x) => x.programa === p.id)));
+  const estados = activos.map((p) => ({ p, s: semaforoProyecto(p, hoy) }));
+  const orden = ['riesgo', 'espera', 'atencion', 'control'];
+  const peor = orden.find((o) => estados.some((e) => e.s === o)) || 'control';
+  return { estado: peor, proyectos: estados };
 }

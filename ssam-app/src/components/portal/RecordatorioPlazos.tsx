@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AlarmClock, ArrowRight } from "lucide-react";
 import type { Material } from "@/lib/api-types";
 import { estadoPlazo } from "@/lib/plazos";
+import { reglas } from "@/lib/configBase";
 import { cn } from "@/lib/utils";
 
 const CLAVE = "ssam-recordatorio-dia";
@@ -12,7 +13,8 @@ const CLAVE = "ssam-recordatorio-dia";
 export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material[]; abrir: (id: string) => void }) {
   const urgentes = materiales
     .map((m) => ({ m, e: estadoPlazo(m) }))
-    .filter((x) => x.e && x.e.dias <= 0)
+    // Avisa desde «recordarAntes» días antes del plazo (regla editable, Bloque 7).
+    .filter((x) => x.e && x.e.dias <= reglas().recordarAntes)
     .sort((a, b) => a.e!.dias - b.e!.dias);
   const vencidos = urgentes.filter((x) => x.e!.dias < 0).length;
 
@@ -26,7 +28,7 @@ export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material
     } catch {
       /* nada */
     }
-    toast(vencidos ? `Tienes ${vencidos} ${vencidos === 1 ? "revisión vencida" : "revisiones vencidas"}.` : "Tienes revisiones que vencen hoy.", { icon: "⏰" });
+    toast(vencidos ? `Tienes ${vencidos} ${vencidos === 1 ? "revisión vencida" : "revisiones vencidas"}.` : "Tienes revisiones por vencer.", { icon: "⏰" });
   }, [urgentes.length, vencidos]);
 
   if (!urgentes.length) return null;
@@ -36,7 +38,9 @@ export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material
         <AlarmClock className="h-4 w-4" />
         {vencidos
           ? `${vencidos === 1 ? "Una revisión venció" : `${vencidos} revisiones vencieron`}: Spark225 está esperando tu respuesta para seguir.`
-          : `${urgentes.length === 1 ? "Una revisión vence hoy" : `${urgentes.length} revisiones vencen hoy`}.`}
+          : urgentes.every((x) => x.e!.dias === 0)
+            ? `${urgentes.length === 1 ? "Una revisión vence hoy" : `${urgentes.length} revisiones vencen hoy`}.`
+            : `${urgentes.length === 1 ? "Una revisión está por vencer" : `${urgentes.length} revisiones están por vencer`}.`}
       </p>
       <ul className="mt-2 space-y-1">
         {urgentes.map(({ m, e }) => (

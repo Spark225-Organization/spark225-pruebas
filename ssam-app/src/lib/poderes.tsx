@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { avisarCambio } from "@/lib/pulso";
+import { esVistaPrevia } from "@/lib/demo/demoState";
 
 export type Poder = "administrador" | "programador";
 
@@ -59,6 +60,7 @@ type Ctx = {
 const PoderesCtx = createContext<Ctx | null>(null);
 
 function leerModo(): Poder | null {
+  if (esVistaPrevia()) return null;
   try {
     const v = sessionStorage.getItem(CLAVE);
     return v === "administrador" || v === "programador" ? v : null;
@@ -75,6 +77,7 @@ export function PoderesProvider({ children }: { children: ReactNode }) {
 
   // Si la persona ya no tiene el poder (o cambió de cuenta), el modo se apaga.
   useEffect(() => {
+    if (esVistaPrevia()) return; // la vista previa no toca la sesión del editor
     if (modo && !tiene(modo)) {
       setModo(null);
       try { sessionStorage.removeItem(CLAVE); } catch { /* nada */ }
@@ -144,6 +147,9 @@ export const ACCIONES: Record<string, string> = {
   retirar_anuncio: "Retiró el anuncio",
   mantenimiento_on: "Activó el modo mantenimiento",
   mantenimiento_off: "Quitó el modo mantenimiento",
+  publicar_config: "Publicó textos y reglas",
+  descartar_borrador: "Descartó el borrador",
+  llevar_version_al_borrador: "Llevó al borrador la versión",
   aceptar_invitacion: "Aceptó su invitación",
   exportar_expediente: "Exportó el expediente de",
   crear_tipo_pieza: "Creó el tipo de pieza",

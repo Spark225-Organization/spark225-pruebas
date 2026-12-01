@@ -1,3 +1,4 @@
+import { reglas } from "@/lib/configBase";
 // Status model aligned with the new 14-value material_status enum in the database.
 // Order: ideacion, desarrollo_medico, revision_direccion, aprobacion_cliente_medico,
 // desarrollo_grafico, revision_direccion_grafico, validacion_medica_final,
@@ -240,7 +241,7 @@ export function isFechaEnRiesgo(
   const fecha = new Date(fechaComprometida);
   const hoy = new Date(new Date().toDateString());
   const diff = (fecha.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24);
-  return diff >= 0 && diff <= 3;
+  return diff >= 0 && diff <= reglas().riesgoDias;
 }
 
 // Paquete final atrasado: han pasado más de 24 h desde el registro de códigos

@@ -17,7 +17,8 @@ import { ChecklistEnvio } from "@/components/material/ChecklistEnvio";
 import { SubirVersion } from "@/components/material/SubirVersion";
 import { PuntosCorreccion, usePuntos } from "@/components/material/PuntosCorreccion";
 import { cerrarEnVersion } from "@/lib/correcciones";
-import { PLAZOS, PLAZO_DEFAULT, sumarDiasHabiles } from "@/lib/plazos";
+import { plazos, plazoDefault, sumarDiasHabiles } from "@/lib/plazos";
+import { tx } from "@/lib/configBase";
 import { supabase } from "@/lib/supabase";
 import { formatDate } from "@/lib/statusModel";
 import type { Material } from "@/lib/api-types";
@@ -72,7 +73,7 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
   const [rechazo, setRechazo] = useState<{ created_at: string; comentario: string | null } | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [editado, setEditado] = useState(false);
-  const [plazo, setPlazo] = useState<number>(PLAZO_DEFAULT);
+  const [plazo, setPlazo] = useState<number>(plazoDefault);
   const limite = sumarDiasHabiles(new Date(), plazo);
   const { puntos: todos, setPuntos } = usePuntos(material.id);
   const [paso, setPaso] = useState<"mensaje" | "checklist">("mensaje");
@@ -108,8 +109,8 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
       hechos.length
         ? `Atendimos tus correcciones:\n${hechos.map((p, i) => `${i + 1}. ${p.texto} ✔`).join("\n")}`
         : rechazo
-          ? "Atendimos tus correcciones. Quedamos atentos a tu revisión."
-          : "Te compartimos el material para tu revisión.",
+          ? tx("envio.correcciones", { material: material.name, cliente: material.client_name ?? "" })
+          : tx("envio.primero", { material: material.name, cliente: material.client_name ?? "" }),
     );
   }, [puntos, rechazo, archivos, editado]);
 
@@ -149,7 +150,7 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
           await cerrarEnVersion((puntos ?? []).filter((p) => p.estado === "resuelto" && !p.resuelto_en_version_id).map((p) => p.id), vigente?.id ?? null);
           if (user && mensaje.trim()) {
             const v = vigente ? `\n\nArchivo: ${vigente.name} · versión ${vigente.version}` : "";
-            const p = `\n\nTe pedimos tu revisión antes del ${formatDate(limite)}.`;
+            const p = `\n\n${tx("envio.plazo", { plazo: formatDate(limite) })}`;
             await mutateCreateComment({ material_id: material.id, author_id: user.id, author_name: user.name, body: mensaje.trim() + p + v, interno: false });
           }
           onDone();
@@ -206,7 +207,7 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
           <div>
             <p className="mb-1.5 text-xs font-semibold text-muted-foreground">¿Para cuándo necesitas su respuesta?</p>
             <div className="flex flex-wrap gap-1.5">
-              {PLAZOS.map((n) => (
+              {plazos().map((n) => (
                 <button key={n} type="button" onClick={() => setPlazo(n)} aria-pressed={plazo === n} className={cn("rounded-xl border px-3 py-1.5 text-xs font-semibold", plazo === n ? "border-[#E37439] bg-[#E37439]/10 text-[#C45B24] dark:text-[#F0A070]" : "border-border text-muted-foreground hover:border-[#E37439]/50")}>
                   {n} {n === 1 ? "día hábil" : "días hábiles"}
                 </button>

@@ -8,8 +8,10 @@ import { useAuth } from "@/lib/auth";
 import { useOperacion } from "@/data/operacion";
 import { cn } from "@/lib/utils";
 
-export const WHATSAPP_SPARK = "525548654670"; // +52 55 4865 4670
-export const CORREO_SPARK = "contacto@spark225.com";
+// Contacto de Spark225: texto editable del modo programador (Bloque 7).
+import { tx } from "@/lib/configBase";
+export const whatsappSpark = () => tx("contacto.whatsapp").replace(/\D/g, "");
+export const correoSpark = () => tx("contacto.correo");
 
 // Material que el cliente tiene abierto (lo fija la ficha) para dar contexto.
 let contexto: string | null = null;
@@ -62,8 +64,8 @@ export function ContactoFlotante() {
   ]
     .filter(Boolean)
     .join("\n");
-  const whatsapp = `https://wa.me/${WHATSAPP_SPARK}?text=${encodeURIComponent(cuerpo)}`;
-  const correo = `mailto:${CORREO_SPARK}?subject=${encodeURIComponent(`Portal de materiales · ${tipo}${material ? ` · ${material}` : ""}`)}&body=${encodeURIComponent(cuerpo)}`;
+  const whatsapp = `https://wa.me/${whatsappSpark()}?text=${encodeURIComponent(cuerpo)}`;
+  const correo = `mailto:${correoSpark()}?subject=${encodeURIComponent(`Portal de materiales · ${tipo}${material ? ` · ${material}` : ""}`)}&body=${encodeURIComponent(cuerpo)}`;
 
   return (
     <div ref={panel} className="fixed bottom-5 right-5 z-[55] flex flex-col items-end gap-3">

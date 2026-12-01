@@ -7,6 +7,7 @@ import { invalidateOperacion } from "@/data/operacion";
 import { avisarCambio } from "@/lib/pulso";
 import { dependeDe, type Dependencia } from "@/lib/statusModel";
 import type { Evento } from "@/lib/poderes";
+import { reglas } from "@/lib/configBase";
 
 type Registrar = (e: Evento) => Promise<string | null>;
 const listo = () => {
@@ -27,8 +28,8 @@ export type MaterialAdmin = {
 };
 export type Persona = { id: string; nombre: string | null; rol: string | null; cliente_id: string | null; suspendido?: boolean | null };
 
-/** Días para considerar «atorado» un material en su etapa. Se vuelve regla editable en el Bloque 7. */
-export const DIAS_ATORADO = 5;
+/** Días para considerar «atorado» un material en su etapa (regla editable, Bloque 7). */
+export const diasAtorado = () => reglas().diasAtorado;
 const TERMINALES = new Set(["implementado", "archivado"]);
 const DIA = 86400000;
 

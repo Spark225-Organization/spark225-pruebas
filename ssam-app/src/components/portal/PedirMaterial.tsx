@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { pedirMaterial } from "@/lib/cliente";
+import { tx } from "@/lib/configBase";
 import { cargarTipos, type TipoPieza } from "@/lib/configAdmin";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +65,7 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
     <Dialog open onOpenChange={(o) => !o && !enviando && onCerrar()}>
       <DialogContent className="ssam-ficha max-h-[92vh] max-w-xl gap-0 overflow-y-auto rounded-3xl border-[#E3E6EA] bg-white p-0 text-[#0E1E2A]">
         <div className="px-6 pb-3 pt-6 pr-12">
-          <DialogTitle className="text-xl font-bold tracking-tight">Pedir un material</DialogTitle>
+          <DialogTitle className="text-xl font-bold tracking-tight">{tx("portal.pedir")}</DialogTitle>
           <DialogDescription className="mt-1 text-sm text-[#4E5964]">Cuéntanos qué necesitas; Spark225 lo revisa y te confirma.</DialogDescription>
         </div>
         <div className="space-y-5 px-6 pb-2">

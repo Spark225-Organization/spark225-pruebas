@@ -10,6 +10,7 @@ import { mutateCreateComment } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
 import { avisarCambio } from "@/lib/pulso";
 import { estadoPlazo, textoRecordatorio, TONO_PLAZO } from "@/lib/plazos";
+import { reglas } from "@/lib/configBase";
 import { formatDate } from "@/lib/statusModel";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,8 @@ export function EsperandoCliente({ materiales, recordatorios, abrir, mostrarClie
       <ul className="divide-y divide-border">
         {lista.map(({ m, e }) => {
           const r = recordatorios[m.id];
+          // Ya vencido: se resalta «Recordar» si no se ha recordado en «recordarCadaDias» días (regla editable).
+          const toca = e!.dias <= 0 && (!r || Date.now() - new Date(r.fecha).getTime() >= reglas().recordarCadaDias * 86400000);
           return (
             <li key={m.id} className="flex flex-wrap items-center gap-3 py-2.5">
               <button type="button" onClick={() => abrir(m.id)} className="min-w-0 flex-1 text-left">
@@ -46,7 +49,7 @@ export function EsperandoCliente({ materiales, recordatorios, abrir, mostrarClie
                 </span>
               </button>
               <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold", TONO_PLAZO[e!.tono])}>{e!.corto}</span>
-              <button type="button" onClick={() => setRecordar(m)} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold", e!.dias <= 0 ? "bg-[#E37439] text-white hover:bg-[#C45B24]" : "border border-border text-foreground hover:border-[#E37439] hover:text-[#E37439]")}>
+              <button type="button" onClick={() => setRecordar(m)} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold", toca ? "bg-[#E37439] text-white hover:bg-[#C45B24]" : "border border-border text-foreground hover:border-[#E37439] hover:text-[#E37439]")}>
                 <BellRing className="h-3.5 w-3.5" /> Recordar
               </button>
             </li>

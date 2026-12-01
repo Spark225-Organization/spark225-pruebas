@@ -5,9 +5,9 @@
 // lo marcado como visible y los comentarios no internos.
 
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
-import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
+import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, esVistaPrevia, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v10"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v11"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -111,6 +111,7 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
     if (["rol", "cliente_id", "estado", "tipo_contacto"].some(cambia) && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador cambia rol, laboratorio o estado.";
   }
   if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
+  if (t === "ssam_config" && !tienePoder("programador")) return "Solo quien tiene poder de programador cambia textos y reglas.";
   if ((t === "tipos_pieza" || t === "checklist_templates") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia la configuración.";
   if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
   if (t === "solicitudes" && op !== "insert" && !soyCliente() && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
@@ -183,6 +184,8 @@ function baseVisible(): Base {
 function leer(tabla: string): Fila[] {
   // Como RLS: sin poderes, la bitácora sale vacía (no da error).
   if (tabla === "auditoria" && !conPoderes()) return [];
+  // Configuración (SQL 14): lo publicado lo leen todos; borrador y versiones, solo el programador.
+  if (tabla === "ssam_config") return (db.ssam_config ?? []).filter((f) => f.id === "publicado" || tienePoder("programador"));
   const vis = baseVisible();
   const vista = calcularVista(tabla, vis);
   if (vista) return vista;
@@ -290,7 +293,7 @@ class Consulta implements PromiseLike<Res> {
     sincronizar();
     let filas: Fila[] = [];
     const t = this.tabla;
-    if (this.op !== "select" && verComoActivo()) return { data: null, error: { message: SOLO_LECTURA } };
+    if (this.op !== "select" && (verComoActivo() || esVistaPrevia())) return { data: null, error: { message: SOLO_LECTURA } };
     if (this.op !== "select" && miPerfil()?.suspendido) return { data: null, error: { message: "Cuenta suspendida." } };
     if (this.op === "select") {
       filas = this.filtrar(leer(t));
@@ -510,7 +513,7 @@ function rpcBloque3(nombre: string, p: Fila): Res | null {
 
 function rpc(nombre: string, p: Fila): Res {
   sincronizar();
-  if (verComoActivo()) return { data: null, error: { message: SOLO_LECTURA } };
+  if (verComoActivo() || esVistaPrevia()) return { data: null, error: { message: SOLO_LECTURA } };
   if (miPerfil()?.suspendido) return { data: null, error: { message: "Cuenta suspendida." } };
   const r3 = rpcBloque3(nombre, p);
   if (r3) return r3;

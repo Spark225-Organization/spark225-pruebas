@@ -15,6 +15,7 @@ import { AppLayout } from "./components/AppLayout";
 import { AuthProvider, useAuth, type RolePermissions } from "./lib/auth";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { PoderesProvider, usePoderes, type Poder } from "./lib/poderes";
+import { ConfigProvider } from "./lib/config";
 import { SinPoder } from "./components/poderes/Poderes";
 import { useAvisos, PantallaMantenimiento } from "./components/poderes/Avisos";
 
@@ -290,6 +291,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <PoderesProvider>
+      <ConfigProvider>
       <TemaSegunRol>
         <TooltipProvider>
           <Toaster />
@@ -308,6 +310,7 @@ const App = () => (
           </BrowserRouter>
         </TooltipProvider>
       </TemaSegunRol>
+      </ConfigProvider>
       </PoderesProvider>
     </AuthProvider>
   </QueryClientProvider>

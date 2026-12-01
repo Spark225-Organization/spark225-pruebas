@@ -7,6 +7,7 @@ import { usePulso } from "@/lib/pulso";
 import { momento } from "@/lib/portalModelo";
 import { misCalificaciones, type Calificacion } from "@/lib/cliente";
 import { Calificar, Estrellas } from "@/components/portal/Calificar";
+import { tx } from "@/lib/configBase";
 
 export const calificable = (m: Material) => ["aprobado", "producir", "entregado"].includes(momento(m));
 
@@ -22,7 +23,7 @@ export function PorCalificar({ materiales }: { materiales: Material[] }) {
   if (!faltan.length) return null;
   return (
     <section aria-label="Califica lo que recibiste" className="rounded-2xl border border-[#F5C245]/50 bg-[#FFFCF3] px-5 py-4">
-      <h2 className="text-sm font-bold text-[#0E1E2A]">¿Cómo quedó?</h2>
+      <h2 className="text-sm font-bold text-[#0E1E2A]">{tx("portal.calificar")}</h2>
       <ul className="mt-2 space-y-1.5">
         {faltan.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-3">

@@ -12,6 +12,7 @@ import { CheckCircle2, XCircle, Highlighter, Mic, Square, Paperclip, PenLine, X,
 import { mutateClientDecision, mutateCreateComment } from "@/data/operacion";
 import { CHECKLIST_CLIENTE, guardarDetalleDecision, registrarCambiosMenores } from "@/lib/cliente";
 import { checklistCliente } from "@/lib/configAdmin";
+import { tx } from "@/lib/configBase";
 import { pedirCalificacion } from "@/components/portal/CalificarFicha";
 import { StorageService, type StoredFile } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
@@ -168,7 +169,7 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
       const r = await mutateClientDecision(material.id, "aprobado", vigente?.id ?? null, comentario);
       if (r.error) throw new Error(r.error);
       await guardarDetalleDecision({ materialId: material.id, versionId: vigente?.id ?? null, userId: user.id, checklist: lista, cambiosMenores: menores ? separarPuntos(cambios) : [] });
-      toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplica sin otra revisión." : "Aprobado. Spark225 ya fue notificado.");
+      toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplica sin otra revisión." : tx("aprobar.ok"));
       onCerrar();
       onDone();
     } catch (e: any) {
@@ -325,7 +326,7 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
       // 3. Decisión: regresa a desarrollo con la categoría de rechazo registrada.
       const r = await mutateClientDecision(material.id, "cambios", vigente?.id ?? null, cuerpo, motivo);
       if (r.error) throw new Error(r.error);
-      toast.success("Rechazo registrado. Spark225 ya fue notificado.");
+      toast.success(tx("rechazo.ok"));
       onCerrar();
       onDone();
     } catch (e: any) {

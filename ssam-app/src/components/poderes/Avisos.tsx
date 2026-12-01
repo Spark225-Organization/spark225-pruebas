@@ -7,6 +7,7 @@ import { Megaphone, Wrench, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { usePulso } from "@/lib/pulso";
 import { cargarAvisos, vigentes, type Anuncio } from "@/lib/operacionAdmin";
+import { tx } from "@/lib/configBase";
 
 let cache: Awaited<ReturnType<typeof cargarAvisos>> | null = null;
 export function useAvisos() {
@@ -52,7 +53,7 @@ export function PantallaMantenimiento({ mensaje }: { mensaje: string | null }) {
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F8F9FA] p-6 text-center">
       <div className="rounded-full bg-[#F5C245]/20 p-6"><Wrench className="h-7 w-7 text-[#B5840A]" /></div>
       <h1 className="text-2xl font-bold text-[#0E1E2A]">Estamos haciendo ajustes</h1>
-      <p className="max-w-sm whitespace-pre-line text-sm text-[#4E5964]">{mensaje || "El SSAM vuelve en un momento. Tus materiales y decisiones están a salvo."}</p>
+      <p className="max-w-sm whitespace-pre-line text-sm text-[#4E5964]">{mensaje || tx("mantenimiento")}</p>
     </div>
   );
 }

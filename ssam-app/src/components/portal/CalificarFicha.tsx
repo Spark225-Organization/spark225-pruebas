@@ -8,6 +8,7 @@ import { usePulso } from "@/lib/pulso";
 import { misCalificaciones, type Calificacion } from "@/lib/cliente";
 import { Calificar, Estrellas } from "@/components/portal/Calificar";
 import { calificable } from "@/components/portal/PorCalificar";
+import { tx } from "@/lib/configBase";
 
 const CLAVE = "ssam-calificar-despues";
 /** Marca el material para ofrecer la calificación en cuanto la ficha se actualice. */
@@ -39,7 +40,7 @@ export function CalificarFicha({ material }: { material: Material }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E3E6EA] bg-white px-4 py-3">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-[#0E1E2A]">{mia ? "Tu calificación" : "¿Cómo quedó?"}</p>
+        <p className="text-sm font-semibold text-[#0E1E2A]">{mia ? "Tu calificación" : tx("portal.calificar")}</p>
         {mia?.comentario && <p className="truncate text-xs text-[#7A8590]">{mia.comentario}</p>}
       </div>
       <button type="button" onClick={() => setAbierto(true)} aria-label={mia ? "Cambiar mi calificación" : "Calificar este material"} className="shrink-0 rounded-lg px-1 py-1 hover:bg-[#F5C245]/15">

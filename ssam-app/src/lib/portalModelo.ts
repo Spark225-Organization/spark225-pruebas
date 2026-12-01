@@ -1,6 +1,7 @@
 // Modelo del portal del cliente: cómo se agrupan los materiales en lenguaje
 // del cliente, qué cuenta en cada indicador y qué se le pide a él.
 import type { Material, MaterialMetric, MaterialForecast, Indication } from "@/lib/api-types";
+import { reglas } from "@/lib/configBase";
 
 /** Momento del material visto por el cliente, en orden cronológico estricto
  *  (acordado con Carlos el 25 nov 2026): por revisar → en desarrollo →
@@ -60,7 +61,7 @@ export function semaforo(m: Material): { label: string; tono: "verde" | "ambar" 
   const d = diasHasta(ref);
   if (d == null) return { label: "Sin fecha", tono: "gris" };
   if (d < 0) return { label: `Vencido hace ${-d} d`, tono: "rojo" };
-  if (d <= 3) return { label: d === 0 ? "Vence hoy" : `Vence en ${d} d`, tono: "ambar" };
+  if (d <= reglas().riesgoDias) return { label: d === 0 ? "Vence hoy" : `Vence en ${d} d`, tono: "ambar" };
   return { label: "A tiempo", tono: "verde" };
 }
 

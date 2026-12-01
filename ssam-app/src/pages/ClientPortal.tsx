@@ -30,6 +30,7 @@ import { MensajesSpark } from "@/components/portal/MensajesSpark";
 import { PedirMaterial } from "@/components/portal/PedirMaterial";
 import { MisSolicitudes } from "@/components/portal/MisSolicitudes";
 import { PorCalificar } from "@/components/portal/PorCalificar";
+import { tx } from "@/lib/configBase";
 import { useOperacion } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
 import type { Material, ClientTimelineRow, MaterialMetric, MaterialForecast } from "@/lib/api-types";
@@ -196,7 +197,7 @@ const ClientPortal = () => {
           <p className="text-sm text-[#7A8590] first-letter:uppercase">
             {new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-[#0E1E2A]">Hola{nombre ? `, ${nombre}` : ""}</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-[#0E1E2A]">{nombre ? tx("portal.saludo", { nombre }) : tx("portal.saludo", { nombre: "" }).replace(/,\s*$/, "")}</h1>
           <p className="text-[#4E5964]">
             {ind.revisar > 0 ? (
               <span className="font-semibold text-[#E37439]">
@@ -214,7 +215,7 @@ const ClientPortal = () => {
         <div className="flex flex-wrap items-center gap-2">
         {/* Si hay algo por revisar, eso manda: «Pedir» queda en segundo plano. */}
         <button type="button" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
-          <Plus className="h-4 w-4" /> Pedir un material
+          <Plus className="h-4 w-4" /> {tx("portal.pedir")}
         </button>
         <div className="inline-flex rounded-xl border border-[#E3E6EA] bg-white p-1" role="tablist" aria-label="Vista">
           {(

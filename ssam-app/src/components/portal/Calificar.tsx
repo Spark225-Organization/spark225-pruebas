@@ -7,6 +7,7 @@ import { Star, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 import { CRITERIOS, calificar, type Calificacion } from "@/lib/cliente";
+import { reglas, tx } from "@/lib/configBase";
 import { cn } from "@/lib/utils";
 
 const NOMBRES = ["", "Mal", "Regular", "Bien", "Muy bien", "Excelente"];
@@ -53,7 +54,7 @@ export function Calificar({ material, previa, onCerrar }: { material: { id: stri
     <Dialog open onOpenChange={(o) => !o && !enviando && onCerrar()}>
       <DialogContent className="ssam-ficha max-w-md gap-0 rounded-3xl border-[#E3E6EA] bg-white p-0 text-[#0E1E2A]">
         <div className="px-6 pb-2 pt-6 pr-12 text-center">
-          <DialogTitle className="text-xl font-bold tracking-tight">¿Cómo quedó?</DialogTitle>
+          <DialogTitle className="text-xl font-bold tracking-tight">{tx("portal.calificar")}</DialogTitle>
           <DialogDescription className="mt-1 truncate text-sm text-[#4E5964]">{material.name}</DialogDescription>
         </div>
         <div className="flex flex-col items-center px-6">
@@ -62,7 +63,7 @@ export function Calificar({ material, previa, onCerrar }: { material: { id: stri
         </div>
         {general > 0 && (
           <div className="ssam-subir space-y-1 px-6 pt-3">
-            {CRITERIOS.map((c) => (
+            {(reglas().pedirCriterios ? CRITERIOS : []).map((c) => (
               <div key={c.id} className="flex items-center justify-between gap-3">
                 <span className="text-sm text-[#4E5964]">{c.nombre}</span>
                 <Estrellas chica valor={crit[c.id]} onCambio={(n) => setCrit((x) => ({ ...x, [c.id]: n }))} etiqueta={c.nombre} />

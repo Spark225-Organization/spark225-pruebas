@@ -6,6 +6,19 @@
 
 export const DEMO = import.meta.env.VITE_SSAM_DEMO === "1";
 
+// Vista previa del modo programador (Bloque 7, solo demo): el editor abre el SSAM
+// en un marco con nombre «ssam-vista|rol|id». Ese marco entra como esa persona,
+// en solo lectura, sin tocar la sesión de la pestaña (que comparte con el editor).
+const VISTA = (() => {
+  try {
+    const [m, rol, id] = (window.name || "").split("|");
+    return m === "ssam-vista" && (rol === "client" || rol === "interno") ? { rol: rol as "client" | "interno", id } : null;
+  } catch {
+    return null;
+  }
+})();
+export const esVistaPrevia = () => !!VISTA;
+
 export type DemoRol = "admin" | "client" | "disenador" | "interno";
 
 const CLAVE_ROL = "ssam-demo-rol";
@@ -21,6 +34,7 @@ function leerSesion(clave: string): string | null {
   }
 }
 function guardarSesion(clave: string, valor: string | null) {
+  if (VISTA) return; // la vista previa nunca cambia la sesión del editor
   try {
     if (valor) {
       sessionStorage.setItem(clave, valor);
@@ -35,6 +49,7 @@ function guardarSesion(clave: string, valor: string | null) {
 }
 
 export function rolDemo(): DemoRol | null {
+  if (VISTA) return VISTA.rol;
   try {
     const v = leerSesion(CLAVE_ROL);
     return v === "admin" || v === "client" || v === "disenador" || v === "interno" ? v : null;
@@ -75,7 +90,7 @@ export const DEMO_INTERNOS = [
 const CLAVE_PERFIL = "ssam-demo-perfil";
 /** Perfil con el que entra el rol «interno» de la demo. */
 export function perfilInternoDemo() {
-  const id = leerSesion(CLAVE_PERFIL);
+  const id = VISTA?.rol === "interno" ? VISTA.id : leerSesion(CLAVE_PERFIL);
   return DEMO_INTERNOS.find((i) => i.perfil === id) ?? DEMO_INTERNOS[0];
 }
 
@@ -83,7 +98,7 @@ const CLAVE_LAB = "ssam-demo-laboratorio";
 /** Laboratorio con el que entra la cuenta de cliente demo. */
 export function laboratorioDemo() {
   let id: string | null = null;
-  id = leerSesion(CLAVE_LAB);
+  id = VISTA?.rol === "client" ? VISTA.id : leerSesion(CLAVE_LAB);
   return DEMO_LABORATORIOS.find((l) => l.empresa === id) ?? DEMO_LABORATORIOS[0];
 }
 
@@ -111,6 +126,7 @@ export function salirDemo() {
 export type VerComo = { perfil: string; nombre: string; motivo: string; desde: string; actor: string; actorNombre: string; esCliente: boolean };
 const CLAVE_VER = "ssam-ver-como";
 export function verComoActivo(): VerComo | null {
+  if (VISTA) return null;
   try {
     const t = sessionStorage.getItem(CLAVE_VER);
     return t ? (JSON.parse(t) as VerComo) : null;
@@ -119,6 +135,7 @@ export function verComoActivo(): VerComo | null {
   }
 }
 export function ponerVerComo(v: VerComo | null) {
+  if (VISTA) return;
   try {
     if (v) sessionStorage.setItem(CLAVE_VER, JSON.stringify(v));
     else sessionStorage.removeItem(CLAVE_VER);

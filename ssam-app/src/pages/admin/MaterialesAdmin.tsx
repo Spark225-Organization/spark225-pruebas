@@ -10,7 +10,7 @@ import { usePoderes } from "@/lib/poderes";
 import { usePulso } from "@/lib/pulso";
 import { MATERIAL_STATUSES, statusLabel, DEPENDE_DE_META, type MaterialStatus } from "@/lib/statusModel";
 import {
-  cargarMateriales, masivo, papelera, restaurar, borrarParaSiempre, decisiones, reabrirDecision, DIAS_ATORADO,
+  cargarMateriales, masivo, papelera, restaurar, borrarParaSiempre, decisiones, reabrirDecision, diasAtorado,
   type MaterialFila, type EnPapelera, type Decision, type Persona,
 } from "@/lib/operacionAdmin";
 import { DialogoMotivo, Campo, campoClase } from "@/components/poderes/Dialogo";
@@ -61,9 +61,9 @@ function Activos() {
   if (!d) return <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-muted" />)}</div>;
 
   const activos = d.materiales.filter((m) => m.activo);
-  const atorados = activos.filter((m) => m.diasEtapa >= DIAS_ATORADO).sort((a, b) => b.diasEtapa - a.diasEtapa);
+  const atorados = activos.filter((m) => m.diasEtapa >= diasAtorado()).sort((a, b) => b.diasEtapa - a.diasEtapa);
   const lista = activos.filter(
-    (m) => (!soloAtorados || m.diasEtapa >= DIAS_ATORADO) && (!cli || m.cliente_id === cli) && (!resp || m.responsable_principal_id === resp) && (!q || `${m.folio} ${m.titulo}`.toLowerCase().includes(q.toLowerCase())),
+    (m) => (!soloAtorados || m.diasEtapa >= diasAtorado()) && (!cli || m.cliente_id === cli) && (!resp || m.responsable_principal_id === resp) && (!q || `${m.folio} ${m.titulo}`.toLowerCase().includes(q.toLowerCase())),
   );
   const elegidos = lista.filter((m) => sel.has(m.id));
   const todos = lista.length > 0 && elegidos.length === lista.length;
@@ -85,7 +85,7 @@ function Activos() {
       <div className="mb-6">
         <h2 className="mb-2 flex items-baseline gap-2 text-base font-bold text-foreground">
           <Hourglass className="h-4 w-4 self-center text-[#E37439]" /> Atorados
-          <span className="text-sm font-normal text-muted-foreground">{atorados.length ? `${atorados.length} con ${DIAS_ATORADO}+ días en la misma etapa` : `nada lleva ${DIAS_ATORADO}+ días en su etapa`}</span>
+          <span className="text-sm font-normal text-muted-foreground">{atorados.length ? `${atorados.length} con ${diasAtorado()}+ días en la misma etapa` : `nada lleva ${diasAtorado()}+ días en su etapa`}</span>
         </h2>
         {atorados.length > 0 && (
           <ol className="grid gap-px overflow-hidden rounded-xl border border-border bg-border 2xl:grid-cols-2">
@@ -94,7 +94,7 @@ function Activos() {
               return (
                 <li key={m.id} className="flex items-center gap-3 bg-card px-4 py-3">
                   <span className="w-10 shrink-0 text-right">
-                    <span className={cn("block text-2xl font-bold leading-none tabular-nums", m.diasEtapa >= DIAS_ATORADO * 2 ? "text-[#C43D3D]" : "text-foreground")}>{m.diasEtapa}</span>
+                    <span className={cn("block text-2xl font-bold leading-none tabular-nums", m.diasEtapa >= diasAtorado() * 2 ? "text-[#C43D3D]" : "text-foreground")}>{m.diasEtapa}</span>
                     <span className="block text-[10px] text-muted-foreground">días</span>
                   </span>
                   <Link to={`/materials/${m.id}`} className="min-w-0 flex-1">
@@ -157,7 +157,7 @@ function Activos() {
                 </td>
                 <td className="py-2 pr-3 text-xs">{etapa(m.status)}</td>
                 <td className="py-2 pr-3 text-xs">{corto(gente.get(m.responsable_principal_id ?? "")?.nombre ?? null) || <span className="text-[#C43D3D]">sin responsable</span>}</td>
-                <td className={cn("py-2 pr-3 text-right tabular-nums", m.diasEtapa >= DIAS_ATORADO && "font-semibold text-[#E37439]")}>{m.diasEtapa}</td>
+                <td className={cn("py-2 pr-3 text-right tabular-nums", m.diasEtapa >= diasAtorado() && "font-semibold text-[#E37439]")}>{m.diasEtapa}</td>
                 <td className="py-2 pr-3 text-xs tabular-nums">{fechaCorta(m.fecha_comprometida)}</td>
                 <td className="whitespace-nowrap py-2 pr-3">
                   <Link to={`/admin/expediente/${m.id}`} aria-label={`Expediente de #${m.folio}`} title="Expediente (PDF)" className="inline-flex rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><FileText className="h-4 w-4" /></Link>

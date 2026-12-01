@@ -6,9 +6,11 @@
 // existe, se calcula: 2 días hábiles desde que el material llegó al cliente.
 import type { Material } from "@/lib/api-types";
 import { formatDate } from "@/lib/statusModel";
+import { reglas, opcionesPlazo, tx } from "@/lib/configBase";
 
-export const PLAZOS = [1, 2, 3, 5] as const;
-export const PLAZO_DEFAULT = 2;
+// Plazos para elegir y el de por omisión: reglas editables del modo programador (Bloque 7).
+export const plazos = () => opcionesPlazo();
+export const plazoDefault = () => reglas().plazoDefault;
 const DIA = 86400000;
 
 /** Fecha (AAAA-MM-DD, hora local) n días hábiles después de `desde`. */
@@ -31,7 +33,7 @@ export function limiteRevision(m: Material): string | null {
   if (!enRevisionCliente(m)) return null;
   const guardada = (m as any).fecha_limite_revision as string | null | undefined;
   if (guardada) return guardada.slice(0, 10);
-  return sumarDiasHabiles(new Date(m.updated_at ?? Date.now()), PLAZO_DEFAULT);
+  return sumarDiasHabiles(new Date(m.updated_at ?? Date.now()), plazoDefault());
 }
 
 function diasA(fecha: string) {
@@ -67,8 +69,8 @@ export const TONO_PLAZO = {
 /** Texto propuesto para el recordatorio que manda Paco. */
 export function textoRecordatorio(m: Material, e: EstadoPlazo | null) {
   const nombre = `${m.folio != null ? `#${m.folio} ` : ""}${m.name}`;
-  if (e && e.dias < 0) return `Recordatorio: ${nombre} sigue esperando tu revisión (el plazo era el ${formatDate(e.limite)}). ¿Nos ayudas a revisarlo hoy? Si necesitas más tiempo, avísanos.`;
-  if (e) return `Recordatorio: ${nombre} espera tu revisión. Te pedimos revisarlo ${e.dias === 0 ? "hoy" : `antes del ${formatDate(e.limite)}`}. Gracias.`;
+  if (e && e.dias < 0) return `Recordatorio: ${tx("recordatorio.vencido", { material: nombre, plazo: formatDate(e.limite) })}`;
+  if (e) return `Recordatorio: ${tx("recordatorio.antes", { material: nombre, plazo: e.dias === 0 ? "hoy" : formatDate(e.limite) })}`;
   return `Recordatorio: ${nombre} espera tu revisión. Gracias.`;
 }
 export const esRecordatorio = (texto?: string | null) => /^Recordatorio:/.test(texto ?? "");

@@ -356,6 +356,8 @@ export function crearBase(): Base {
     aperturas_version: [],
     // Bloque 6 (SQL 13): tipos de pieza con su flujo. Vacía: la app usa los de siempre hasta que el administrador los guarde.
     tipos_pieza: [],
+    // Bloque 7 (SQL 14): textos y reglas del modo programador (borrador, publicado y versiones).
+    ssam_config: [],
   };
 }
 

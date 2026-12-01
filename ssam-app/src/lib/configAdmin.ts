@@ -83,16 +83,23 @@ export const LISTAS: { tipo: string; nombre: string; quien: string }[] = [
   { tipo: "aprobacion_cliente", nombre: "Antes de que el cliente apruebe", quien: "Cliente" },
   { tipo: "pre_envio_medico", nombre: "Antes de enviar el contenido médico", quien: "Médico" },
   { tipo: "pre_envio_grafico", nombre: "Antes de enviar el diseño", quien: "Diseño" },
-  { tipo: "entrega_diseno", nombre: "Al entregar el diseño a dirección", quien: "Diseño" },
   { tipo: "paquete_final", nombre: "Paquete final", quien: "Diseño" },
 ];
+// El checklist del cliente vive en su propia tabla (checklist_cliente, SQL 13): la de Carlos
+// (checklist_templates) solo acepta pre_envio_medico, pre_envio_grafico y paquete_final.
+const tablaDe = (tipo: string) => (tipo === "aprobacion_cliente" ? "checklist_cliente" : "checklist_templates");
 export async function cargarChecklists() {
-  const { data, error } = await (supabase.from("checklist_templates") as any).select("*");
-  return { puntos: ((data ?? []) as PuntoChecklist[]).filter((p) => !p.cliente_id).sort((a, b) => a.orden - b.orden), error: error?.message ?? null };
+  const [t, c] = await Promise.all([(supabase.from("checklist_templates") as any).select("*"), (supabase.from("checklist_cliente") as any).select("*")]);
+  const equipo = ((t.data ?? []) as PuntoChecklist[]).filter((p) => !p.cliente_id);
+  const cliente = ((c.error ? [] : c.data ?? []) as PuntoChecklist[]).map((p) => ({ ...p, tipo: "aprobacion_cliente" }));
+  return { puntos: [...equipo, ...cliente].sort((a, b) => a.orden - b.orden), error: t.error?.message ?? null };
 }
 export async function guardarPunto(p: Partial<PuntoChecklist> & { tipo: string }, antes: PuntoChecklist | null, motivo: string, reg: Registrar) {
-  const fila = { ...p, id: p.id ?? crypto.randomUUID(), activo: p.activo ?? true, cliente_id: null };
-  const { error } = await (supabase.from("checklist_templates") as any).upsert(fila);
+  const base = { ...p, id: p.id ?? crypto.randomUUID(), activo: p.activo ?? true };
+  const cliente = p.tipo === "aprobacion_cliente";
+  // En checklist_cliente no hay «tipo», «formatos» ni «cliente_id».
+  const fila = cliente ? { id: base.id, item: base.item, detalle: base.detalle ?? null, orden: base.orden ?? 0, activo: base.activo } : { ...base, cliente_id: null };
+  const { error } = await (supabase.from(tablaDe(p.tipo)) as any).upsert(fila);
   if (error) return error.message;
   await reg({ accion: antes ? (antes.activo && fila.activo === false ? "quitar_punto_checklist" : "editar_punto_checklist") : "agregar_punto_checklist", objeto: `${p.item ?? antes?.item} (${LISTAS.find((l) => l.tipo === p.tipo)?.nombre ?? p.tipo})`, objeto_id: fila.id, antes, despues: fila, motivo });
   avisarCambio();
@@ -100,7 +107,7 @@ export async function guardarPunto(p: Partial<PuntoChecklist> & { tipo: string }
 }
 /** Checklist que confirma el cliente antes de aprobar: el configurado o, si no hay, el de siempre. */
 export async function checklistCliente(base: string[]) {
-  const { data, error } = await (supabase.from("checklist_templates") as any).select("*").eq("tipo", "aprobacion_cliente");
+  const { data, error } = await (supabase.from("checklist_cliente") as any).select("*");
   const activos = ((error ? [] : data ?? []) as PuntoChecklist[]).filter((p) => p.activo !== false).sort((a, b) => a.orden - b.orden);
   return activos.length ? activos.map((p) => p.item) : base;
 }

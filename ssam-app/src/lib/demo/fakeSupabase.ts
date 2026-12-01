@@ -7,7 +7,7 @@
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, esVistaPrevia, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v12"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v13"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -112,7 +112,7 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
   }
   if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
   if (t === "ssam_config" && !tienePoder("programador")) return "Solo quien tiene poder de programador cambia textos y reglas.";
-  if ((t === "tipos_pieza" || t === "checklist_templates") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia la configuración.";
+  if ((t === "tipos_pieza" || t === "checklist_templates" || t === "checklist_cliente") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia la configuración.";
   if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
   if (t === "solicitudes" && op !== "insert" && !soyCliente() && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
   if (t === "decision_correcciones") return "Las correcciones se registran con reabrir_decision().";
@@ -176,7 +176,8 @@ function baseVisible(): Base {
     material_assignees: porMaterial(db.material_assignees),
     pre_send_items: [],
     // El cliente solo ve su checklist de aprobación (Bloque 6) y los tipos de pieza activos.
-    checklist_templates: db.checklist_templates.filter((c) => c.tipo === "aprobacion_cliente" && c.activo !== false),
+    checklist_templates: [],
+    checklist_cliente: (db.checklist_cliente ?? []).filter((c) => c.activo !== false),
     tipos_pieza: (db.tipos_pieza ?? []).filter((x) => x.activo !== false),
     auditoria: [],
   };

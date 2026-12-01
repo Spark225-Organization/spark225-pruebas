@@ -1,9 +1,9 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612011810';
-import { vigentes, visiblePara, esAdmin, mismaPersona } from './store.js?v=202612011810';
-import { hoyISO } from './datos.js?v=202612011810';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612011820';
+import { vigentes, visiblePara, esAdmin, mismaPersona } from './store.js?v=202612011820';
+import { hoyISO } from './datos.js?v=202612011820';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -117,13 +117,15 @@ export function agrupar(tareas, ctx, hoy = hoyISO()) {
     .map((g) => ({ ...g, proyectos: [...g.proyectos.values()].map((p) => ({ ...p, tareas: p.tareas.sort(porFecha) })) }));
 }
 
-export function ListaAgrupada({ grupos, ctx, hoy, conResponsable, max }) {
-  let n = 0;
+export function ListaAgrupada({ grupos: todos, ctx, hoy, conResponsable, max }) {
+  // Con «max», se recorta por tareas y no se dejan encabezados vacíos.
+  let resta = max || Infinity;
+  const grupos = todos.map((g) => ({ ...g, proyectos: g.proyectos.map((p) => { const t = p.tareas.slice(0, Math.max(0, resta)); resta -= t.length; return { ...p, tareas: t }; }).filter((p) => p.tareas.length) })).filter((g) => g.proyectos.length);
   return html`<div class="pt-grupos">${grupos.map((g) => html`<div key=${g.cliente.id} class="pt-cli">
-    <h3 style=${`--c:${g.cliente.color || 'var(--tinta-3)'}`}><i></i>${g.cliente.nombre}${g.vencidas ? html`<em class="num">${g.vencidas} vencidas</em>` : null}</h3>
+    <h3 style=${`--c:${g.cliente.color || 'var(--tinta-3)'}`}><i></i>${g.cliente.nombre}${g.vencidas ? html`<em class="num">${g.vencidas} ${g.vencidas === 1 ? 'vencida' : 'vencidas'}</em>` : null}</h3>
     ${g.proyectos.map((p) => html`<div key=${p.proyecto?.id || '-'} class="pt-proy">
       <p class="pt-proy-n">${p.proyecto?.nombre && p.proyecto.nombre !== 'General' ? p.proyecto.nombre : 'Sin proyecto'}</p>
-      <ul>${p.tareas.map((t) => { n++; if (max && n > max) return null; const tarde = !t.sinFecha && t.fecha < hoy; const per = ctx.db.personas.find((x) => x.id === t.responsable);
+      <ul>${p.tareas.map((t) => { const tarde = !t.sinFecha && t.fecha < hoy; const per = ctx.db.personas.find((x) => x.id === t.responsable);
         return html`<li key=${t.id} class=${tarde ? 'tarde' : ''}>
           <button class="pt-check" aria-label=${`Terminar «${t.titulo}»`} onClick=${() => ctx.ponerEstatus(t, 'hecho')}></button>
           <button class="pt-t" onClick=${() => ctx.abrir(t.id)}>${t.titulo}${t.esperaOC ? html`<small> · en espera de OC</small>` : null}</button>

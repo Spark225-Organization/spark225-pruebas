@@ -2,13 +2,13 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020600';
+import { I, Avatar } from './ui.js?v=202612020610';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
-  cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo } from './store.js?v=202612020600';
-import { hoyISO, sumarDias } from './datos.js?v=202612020600';
-import { EditorObjetivos } from './inicio-portal.js?v=202612020600';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612020600';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020600';
+  cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo } from './store.js?v=202612020610';
+import { hoyISO, sumarDias } from './datos.js?v=202612020610';
+import { EditorObjetivos } from './inicio-portal.js?v=202612020610';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612020610';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020610';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -227,7 +227,7 @@ function Salud({ ctx }) {
   const reintentar = async () => { try { const n = await reintentarCola(); ctx.registrar('salud: reintentó la cola hacia Notion', { objeto: `${n} pendientes` }); toast(`${n} vuelven a la cola`); cargar(); } catch (e) { toast(e.message); } };
   if (error) return html`<section class="pt-panel"><p class="pt-vacio">${error}</p></section>`;
   if (!s) return html`<section class="pt-panel"><p class="pt-vacio">Revisando…</p></section>`;
-  const estadoDe = (x) => x.corriendo_desde ? ['corriendo', 'Corriendo ahora'] : x.error ? ['mal', 'Con error'] : (Date.now() - new Date(x.ultimo || 0)) > 30 * 60000 ? ['lento', 'Atrasada'] : ['bien', 'Al día'];
+  const estadoDe = (x) => x.corriendo_desde ? ((Date.now() - new Date(x.corriendo_desde)) > 20 * 60000 ? ['mal', 'Trabada desde ' + hace(x.corriendo_desde)] : ['corriendo', 'Corriendo desde ' + hace(x.corriendo_desde)]) : x.error ? ['mal', 'Con error'] : (Date.now() - new Date(x.ultimo || 0)) > 30 * 60000 ? ['lento', 'Atrasada'] : ['bien', 'Al día'];
   return html`<section class="pt-panel"><h2 class="pt-h">Sincronización con Notion <button class="btn chico pd-filtro" onClick=${cargar}>Actualizar</button></h2>
       <div class="pd-tabla">${s.sync.map((x) => { const [c, t] = estadoDe(x);
         return html`<div key=${x.clave} class="pd-fila"><span class="pd-n"><span><b>${NOMBRE[x.clave] || x.clave}</b><small>Última corrida ${hace(x.ultimo)}${x.error ? ' · ' + x.error.slice(0, 140) : ''}</small></span></span>

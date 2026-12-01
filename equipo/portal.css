@@ -543,3 +543,4 @@
 .pd-uso p { margin: 0; }
 .pd-uso b { display: block; font-size: 22px; font-weight: 600; }
 .pd-uso small { color: var(--tinta-3); font-size: 12px; }
+.ta-tabla input.pd-ancho { width: 100%; min-width: 260px; }

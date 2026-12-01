@@ -1,40 +1,40 @@
 import { html, render, useState, useEffect, useRef, useCallback, useErrorBoundary } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { PaginaPropia } from './bloques.js?v=202612021000';
-import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612021000';
+import { PaginaPropia } from './bloques.js?v=202612021100';
+import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612021100';
 import {
   store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar, tienePoder, conPoderes, ponerSoloLectura,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE, ponerModoUI } from './store.js?v=202612021000';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612021000';
-import { CajonActividad, HojaMotivo } from './actividad.js?v=202612021000';
-import { AltaRapida } from './mecha.js?v=202612021000';
-import { Inicio } from './vistas.js?v=202612021000';
-import { Pipeline, HojaMinuta } from './pipeline.js?v=202612021000';
-import { Archivero, DetalleCliente } from './archivero.js?v=202612021000';
-import { Tablero } from './tablero.js?v=202612021000';
-import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612021000';
-import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612021000';
-import { RecursosHumanos, areaDe } from './rh.js?v=202612021000';
-import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612021000';
-import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612021000';
-import { Chat } from './chat.js?v=202612021000';
-import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612021000';
-import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612021000';
-import { FranjaModo, FranjaVerComo, FranjaAnuncio, PantallaMantenimiento, PanelAdmin, PanelProgramador } from './admin.js?v=202612021000';
-import { Bienvenida as Conexiones } from './bienvenida.js?v=202612021000';
-import { Instalar } from './instalar.js?v=202612021000';
-import { notificar, activarPush } from './avisos.js?v=202612021000';
-import { Bienvenida, Recorrido } from './tour.js?v=202612021000';
-import { useArrastre } from './arrastre.js?v=202612021000';
-import { Galeria } from './widgets.js?v=202612021000';
-import { ListaReportes, EditorReporte } from './reportes.js?v=202612021000';
-import { Ayuda } from './ayuda.js?v=202612021000';
-import { InicioPortal } from './inicio-portal.js?v=202612021000';
-import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612021000';
-import { MiTrabajo } from './mi-trabajo.js?v=202612021000';
-import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612021000';
-import { RevisionMinuta } from './minuta-revision.js?v=202612021000';
-import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612021000';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE, ponerModoUI } from './store.js?v=202612021100';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612021100';
+import { CajonActividad, HojaMotivo } from './actividad.js?v=202612021100';
+import { AltaRapida } from './mecha.js?v=202612021100';
+import { Inicio } from './vistas.js?v=202612021100';
+import { Pipeline, HojaMinuta } from './pipeline.js?v=202612021100';
+import { Archivero, DetalleCliente } from './archivero.js?v=202612021100';
+import { Tablero } from './tablero.js?v=202612021100';
+import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612021100';
+import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612021100';
+import { RecursosHumanos, areaDe } from './rh.js?v=202612021100';
+import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612021100';
+import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612021100';
+import { Chat } from './chat.js?v=202612021100';
+import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612021100';
+import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612021100';
+import { FranjaModo, FranjaVerComo, FranjaAnuncio, PantallaMantenimiento, PanelAdmin, PanelProgramador } from './admin.js?v=202612021100';
+import { Bienvenida as Conexiones } from './bienvenida.js?v=202612021100';
+import { Instalar } from './instalar.js?v=202612021100';
+import { notificar, activarPush } from './avisos.js?v=202612021100';
+import { Bienvenida, Recorrido } from './tour.js?v=202612021100';
+import { useArrastre } from './arrastre.js?v=202612021100';
+import { Galeria } from './widgets.js?v=202612021100';
+import { ListaReportes, EditorReporte } from './reportes.js?v=202612021100';
+import { Ayuda } from './ayuda.js?v=202612021100';
+import { InicioPortal } from './inicio-portal.js?v=202612021100';
+import { MenuLateral, TableroArea, BaseConocimiento, MiPagina, barraCelular, ItemBarra, activoDe } from './portal-nav.js?v=202612021100';
+import { MiTrabajo } from './mi-trabajo.js?v=202612021100';
+import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612021100';
+import { RevisionMinuta } from './minuta-revision.js?v=202612021100';
+import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612021100';
 
 function useStore() {
   const [, set] = useState(0);
@@ -289,6 +289,7 @@ function App() {
   const sinLeer = misAvisos.filter((n) => !n.leido).length;
   const arrastrandoAlgo = !!arr && !arr.datos?.nodo;
   const chatSinLeer = sinLeerChat(yo);
+  const barra = barraCelular(ctx);
   const cerrarTour = () => { setTour(null); escribirLocal('ssam-equipo-tour', '1'); };
 
   const pantallaMant = enNube && html`<${PantallaMantenimiento} ctx=${ctx} salir=${salir} />`;
@@ -344,13 +345,11 @@ function App() {
         ${arrastrandoAlgo
           ? html`<div class=${'zona-papelera' + (arr?.destino?.tipo === 'papelera' ? ' sobre' : '')} data-drop="papelera">${I('papelera')}<span>Eliminar</span></div>`
           : html`
-            <a href="#/" class="dock-it" aria-current=${vista === 'dia' && persona === yo ? 'page' : null} onClick=${() => setFecha(hoyISO())}>${I('inicio')}<span>Inicio</span></a>
-            <a href="#/pipeline" class="dock-it" aria-current=${vista === 'pipeline' ? 'page' : null} data-tour="pipeline">${I('columnas')}<span>Pipeline</span></a>
-            <a href="#/mi" class="dock-it" aria-current=${vista === 'mi' ? 'page' : null}>${I('persona')}<span>Mi página</span></a>
+            ${barra.slice(0, 2).map((m) => html`<${ItemBarra} key=${m.id} m=${m} vista=${vista} ruta=${ruta} alTocar=${m.id === 'inicio' ? () => setFecha(hoyISO()) : null} />`)}
             <span class="rel"><button class="dock-mas" onClick=${() => setMenuCrear((v) => !v)} aria-label="Crear" aria-expanded=${menuCrear} data-tour="mas">${I('mas')}</button>
               ${menuCrear && html`<${MenuCrear} elegir=${(t) => ctx.crear(t, t === 'tarea' ? {} : clienteRuta && db.clientes.some((c) => c.id === clienteRuta) ? { cliente: clienteRuta } : {})} cerrar=${() => setMenuCrear(false)} />`}</span>
-            <a href="#/clientes" class="dock-it" aria-current=${['clientes', 'cliente', 'proyectos', 'proyecto'].includes(vista) ? 'page' : null} data-tour="clientes">${I('clientes')}<span>Clientes</span></a>
-            <a href="#/base" class="dock-it" aria-current=${['base', 'area', 'rh', 'tablero', 'reportes', 'reporte', 'tareas', 'minutas', 'riesgos'].includes(vista) ? 'page' : null}>${I('menu')}<span>Más</span></a>`}
+            ${barra.slice(2).map((m) => html`<${ItemBarra} key=${m.id} m=${m} vista=${vista} ruta=${ruta} alTocar=${m.id === 'inicio' ? () => setFecha(hoyISO()) : null} />`)}
+            <a href="#/base" class="dock-it" aria-current=${!barra.some((m) => activoDe(m, vista, ruta)) ? 'page' : null}>${I('menu')}<span>Más</span></a>`}
       </nav>
 
       <${Ayuda} ctx=${ctx} ruta=${ruta} />

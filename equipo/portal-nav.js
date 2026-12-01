@@ -1,11 +1,11 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612021000';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx } from './store.js?v=202612021000';
-import { hoyISO } from './datos.js?v=202612021000';
-import { Interruptores, MODOS } from './admin.js?v=202612021000';
-import { Composicion } from './bloques.js?v=202612021000';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612021100';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx } from './store.js?v=202612021100';
+import { hoyISO } from './datos.js?v=202612021100';
+import { Interruptores, MODOS } from './admin.js?v=202612021100';
+import { Composicion } from './bloques.js?v=202612021100';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -27,15 +27,30 @@ const ACTIVO = {
   proyectos: (v) => v === 'proyectos' || v === 'proyecto', pipeline: (v) => v === 'pipeline', reportes: (v) => v === 'reportes' || v === 'reporte',
 };
 
+// Opciones del menú que le tocan a quien lo ve (orden, nombres, ocultos y roles del modo programador).
+// Las usan el menú lateral, la barra de abajo del celular y la pantalla «Más».
+export function itemsMenu(ctx) {
+  const comoAdmin = ctx.rolPrevia ? ctx.rolPrevia === 'admin' : esAdmin(ctx.yo);
+  return uiActiva(ctx.modo).menu.filter((m) => !m.oculto && (m.roles !== 'admin' || comoAdmin));
+}
+const externo = (m) => m.id.startsWith('l-') && !m.href.startsWith('#/');
+const icoDe = (m) => (m.id.startsWith('l-') ? (externo(m) ? 'externo' : 'documento') : m.ico);
+export const activoDe = (m, vista, ruta) => (m.id.startsWith('l-') ? '#' + ruta === m.href : !!ACTIVO[m.id]?.(vista));
+// Celular: las primeras 4 opciones van en la barra de abajo (2 a cada lado del «+»); el resto, en «Más».
+export const EN_BARRA = 4;
+export function barraCelular(ctx) { return itemsMenu(ctx).filter((m) => !m.grupo).slice(0, EN_BARRA); }
+export function ItemBarra({ m, vista, ruta, alTocar }) {
+  return html`<a href=${m.href} class="dock-it" data-tour=${['pipeline', 'clientes'].includes(m.id) ? m.id : null} target=${externo(m) ? '_blank' : null} rel=${externo(m) ? 'noopener' : null} aria-current=${activoDe(m, vista, ruta) ? 'page' : null} onClick=${alTocar}>${I(icoDe(m))}<span>${m.etq}</span></a>`;
+}
+
 export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) {
   const [base, setBase] = useState(['tareas', 'minutas', 'riesgos', 'base'].includes(vista));
   const it = (href, ico, txt, activo) => html`<a href=${href} class="ml-it" aria-current=${activo ? 'page' : null}>${I(ico)}<span>${txt}</span></a>`;
   const area = ruta.startsWith('/area/') ? ruta.split('/')[2] : null;
   // Menú del Modo programador: orden, nombres, ocultos y por rol (en modo programador se ve el borrador).
   const ui = uiActiva(ctx.modo);
-  const comoAdmin = ctx.rolPrevia ? ctx.rolPrevia === 'admin' : esAdmin(ctx.yo);
   const bloques = [];
-  ui.menu.filter((m) => !m.oculto && (m.roles !== 'admin' || comoAdmin)).forEach((m) => {
+  itemsMenu(ctx).forEach((m) => {
     if (m.grupo) bloques.push(m);
     else if (bloques.length && !bloques[bloques.length - 1].grupo) bloques[bloques.length - 1].items.push(m);
     else bloques.push({ items: [m] });
@@ -91,17 +106,26 @@ export function TableroArea({ id, ctx }) {
 }
 
 // Base de conocimiento como página (la misma lista del menú, para el celular).
+const SUB = { inicio: 'Tu día', mi: 'Mi trabajo y desempeño', enfoque: 'Prioridades del trimestre', clientes: 'Clientes y sus proyectos', proyectos: 'Proyectos internos', pipeline: 'Clientes potenciales', reportes: 'Reportes por área' };
 export function BaseConocimiento({ ctx }) {
   const fila = (href, t, s, ext) => html`<a class="pt-fila" href=${href} target=${ext ? '_blank' : null} rel=${ext ? 'noopener' : null}><b>${t}</b><small>${s}</small>${I(ext ? 'externo' : 'adelante')}</a>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Más</h1></div></header>
     ${ctx && html`<div class="solo-celular pd-mas"><${Interruptores} ctx=${ctx} /></div>`}
-    <section class="pt-panel pt-lista solo-celular">
-      ${fila('#/tablero/enfoque', 'Focus Map', 'Prioridades del trimestre')}
-      ${fila('#/proyectos', 'Proyectos', 'Proyectos internos')}
-      ${fila('#/reportes', 'Reportes', 'Reportes por área')}
-      ${AREAS_PORTAL.map((a) => fila('#/area/' + a.id, a.nombre, 'Tablero del área'))}
-    </section>
-    <h2 class="pt-h pt-h-suelto">Base de conocimiento</h2>
+    ${(() => {
+      // Celular: lo que no cabe en la barra de abajo, en el orden del modo programador.
+      const enBarra = new Set(barraCelular(ctx).map((m) => m.id));
+      const resto = itemsMenu(ctx).filter((m) => !enBarra.has(m.id));
+      const out = []; let lista = [];
+      const cerrar = () => { if (lista.length) out.push(html`<section class="pt-panel pt-lista solo-celular">${lista}</section>`); lista = []; };
+      resto.forEach((m) => {
+        if (m.id === 'areas') { cerrar(); out.push(html`<h2 class="pt-h pt-h-suelto solo-celular">${m.etq}</h2>`); lista = AREAS_PORTAL.map((a) => fila('#/area/' + a.id, a.nombre, 'Tablero del área')); cerrar(); }
+        else if (!m.grupo) lista.push(fila(m.href, m.etq, m.id.startsWith('l-') ? (externo(m) ? 'Se abre aparte' : 'Página del Portal') : SUB[m.id] || '', externo(m)));
+      });
+      cerrar();
+      if (ctx.modo) out.push(html`<section class="pt-panel pt-lista solo-celular">${fila(MODOS[ctx.modo].ruta, ctx.modo === 'administrador' ? 'Panel de administrador' : 'Panel de programador', 'Solo con poderes')}</section>`);
+      return out;
+    })()}
+    ${itemsMenu(ctx).some((m) => m.id === 'consulta') && html`<h2 class="pt-h pt-h-suelto">Base de conocimiento</h2>
     <section class="pt-panel pt-lista">
       ${fila('#/tareas', 'Master Tasks', 'Todas las tareas del equipo')}
       ${fila('#/minutas', 'Master Minutas', 'Juntas y acuerdos')}
@@ -109,7 +133,7 @@ export function BaseConocimiento({ ctx }) {
       ${fila('#/proyectos', 'Master Proyectos', 'Todos los proyectos')}
       ${fila(NOTION.entregables, 'Master Entregables', 'Se abre en Notion', true)}
       ${fila(NOTION.wiki, 'Wiki', 'Se abre en Notion', true)}
-    </section>`;
+    </section>`}`;
 }
 
 // Agrupa tareas por Cliente › Proyecto (la jerarquía que manda en todo el Portal). Clientes con más vencidas primero.

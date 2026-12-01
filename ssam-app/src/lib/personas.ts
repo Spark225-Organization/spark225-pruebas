@@ -1,0 +1,123 @@
+// Personas y accesos (Bloque 2). Cada cambio pasa por la base (que lo hace
+// cumplir: SQL 09 y 10) y queda en la bitácora con antes, después y motivo.
+import { supabase } from "@/lib/supabase";
+import { normalizeRol, type Role } from "@/lib/auth";
+import { invalidateOperacion } from "@/data/operacion";
+import { avisarCambio } from "@/lib/pulso";
+import type { Evento } from "@/lib/poderes";
+
+export type Perfil = {
+  id: string;
+  nombre: string | null;
+  email: string | null;
+  rol: string | null;
+  cliente_id: string | null;
+  estado: string | null;
+  poderes?: string[] | null;
+  suspendido?: boolean | null;
+  tipo_contacto?: "aprueba" | "solo_ve" | null;
+  created_at?: string | null;
+};
+export type Invitacion = {
+  id: string;
+  email: string;
+  nombre: string | null;
+  rol: string | null;
+  cliente_id: string | null;
+  tipo_contacto: string | null;
+  estado: "pendiente" | "aceptada" | "cancelada";
+  at?: string;
+  created_at?: string;
+  motivo?: string | null;
+};
+export type MaterialMin = { id: string; folio: number | null; titulo: string; status: string; cliente_id: string | null; responsable_principal_id: string | null };
+
+export type Grupo = "internos" | "clientes" | "pendientes" | "suspendidos";
+
+export const rolDe = (p: Perfil): Role | null => (p.rol ? normalizeRol(p.rol) : null);
+export const esPendiente = (p: Perfil) => !p.rol && !p.cliente_id && String(p.estado ?? "activo").toLowerCase() !== "inactivo";
+export const esRechazado = (p: Perfil) => String(p.estado ?? "").toLowerCase() === "inactivo";
+export const esContacto = (p: Perfil) => rolDe(p) === "client" && !!p.cliente_id;
+export const grupoDe = (p: Perfil): Grupo | null =>
+  p.suspendido ? "suspendidos" : esRechazado(p) ? null : esPendiente(p) ? "pendientes" : esContacto(p) ? "clientes" : p.rol ? "internos" : null;
+
+export const ROLES_INTERNOS: Role[] = ["admin", "medical", "creative", "veeva"];
+export const TIPO_CONTACTO = { aprueba: "Aprueba", solo_ve: "Solo ve" } as const;
+const TERMINALES = new Set(["implementado", "archivado"]);
+export const activo = (m: MaterialMin) => !TERMINALES.has(m.status);
+
+/** Valor que se guarda en profiles.rol: el que ya usa la base para ese rol (español o inglés). */
+export function valorRol(rol: Role, perfiles: Perfil[]): string {
+  const visto = perfiles.find((p) => p.rol && normalizeRol(p.rol) === rol)?.rol;
+  return visto ?? { admin: "admin", medical: "medico", creative: "creativo", veeva: "veeva", client: "cliente" }[rol];
+}
+
+export async function cargarPersonas() {
+  const [p, c, m, i] = await Promise.all([
+    supabase.from("profiles").select("*"),
+    supabase.from("clients").select("id, nombre"),
+    supabase.from("materials").select("id, folio, titulo, status, cliente_id, responsable_principal_id"),
+    (supabase.from("invitaciones") as any).select("*"),
+  ]);
+  return {
+    perfiles: ((p.data ?? []) as Perfil[]).sort((a, b) => (a.nombre ?? a.email ?? "").localeCompare(b.nombre ?? b.email ?? "", "es")),
+    clientes: (c.data ?? []) as { id: string; nombre: string }[],
+    materiales: (m.data ?? []) as MaterialMin[],
+    // Si la tabla aún no existe (SQL 10 sin correr), simplemente no hay invitaciones.
+    invitaciones: ((i.error ? [] : i.data ?? []) as Invitacion[]).filter((x) => x.estado === "pendiente"),
+    error: p.error?.message ?? null,
+  };
+}
+
+type Registrar = (e: Evento) => Promise<string | null>;
+const listo = () => {
+  invalidateOperacion();
+  avisarCambio();
+};
+
+/** Cambia campos del perfil y deja el antes y el después en la bitácora. */
+export async function cambiarPerfil(p: Perfil, cambios: Partial<Perfil>, accion: string, motivo: string, registrar: Registrar) {
+  const antes = Object.fromEntries(Object.keys(cambios).map((k) => [k, (p as any)[k] ?? null]));
+  const { data, error } = await (supabase.from("profiles") as any).update(cambios).eq("id", p.id).select("id");
+  if (error) return error.message as string;
+  if (!data?.length) return "La base no aceptó el cambio (sin permiso).";
+  const e = await registrar({ accion, objeto: p.nombre ?? p.email, objeto_id: p.id, cliente_id: p.cliente_id, antes, despues: cambios, motivo });
+  listo();
+  return e;
+}
+
+/** Pasa los materiales activos de una persona a otra. */
+export async function reasignar(de: Perfil, a: Perfil, materiales: MaterialMin[], motivo: string, registrar: Registrar) {
+  if (!materiales.length) return null;
+  const ids = materiales.map((m) => m.id);
+  const { data, error } = await (supabase.from("materials") as any).update({ responsable_principal_id: a.id }).in("id", ids).select("id");
+  if (error) return error.message as string;
+  if (!data?.length) return "La base no aceptó el cambio (sin permiso).";
+  const e = await registrar({
+    accion: "reasignar",
+    objeto: `${materiales.length} ${materiales.length === 1 ? "material" : "materiales"} de ${de.nombre} a ${a.nombre}`,
+    objeto_id: de.id,
+    antes: { responsable: de.id, materiales: ids },
+    despues: { responsable: a.id },
+    motivo,
+  });
+  listo();
+  return e;
+}
+
+export async function invitar(datos: Omit<Invitacion, "id" | "estado">, registrar: Registrar) {
+  const fila = { ...datos, email: datos.email.trim().toLowerCase(), estado: "pendiente" };
+  const { error } = await (supabase.from("invitaciones") as any).insert(fila);
+  if (error) return error.message as string;
+  const e = await registrar({ accion: "invitar", objeto: fila.email, cliente_id: datos.cliente_id, despues: fila, motivo: datos.motivo ?? null });
+  listo();
+  return e;
+}
+
+export async function cancelarInvitacion(inv: Invitacion, motivo: string, registrar: Registrar) {
+  const { error } = await (supabase.from("invitaciones") as any).update({ estado: "cancelada" }).eq("id", inv.id);
+  if (error) return error.message as string;
+  const e = await registrar({ accion: "cancelar_invitacion", objeto: inv.email, objeto_id: inv.id, antes: { estado: "pendiente" }, despues: { estado: "cancelada" }, motivo });
+  listo();
+  return e;
+}

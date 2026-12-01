@@ -5,7 +5,7 @@
 // lo marcado como visible y los comentarios no internos.
 
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
-import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
+import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
 const CLAVE_BASE = "ssam-demo-base-v7"; // v7: Bloque 1 (poderes, bitácora, más contactos y 15 materiales)
 
@@ -79,14 +79,20 @@ export function reiniciarDemo() {
 }
 
 // ── Quién soy y qué puedo ver ─────────────────────────────────────────────
-const yo = () => {
+/** Quien inició la sesión (aunque esté en «ver como»). */
+const quienEntro = () => {
   const r = rolDemo();
   return r === "client" ? laboratorioDemo().perfil : r === "admin" ? DEMO_ADMIN_ID : r === "disenador" ? DEMO_DISENADOR_ID : r === "interno" ? perfilInternoDemo().perfil : null;
 };
-const soyCliente = () => rolDemo() === "client";
-
-// ── Poderes (imita tiene_poder() y las reglas del SQL 09) ──
+/** Con quién se aplican las reglas: en «ver como», la persona que se está viendo. */
+const yo = () => verComoActivo()?.perfil ?? quienEntro();
 const miPerfil = () => db.profiles.find((p) => p.id === yo());
+const soyCliente = () => miPerfil()?.rol === "cliente" || (!miPerfil() && rolDemo() === "client");
+const miEmpresa = () => (miPerfil()?.cliente_id as string) ?? laboratorioDemo().empresa;
+const SOLO_LECTURA = "Vista de solo lectura («ver como»): no se guarda nada.";
+const esAdminDeRol = () => ["admin", "administrador"].includes(String(miPerfil()?.rol ?? ""));
+
+// ── Poderes (imita tiene_poder() y las reglas de los SQL 09 y 10) ──
 const tienePoder = (p: string) => !miPerfil()?.suspendido && ((miPerfil()?.poderes ?? []) as string[]).includes(p);
 const conPoderes = () => tienePoder("administrador") || tienePoder("programador");
 /** Reglas de la base para escribir con poderes. Devuelve el error o null. */
@@ -99,22 +105,33 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
   if (t === "profiles" && carga && (op === "update" || op === "upsert" || op === "insert")) {
     const cambia = (k: string) => k in carga && filas.some((f) => JSON.stringify(f[k] ?? null) !== JSON.stringify(carga[k] ?? null));
     if ((cambia("poderes") || (op === "insert" && (carga.poderes ?? []).length)) && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia los poderes.";
+    if ((carga.poderes ?? []).length && (carga.cliente_id ?? filas[0]?.cliente_id)) return "Un contacto de cliente no puede tener poderes.";
+    if ((cambia("suspendido") || (op === "insert" && carga.suspendido)) && !tienePoder("administrador")) return "Solo quien tiene poder de administrador suspende o reactiva.";
+    if (cambia("suspendido") && filas.some((f) => f.id === yo())) return "Nadie se puede suspender a sí mismo.";
+    if (["rol", "cliente_id", "estado", "tipo_contacto"].some(cambia) && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador cambia rol, laboratorio o estado.";
   }
+  if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
   return null;
 }
 
 function baseVisible(): Base {
-  if (!soyCliente()) return db;
+  // Suspendido: la base no le entrega nada (SQL 10).
+  if (miPerfil()?.suspendido) return Object.fromEntries(Object.keys(db).map((k) => [k, k === "profiles" ? db.profiles.filter((p) => p.id === yo()) : []]));
+  if (!soyCliente()) return { ...db, invitaciones: tienePoder("administrador") ? db.invitaciones ?? [] : [] };
+  const empresa = miEmpresa();
   const mios = new Set(
-    db.materials.filter((m) => m.cliente_id === laboratorioDemo().empresa && m.visible_para_cliente).map((m) => m.id),
+    db.materials.filter((m) => m.cliente_id === empresa && m.visible_para_cliente).map((m) => m.id),
   );
   const archivosMios = new Set(db.files.filter((f) => mios.has(f.material_id)).map((f) => f.id));
   const porMaterial = (t: Fila[]) => t.filter((x) => mios.has(x.material_id));
   return {
     ...db,
-    clients: db.clients.filter((c) => c.id === laboratorioDemo().empresa),
-    business_units: db.business_units.filter((u) => u.cliente_id === laboratorioDemo().empresa),
-    products: db.products.filter((p) => p.cliente_id === laboratorioDemo().empresa),
+    clients: db.clients.filter((c) => c.id === empresa),
+    business_units: db.business_units.filter((u) => u.cliente_id === empresa),
+    products: db.products.filter((p) => p.cliente_id === empresa),
+    // Un cliente ve a su gente y al equipo de Spark225 (autores de mensajes), nunca a contactos de otro laboratorio.
+    profiles: db.profiles.filter((p) => p.cliente_id === empresa || (!p.cliente_id && p.rol)).map(({ poderes, suspendido, ...p }) => p),
+    invitaciones: [],
     materials: db.materials.filter((m) => mios.has(m.id)),
     status_history: porMaterial(db.status_history),
     comments: porMaterial(db.comments).filter((c) => c.visibilidad !== "interno"),
@@ -241,6 +258,8 @@ class Consulta implements PromiseLike<Res> {
     sincronizar();
     let filas: Fila[] = [];
     const t = this.tabla;
+    if (this.op !== "select" && verComoActivo()) return { data: null, error: { message: SOLO_LECTURA } };
+    if (this.op !== "select" && miPerfil()?.suspendido) return { data: null, error: { message: "Cuenta suspendida." } };
     if (this.op === "select") {
       filas = this.filtrar(leer(t));
     } else if (this.op === "insert" || this.op === "upsert") {
@@ -331,6 +350,7 @@ function moverA(m: Fila, nuevo: string) {
 
 function rpc(nombre: string, p: Fila): Res {
   sincronizar();
+  if (verComoActivo()) return { data: null, error: { message: SOLO_LECTURA } };
   const m = p.p_material_id ? material(p.p_material_id) : null;
   if (p.p_material_id && !m) return { data: null, error: { message: "Material no encontrado." } };
   switch (nombre) {

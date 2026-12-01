@@ -30,7 +30,8 @@ const fechaHora = (s: string) =>
 const que = (f: FilaBitacora) => {
   const base = ACCIONES[f.accion] ?? f.accion.replace(/_/g, " ");
   const obj = f.objeto && (f.objeto in MODOS ? MODOS[f.objeto as Poder].nombre.toLowerCase().replace("modo ", "") : f.objeto);
-  return obj ? `${base} · ${obj}` : base;
+  if (!obj) return base;
+  return /( a| de| como|Reasignó)$/.test(base) ? `${base} ${obj}` : `${base} · ${obj}`;
 };
 const json = (v: unknown) => (v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
 

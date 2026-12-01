@@ -108,15 +108,19 @@ export function crearBase(): Base {
     { id: "e1000000-0000-4000-8000-000000000010", nombre: "Jorge Salas (Aurora)", email: "jorge@aurora-demo.mx", rol: "cliente", cliente_id: DEMO_CLIENTE_EMPRESA },
     { id: "e1000000-0000-4000-8000-000000000011", nombre: "Elena Cruz (BioNova)", email: "elena@bionova-demo.mx", rol: "cliente", cliente_id: clientes[1].id },
     { id: "e1000000-0000-4000-8000-000000000012", nombre: "Rosa Medina (Delta)", email: "rosa@delta-demo.mx", rol: "cliente", cliente_id: clientes[2].id },
-  ].map((p) => ({
+    // Bloque 2: alguien que se registró y espera que le asignen rol o laboratorio.
+    { id: "e1000000-0000-4000-8000-000000000013", nombre: "Laura Pineda", email: "laura.pineda@externo-demo.mx", rol: null, cliente_id: null },
+  ].map((p: Fila) => ({
     ...p,
-    estado: "activo",
+    estado: "activo", // pendiente = sin rol ni laboratorio (como en la base real)
+    // Contactos de cliente: el primero de cada laboratorio aprueba; el segundo solo ve.
+    tipo_contacto: p.rol !== "cliente" ? null : ["e1000000-0000-4000-8000-000000000010", "e1000000-0000-4000-8000-000000000011", "e1000000-0000-4000-8000-000000000012"].includes(p.id) ? "solo_ve" : "aprueba",
     // Poderes aparte del rol: en la demo solo «Admin demo» los tiene.
     poderes: p.id === DEMO_ADMIN_ID ? ["administrador", "programador"] : [],
     suspendido: false,
     created_at: iso(masDias(hoy, -200)),
   }));
-  const internos = perfiles.filter((p) => p.rol !== "cliente" && p.rol !== "admin" && p.id !== DEMO_DISENADOR_ID);
+  const internos = perfiles.filter((p) => p.rol && p.rol !== "cliente" && p.rol !== "admin" && p.id !== DEMO_DISENADOR_ID);
   const porId = (id: string) => perfiles.find((p) => p.id === id)!;
   const VALERIA = "e1000000-0000-4000-8000-000000000003", DIEGO = "e1000000-0000-4000-8000-000000000004", SOFIA = "e1000000-0000-4000-8000-000000000005";
   const paco = perfiles.find((p) => p.id === DEMO_DISENADOR_ID)!;
@@ -304,6 +308,8 @@ export function crearBase(): Base {
     pre_send_items: [],
     // Bitácora de acciones con poderes (SQL 09). La llena la app; nadie la edita ni la borra.
     auditoria: [],
+    // Invitaciones pendientes (SQL 10). Al entrar por primera vez, la persona recibe su rol o laboratorio.
+    invitaciones: [],
   };
 }
 

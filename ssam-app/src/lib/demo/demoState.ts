@@ -100,6 +100,29 @@ export function entrarDemo(rol: DemoRol, empresa?: string) {
 /** Sale del rol y vuelve a la pantalla de elección. */
 export function salirDemo() {
   guardarRolDemo(null);
+  ponerVerComo(null);
   const base = import.meta.env.BASE_URL || "/";
   window.location.assign(base + "login");
+}
+
+// «Ver como» (Bloque 2): quien tiene poder de administrador ve la app como otra
+// persona, en solo lectura. Va por pestaña; la demo lo aplica en la base ficticia
+// (la persona ve solo lo que sus reglas le dejan ver y nada se puede guardar).
+export type VerComo = { perfil: string; nombre: string; motivo: string; desde: string; actor: string; actorNombre: string; esCliente: boolean };
+const CLAVE_VER = "ssam-ver-como";
+export function verComoActivo(): VerComo | null {
+  try {
+    const t = sessionStorage.getItem(CLAVE_VER);
+    return t ? (JSON.parse(t) as VerComo) : null;
+  } catch {
+    return null;
+  }
+}
+export function ponerVerComo(v: VerComo | null) {
+  try {
+    if (v) sessionStorage.setItem(CLAVE_VER, JSON.stringify(v));
+    else sessionStorage.removeItem(CLAVE_VER);
+  } catch {
+    /* nada */
+  }
 }

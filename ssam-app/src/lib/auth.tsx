@@ -315,11 +315,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return null;
       }
       const su = session.user;
-      const { data: profile } = (await supabase
+      let { data: profile } = (await supabase
         .from("profiles")
         .select("*")
         .eq("id", su.id)
         .maybeSingle()) as { data: ProfileRow | null };
+      // Primera entrada de alguien invitado (Bloque 2, SQL 10): la base le
+      // aplica el rol o laboratorio de su invitación. Si no hay invitación (o la
+      // función aún no existe), no pasa nada y sigue pendiente.
+      if (profile && !profile.rol && !profile.cliente_id) {
+        const { data: aplicada } = await supabase.rpc("aceptar_invitacion" as any);
+        if (aplicada === true) {
+          ({ data: profile } = (await supabase.from("profiles").select("*").eq("id", su.id).maybeSingle()) as { data: ProfileRow | null });
+        }
+      }
 
       // Sin rol interno ni cliente_id -> pendiente de activación.
       // Normalizamos el rol del esquema (cliente/creativo/etc.) a las claves

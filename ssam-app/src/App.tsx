@@ -55,7 +55,15 @@ const RutaPoder = ({ poder, children }: { poder: Poder; children: React.ReactNod
   return <AppLayout>{ok ? children : <SinPoder poder={poder} />}</AppLayout>;
 };
 
-const PendingActivation = () => (
+const PendingActivation = ({ suspendido }: { suspendido?: boolean }) => suspendido ? (
+  <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F8F9FA] p-6 text-center">
+    <div className="rounded-full bg-[#4E5964]/10 p-6">
+      <span className="text-3xl">🔒</span>
+    </div>
+    <h1 className="text-2xl font-bold text-[#0E1E2A]">Tu acceso está suspendido</h1>
+    <p className="max-w-sm text-sm text-[#4E5964]">Si crees que es un error, escribe a quien administra el SSAM en Spark225.</p>
+  </div>
+) : (
   <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F8F9FA] p-6 text-center">
     <div className="rounded-full bg-[#F5C245]/15 p-6">
       <span className="text-3xl">⏳</span>
@@ -103,7 +111,7 @@ const ProtectedRoute = ({
 };
 
 const AppRoutes = () => {
-  const { user, loading, pendingActivation, can } = useAuth();
+  const { user, loading, pendingActivation, suspendido, can } = useAuth();
   const homePath = can("clientPortal") ? "/portal" : !can("dashboard") && can("misClientes") ? "/mis-clientes" : "/";
 
   if (loading) {
@@ -114,7 +122,7 @@ const AppRoutes = () => {
     );
   }
 
-  if (pendingActivation) return <PendingActivation />;
+  if (pendingActivation) return <PendingActivation suspendido={suspendido} />;
 
   return (
     <Routes>

@@ -111,10 +111,10 @@ export function Bitacora({ soloAcciones, titulo = "Bitácora" }: { soloAcciones?
       ) : (
         <ol className="divide-y divide-border rounded-xl border border-border bg-card">
           {vista.slice(0, 300).map((f) => (
-            <li key={f.id} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm sm:grid-cols-[120px_160px_1fr]">
-              <time className="tabular-nums text-xs text-muted-foreground sm:text-sm">{fechaHora(cuando(f))}</time>
+            <li key={f.id} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm xl:grid-cols-[110px_150px_1fr]">
+              <time className="tabular-nums text-xs text-muted-foreground xl:text-sm">{fechaHora(cuando(f))}</time>
               <span className="truncate font-semibold text-foreground">{f.actor_nombre ?? "—"}</span>
-              <span className="col-span-2 text-foreground sm:col-span-1">
+              <span className="col-span-2 text-foreground xl:col-span-1">
                 {que(f)}
                 {f.motivo && <span className="text-muted-foreground"> — {f.motivo}</span>}
               </span>

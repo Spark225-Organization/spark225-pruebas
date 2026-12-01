@@ -273,6 +273,8 @@ interface AuthContextType {
   loading: boolean;
   /** Cuenta autenticada pero sin rol interno ni cliente_id asignado */
   pendingActivation: boolean;
+  /** Acceso suspendido por un administrador (Bloque 2). */
+  suspendido: boolean;
   signInWithPassword: (
     email: string,
     password: string,
@@ -306,6 +308,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingActivation, setPendingActivation] = useState(false);
+  const [suspendido, setSuspendido] = useState(false);
 
   const loadProfile = useCallback(
     async (session: Session | null): Promise<User | null> => {
@@ -348,6 +351,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         return null;
       }
+      setSuspendido((profile as any)?.suspendido === true);
       if ((profile as any)?.suspendido === true) {
         setPendingActivation(true);
         setUser(null);
@@ -437,6 +441,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         user,
         loading,
         pendingActivation,
+        suspendido,
         signInWithPassword,
         signInWithOtp,
         resetPassword,

@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020400';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020500';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020400';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020500';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -545,12 +545,15 @@ async function subirAhora() {
   const vistos = new Set();
   for (const [col, d] of documentos()) {
     const k = col + ':' + d.id; vistos.add(k);
+    // 'equipo' lo llena Notion (Team y la capa privada, con su visible_para). Desde el Portal solo se suben
+    // los documentos de administración; así nunca se reescribe la visibilidad de algo privado.
+    if (col === 'equipo' && !EQUIPO_EDITABLE.has(d.id)) continue;
     const s = JSON.stringify(d);
     if (foto.get(k) !== s) filas.push({ coleccion: col, id: d.id, datos: d, visible_para: visibleParaDoc(col, d), borrado: false, _k: k, _s: s });
   }
   for (const [k, s] of foto) {
     const [col, ...r] = k.split(':');
-    if (!vistos.has(k) && !SIN_BORRADO.has(col)) { const d = JSON.parse(s); filas.push({ coleccion: col, id: r.join(':'), datos: d, visible_para: visibleParaDoc(col, d), borrado: true, _k: k, _s: null }); }
+    if (!vistos.has(k) && !SIN_BORRADO.has(col) && !(col === 'equipo' && !EQUIPO_EDITABLE.has(r.join(':')))) { const d = JSON.parse(s); filas.push({ coleccion: col, id: r.join(':'), datos: d, visible_para: visibleParaDoc(col, d), borrado: true, _k: k, _s: null }); }
   }
   const aj = JSON.stringify(ajustesPropios());
   nube.pendientes = filas.length + (aj !== fotoAjustes ? 1 : 0);
@@ -895,6 +898,7 @@ export function descartar(id, motivo, uId) {
 export function asistentesSpark(m) { return (m.asistentes || []).filter((id) => estado.personas.some((p) => p.id === id)); }
 export function organizadorDe(m) { return m.organizador || asistentesSpark(m)[0] || null; }
 export function revisorDe(m, cuando = Date.now()) {
+  if (m.revisorFijo) return m.revisorFijo; // lo fijó el Administrador
   const orden = [...new Set([organizadorDe(m), ...asistentesSpark(m)].filter(Boolean))];
   if (!orden.length) return null;
   const turnos = Math.floor(Math.max(0, cuando - new Date(m.fecha).getTime()) / DIA_MS);
@@ -1002,3 +1006,47 @@ export function capturasActuales(uId) {
 // 'administrador' y 'programador' son aparte del puesto; la base los hace cumplir (tiene_poder + RLS).
 export const tienePoder = (uId, p) => !!persona(uId)?.poderes?.includes(p);
 export const conPoderes = (uId) => tienePoder(uId, 'administrador') || tienePoder(uId, 'programador');
+
+// ---------- Contenido y operación (Fase A2) ----------
+const EQUIPO_EDITABLE = new Set(['anuncio', 'mantenimiento', 'config']);
+const docEquipo = (id) => (estado.equipo || []).find((d) => d.id === id) || null;
+function ponerDocEquipo(id, datos) {
+  estado.equipo = [...(estado.equipo || []).filter((d) => d.id !== id), { ...datos, id }];
+  guardar();
+}
+// Anuncio para todos: una franja arriba hasta la fecha que se elija (cada quien la puede cerrar).
+export const anuncioVigente = () => { const a = docEquipo('anuncio'); return a && a.activo && a.texto && (!a.hasta || a.hasta >= hoyISO()) ? a : null; };
+export const anuncioActual = () => docEquipo('anuncio');
+export function publicarAnuncio(datos, uId) {
+  if (!esAdmin(uId)) return { ok: false, motivo: 'Solo el Administrador.' };
+  ponerDocEquipo('anuncio', { ...datos, id: 'anuncio', publicado: ahora(), por: uId, version: uid('an') });
+  return { ok: true };
+}
+// Modo mantenimiento: quien no tiene poderes ve un aviso en lugar del Portal (es un cierre de pantalla, no de la base).
+export const mantenimiento = () => { const m = docEquipo('mantenimiento'); return m && m.activo ? m : null; };
+export function ponerMantenimiento(activo, mensaje, uId) {
+  if (!esAdmin(uId)) return { ok: false, motivo: 'Solo el Administrador.' };
+  ponerDocEquipo('mantenimiento', { id: 'mantenimiento', activo: !!activo, mensaje: mensaje || '', cuando: ahora(), por: uId });
+  return { ok: true };
+}
+// Acciones masivas sobre tareas (cada una pasa por las funciones normales, así llega a Notion y queda en su historial).
+export function masivoReasignar(ids, a, uId) { let n = 0; ids.forEach((id) => { const x = act(id); if (x && x.responsable !== a) { actualizar(id, { responsable: a, colaboradores: (x.colaboradores || []).filter((c) => c !== a) }, uId); n++; } }); return n; }
+export function masivoFecha(ids, fecha, motivo, uId) { let n = 0; ids.forEach((id) => { const x = act(id); if (x && fecha && x.fecha !== fecha) { actualizar(id, { fecha }, uId, motivo); n++; } }); return n; }
+export function masivoArchivar(ids, uId) { let n = 0; ids.forEach((id) => { if (act(id)) { archivar(id, uId); n++; } }); return n; }
+// Minutas: cambiar a quién le toca revisar, archivar sin crear tareas y reabrir.
+export function cambiarRevisor(mid, pid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); if (!m || !esAdmin(uId)) return { ok: false };
+  m.revisorFijo = pid; if (!(m.asistentes || []).includes(pid)) m.asistentes = [...(m.asistentes || []), pid];
+  m.revision = { ...(m.revision || {}), reasignadaPor: uId, reasignada: ahora() };
+  estado.minutas = [...estado.minutas]; guardar(); return { ok: true };
+}
+export function archivarSinTareas(mid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); if (!m || !esAdmin(uId)) return { ok: false };
+  m.archivada = ahora(); m.revision = { ...(m.revision || {}), estado: 'archivada', por: uId, sinTareas: true, actualizada: ahora() };
+  estado.minutas = [...estado.minutas]; guardar(); return { ok: true };
+}
+export function reabrirMinuta(mid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); if (!m || !esAdmin(uId)) return { ok: false };
+  m.archivada = null; m.revision = { ...(m.revision || {}), estado: 'borrador', reabiertaPor: uId, reabierta: ahora() };
+  estado.minutas = [...estado.minutas]; guardar(); return { ok: true };
+}

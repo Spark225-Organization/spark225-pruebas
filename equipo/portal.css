@@ -505,3 +505,22 @@
 .pd-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 .pd-alta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
 .pd-franja.f-vercomo { background: linear-gradient(90deg, #0E5A52, #1E9E8A); }
+
+/* Panel de administrador · Fase A2 */
+.pd-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 14px; border-bottom: 1px solid var(--trazo); }
+.pd-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; font: inherit; font-size: 13px; color: var(--tinta-3); cursor: pointer; margin-bottom: -1px; }
+.pd-tabs button[aria-selected="true"] { color: var(--tinta); font-weight: 600; border-bottom-color: var(--naranja); }
+.pd-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 10px; }
+.pd-barra-masiva { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: var(--grafito); font-size: 13px; position: sticky; top: 44px; z-index: 5; }
+.pd-acc { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pd-anuncio { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 13px; }
+.pd-anuncio svg { flex: none; width: 16px; height: 16px; }
+.pd-anuncio span { flex: 1; }
+.pd-anuncio button { background: none; border: 0; color: inherit; cursor: pointer; padding: 2px; }
+.pd-anuncio a { color: inherit; font-weight: 600; }
+.pd-anuncio.info { background: color-mix(in srgb, var(--naranja) 12%, var(--fondo, #fff)); color: var(--tinta); }
+.pd-anuncio.alerta { background: color-mix(in srgb, var(--rojo) 14%, var(--fondo, #fff)); color: var(--tinta); }
+.pd-mant { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; text-align: center; }
+.pd-mant h1 { font-size: 24px; margin: 0 0 8px; }
+.pd-mant p { color: var(--tinta-3); max-width: 44ch; margin: 0 auto 18px; }
+.pd-mant-acc { display: flex; gap: 8px; justify-content: center; }

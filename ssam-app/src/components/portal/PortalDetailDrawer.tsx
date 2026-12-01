@@ -1,3 +1,4 @@
+import { MOMENTOS, momento } from "@/lib/portalModelo";
 import {
   X,
   MessageSquare,
@@ -18,7 +19,6 @@ import { useOperacion } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
 import type { Material, Client } from "@/lib/api-types";
 import {
-  clientStatusLabel,
   isClienteAprobacion,
   formatDate,
 } from "@/lib/statusModel";
@@ -135,7 +135,7 @@ export const PortalDetailDrawer = ({
                     Etapa actual
                   </p>
                   <p className="text-sm font-bold text-[#0E1E2A] mt-0.5">
-                    {clientStatusLabel(material.status)}
+                    {MOMENTOS.find((x) => x.id === momento(material))?.nombre}
                   </p>
                 </div>
                 {semaforo && (

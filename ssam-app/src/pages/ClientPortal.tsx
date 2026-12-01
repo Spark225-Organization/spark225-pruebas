@@ -21,11 +21,15 @@ import {
   X,
   Eye,
   EyeOff,
+  Plus,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Gantt } from "@/components/Gantt";
 import { MaterialFicha } from "@/components/portal/MaterialFicha";
 import { MensajesSpark } from "@/components/portal/MensajesSpark";
+import { PedirMaterial } from "@/components/portal/PedirMaterial";
+import { MisSolicitudes } from "@/components/portal/MisSolicitudes";
+import { PorCalificar } from "@/components/portal/PorCalificar";
 import { useOperacion } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
 import type { Material, ClientTimelineRow, MaterialMetric, MaterialForecast } from "@/lib/api-types";
@@ -63,6 +67,7 @@ const ClientPortal = () => {
   const [momentoSel, setMomentoSel] = useState<Momento | "">("");
   const [ocultarEntregados, setOcultarEntregados] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
 
   // Solo sus materiales visibles (la base ya lo filtra; aquí se refuerza).
   const mios: Material[] = useMemo(() => {
@@ -206,6 +211,10 @@ const ClientPortal = () => {
             {ind.entregados} entregados
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setPidiendo(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E37439] px-4 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] transition-transform hover:bg-[#C45B24] active:scale-[0.97]">
+          <Plus className="h-4 w-4" /> Pedir un material
+        </button>
         <div className="inline-flex rounded-xl border border-[#E3E6EA] bg-white p-1" role="tablist" aria-label="Vista">
           {(
             [
@@ -228,6 +237,7 @@ const ClientPortal = () => {
               <Ico className="h-3.5 w-3.5" /> {t}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -269,6 +279,13 @@ const ClientPortal = () => {
       )}
 
       <MensajesSpark materiales={mios} abrir={setAbierto} />
+
+      {/* Lo que pidió y lo que puede calificar (Bloque 4) */}
+      <div className="grid gap-4 empty:hidden lg:grid-cols-2 [&>*:only-child]:lg:col-span-2">
+        <MisSolicitudes abrir={setAbierto} />
+        <PorCalificar materiales={mios} />
+      </div>
+      {pidiendo && <PedirMaterial onCerrar={() => setPidiendo(false)} />}
 
       {/* Etapas en orden cronológico; cada una filtra la tabla */}
       <section aria-label="Materiales por etapa">

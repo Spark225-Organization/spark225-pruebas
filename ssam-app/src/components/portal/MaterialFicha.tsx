@@ -12,6 +12,8 @@ import type { Material } from "@/lib/api-types";
 import { formatDate } from "@/lib/statusModel";
 import { momento, momentoIndice, pasoHecho, semaforo, TONO_CLASE, MOMENTOS } from "@/lib/portalModelo";
 import { RevisionCliente } from "@/components/portal/RevisionCliente";
+import { CalificarFicha } from "@/components/portal/CalificarFicha";
+import { registrarApertura } from "@/lib/cliente";
 import { CommentThread } from "@/components/portal/CommentThread";
 import { FechaRequeridaClienteCard } from "@/components/material/FechaRequeridaClienteCard";
 import { useAuth } from "@/lib/auth";
@@ -29,6 +31,11 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
   const [comparar, setComparar] = useState(false);
   const [ultimaDecision, setUltimaDecision] = useState<string | null>(null);
   const [llegoNueva, setLlegoNueva] = useState<StoredFile | null>(null);
+  // Constancia para el expediente: qué versión abrió el cliente y cuándo (Bloque 4).
+  const { user: quien } = useAuth();
+  useEffect(() => {
+    if (material && verId && quien?.role === "client") registrarApertura(material.id, verId, quien.id);
+  }, [material?.id, verId, quien?.id, quien?.role]);
   const pulso = usePulso();
 
   // El botón de contacto sabe qué material está viendo el cliente.
@@ -247,6 +254,7 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
 
         {/* Panel lateral */}
         <aside className="min-h-0 space-y-4 overflow-y-auto border-t border-[#E3E6EA] bg-white p-4 pb-24 sm:p-5 sm:pb-24 lg:border-l lg:border-t-0" aria-label="Detalle y acciones">
+          <CalificarFicha material={material} />
           {momento(material) === "revisar" && <RevisionCliente material={material} vigente={vigentePieza} onDone={() => { setRecarga((n) => n + 1); onCambio(); }} />}
 
           <div>

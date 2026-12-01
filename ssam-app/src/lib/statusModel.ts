@@ -136,6 +136,8 @@ export function dependeDe(status: string): Dependencia {
 
 // Portal del cliente: 6 pasos (Planeado, En desarrollo, En revisión cliente,
 // Aprobación regulatoria, Aprobado, Producción e implementación).
+/** Obsoleto (Bloque 4, 1 dic 2026): el cliente ve una sola línea de etapas, los 5
+ *  momentos de lib/portalModelo.ts (MOMENTOS). Se conserva por compatibilidad. */
 export const CLIENT_STEPS = [
   "Planeado",
   "En desarrollo",

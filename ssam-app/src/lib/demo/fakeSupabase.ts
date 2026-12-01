@@ -7,7 +7,7 @@
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v8"; // v8: Bloque 3 (papelera, solicitudes, anuncios); v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v9"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -114,6 +114,15 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
   if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
   if (t === "solicitudes" && op !== "insert" && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
   if (t === "decision_correcciones") return "Las correcciones se registran con reabrir_decision().";
+  // Bloque 4 (SQL 12): lo del cliente, solo de su laboratorio y a su nombre.
+  if (soyCliente() && carga) {
+    const filasNuevas = Array.isArray(carga) ? carga : [carga];
+    if (t === "solicitudes" && op !== "insert" && filas.some((f) => f.cliente_id !== miEmpresa() || f.estado !== "necesita_info")) return "Solo puedes responder tus solicitudes cuando Spark225 te pide información.";
+    if (t === "solicitudes" && filasNuevas.some((x: Fila) => (x.cliente_id && x.cliente_id !== miEmpresa()) || (x.solicitado_por && x.solicitado_por !== yo()))) return "Solo puedes pedir para tu laboratorio.";
+    if (t === "calificaciones" && (filasNuevas.some((x: Fila) => (x.cliente_id && x.cliente_id !== miEmpresa()) || (x.por && x.por !== yo())) || filas.some((f) => f.por && f.por !== yo()))) return "Solo puedes calificar a tu nombre.";
+    if (t === "calificaciones" && filasNuevas.some((x: Fila) => x.material_id && !db.materials.some((m) => m.id === x.material_id && m.cliente_id === miEmpresa()))) return "Ese material no es de tu laboratorio.";
+    if ((t === "decision_detalle" || t === "aperturas_version") && filasNuevas.some((x: Fila) => x.por && x.por !== yo())) return "Solo a tu nombre.";
+  }
   if (["materials", "file_versions", "files"].includes(t) && carga && ("eliminado_at" in carga || "eliminado_por" in carga)) return "La papelera se usa con mandar_a_papelera() y restaurar().";
   return null;
 }
@@ -147,6 +156,9 @@ function baseVisible(): Base {
     profiles: db.profiles.filter((p) => p.cliente_id === empresa || (!p.cliente_id && p.rol)).map(({ poderes, suspendido, ...p }) => p),
     invitaciones: [],
     solicitudes: (db.solicitudes ?? []).filter((x) => x.cliente_id === empresa),
+    calificaciones: (db.calificaciones ?? []).filter((x) => x.cliente_id === empresa),
+    decision_detalle: (db.decision_detalle ?? []).filter((x) => mios.has(x.material_id)),
+    aperturas_version: [],
     anuncios: (db.anuncios ?? []).filter((a) => a.activo && (a.alcance === "todos" || (a.alcance === "cliente" && a.cliente_id === empresa))),
     decision_correcciones: [],
     materials: base.materials.filter((m) => mios.has(m.id)),
@@ -280,7 +292,7 @@ class Consulta implements PromiseLike<Res> {
     if (this.op === "select") {
       filas = this.filtrar(leer(t));
     } else if (this.op === "insert" || this.op === "upsert") {
-      if (soyCliente() && !["comments", "approvals", "files", "file_versions", "solicitudes"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
+      if (soyCliente() && !["comments", "approvals", "files", "file_versions", "solicitudes", "calificaciones", "decision_detalle", "aperturas_version"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
       const lista = (Array.isArray(this.carga) ? this.carga : [this.carga]).map((p: Fila) => ({
         id: p.id ?? nuevoId("n"),
         created_at: iso(new Date()),
@@ -307,7 +319,7 @@ class Consulta implements PromiseLike<Res> {
       filas = lista;
       guardar();
     } else if (this.op === "update") {
-      if (soyCliente() && t !== "comments") return { data: null, error: { message: "Sin permiso en modo cliente." } };
+      if (soyCliente() && !["comments", "calificaciones", "solicitudes"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
       const tocadas = this.filtrar(db[t] ?? []);
       const regla = reglaPoderes(t, "update", tocadas, this.carga);
       if (regla) return { data: null, error: { message: regla } };

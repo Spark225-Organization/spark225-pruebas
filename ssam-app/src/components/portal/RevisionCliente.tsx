@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, XCircle, Highlighter, Mic, Square, Paperclip, PenLine, X, Loader2, FileText } from "lucide-react";
 import { mutateClientDecision, mutateCreateComment } from "@/data/operacion";
+import { CHECKLIST_CLIENTE, guardarDetalleDecision, registrarCambiosMenores } from "@/lib/cliente";
+import { pedirCalificacion } from "@/components/portal/CalificarFicha";
 import { StorageService, type StoredFile } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
 import type { Material } from "@/lib/api-types";
@@ -134,11 +136,17 @@ function Hoja({ titulo, children, onCerrar }: { titulo: string; children: React.
 
 function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: Material; vigente: StoredFile | null; inicial?: ResultadoCorreccion | null; onCerrar: () => void; onDone: () => void }) {
   const { user } = useAuth();
-  const [nota, setNota] = useState(inicial?.texto ? `Comentarios sobre la pieza:\n${inicial.texto}` : "");
+  // Bloque 4: «Aprobado» o «Aprobado con cambios menores» (avanza sin otra vuelta)
+  // y un checklist que el cliente confirma antes de aprobar.
+  const [menores, setMenores] = useState(!!inicial?.texto);
+  const [cambios, setCambios] = useState(inicial?.texto ?? "");
+  const [nota, setNota] = useState("");
+  const [checks, setChecks] = useState<Set<number>>(new Set());
   const marcas = inicial?.archivos ?? [];
   const [enviando, setEnviando] = useState(false);
+  const completo = checks.size === CHECKLIST_CLIENTE.length && (!menores || cambios.trim().length > 2);
   const enviar = async () => {
-    if (!user) return;
+    if (!user || !completo) return;
     setEnviando(true);
     try {
       const subidos = marcas.length ? await subirEvidencia(material, marcas, user) : [];
@@ -146,9 +154,17 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
         const cuerpo = [`Aprobado con comentarios${vigente ? ` · ${vigente.name} v${vigente.version}` : ""}:`, nota.trim(), subidos.length ? `Adjuntos: ${subidos.join(", ")}` : ""].filter(Boolean).join("\n");
         await mutateCreateComment({ material_id: material.id, author_id: user.id, author_name: user.name, body: cuerpo, interno: false, requiere_cambio: false });
       }
-      const r = await mutateClientDecision(material.id, "aprobado", vigente?.id ?? null, nota.trim());
+      if (menores) {
+        const e = await registrarCambiosMenores(material.id, vigente?.id ?? null, user, cambios);
+        if (e) throw new Error(e);
+      }
+      const comentario = [menores ? "Aprobado con cambios menores." : "", nota.trim()].filter(Boolean).join(" ");
+      const r = await mutateClientDecision(material.id, "aprobado", vigente?.id ?? null, comentario);
       if (r.error) throw new Error(r.error);
-      toast.success("Aprobado. Spark225 ya fue notificado.");
+      await guardarDetalleDecision({ materialId: material.id, versionId: vigente?.id ?? null, userId: user.id, checklist: CHECKLIST_CLIENTE, cambiosMenores: menores ? separarPuntos(cambios) : [] });
+      // Al aprobar el diseño se le ofrece calificar el material.
+      if (material.status === "aprobacion_cliente_grafico") pedirCalificacion(material.id);
+      toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplica sin otra revisión." : "Aprobado. Spark225 ya fue notificado.");
       onCerrar();
       onDone();
     } catch (e: any) {
@@ -156,13 +172,37 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
     }
     setEnviando(false);
   };
+  const opcion = (on: boolean) => cn("flex flex-1 flex-col items-start rounded-xl border px-3 py-2.5 text-left", on ? "border-[#2E9E5B] bg-[#2E9E5B]/[0.06]" : "border-[#E3E6EA] hover:border-[#2E9E5B]/40");
   return (
     <Hoja titulo="Aprobar material" onCerrar={onCerrar}>
-      <div className="space-y-3 p-5">
+      <div className="space-y-4 overflow-y-auto p-5">
         <p className="text-sm text-[#4E5964]">
-          Confirmas que {vigente ? <b>{vigente.name} (versión {vigente.version})</b> : "este material"} cumple con lo que pediste. El material avanza a la siguiente etapa.
+          Apruebas {vigente ? <b>{vigente.name} (versión {vigente.version})</b> : "este material"}. El material avanza a la siguiente etapa.
         </p>
-        <textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Comentario para Spark225 (opcional)" className="min-h-[80px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#2E9E5B] focus:ring-2 focus:ring-[#2E9E5B]/20" />
+        <div role="radiogroup" aria-label="Tipo de aprobación" className="flex flex-col gap-2 sm:flex-row">
+          <button type="button" role="radio" aria-checked={!menores} onClick={() => setMenores(false)} className={opcion(!menores)}>
+            <span className="text-sm font-semibold text-[#0E1E2A]">Aprobado</span>
+            <span className="text-[11px] text-[#7A8590]">Tal como está</span>
+          </button>
+          <button type="button" role="radio" aria-checked={menores} onClick={() => setMenores(true)} className={opcion(menores)}>
+            <span className="text-sm font-semibold text-[#0E1E2A]">Con cambios menores</span>
+            <span className="text-[11px] text-[#7A8590]">Spark225 los aplica sin otra revisión</span>
+          </button>
+        </div>
+        {menores && (
+          <textarea value={cambios} onChange={(e) => setCambios(e.target.value)} placeholder="Un cambio por renglón. Ej.: corregir acento en «técnica»" className="min-h-[90px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#2E9E5B] focus:ring-2 focus:ring-[#2E9E5B]/20" />
+        )}
+        <fieldset className="rounded-xl bg-[#F6F7F8] p-3">
+          <legend className="sr-only">Antes de aprobar, confirma</legend>
+          <p className="mb-1.5 text-xs font-semibold text-[#4E5964]">Antes de aprobar, confirma:</p>
+          {CHECKLIST_CLIENTE.map((t, i) => (
+            <label key={t} className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1 py-1.5 text-sm text-[#0E1E2A]">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#2E9E5B]" checked={checks.has(i)} onChange={() => setChecks((c) => { const n = new Set(c); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
+              {t}
+            </label>
+          ))}
+        </fieldset>
+        <textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Comentario para Spark225 (opcional)" className="min-h-[60px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#2E9E5B] focus:ring-2 focus:ring-[#2E9E5B]/20" />
         {marcas.length > 0 && (
           <ul className="grid grid-cols-3 gap-2">
             {marcas.map((f) => (
@@ -174,9 +214,10 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
           </ul>
         )}
       </div>
-      <div className="flex justify-end gap-2 border-t border-[#EEF0F2] px-5 py-3">
+      <div className="flex items-center justify-end gap-2 border-t border-[#EEF0F2] px-5 py-3">
+        {!completo && <span className="mr-auto text-[11px] text-[#7A8590]">{checks.size} de {CHECKLIST_CLIENTE.length} confirmados</span>}
         <button type="button" onClick={onCerrar} className="rounded-xl px-4 py-2 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Cancelar</button>
-        <button type="button" onClick={enviar} disabled={enviando} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E9E5B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#238048] disabled:opacity-60">
+        <button type="button" onClick={enviar} disabled={enviando || !completo} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E9E5B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#238048] disabled:opacity-40">
           {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Confirmar aprobación
         </button>
       </div>

@@ -335,6 +335,25 @@ export function crearBase(): Base {
     anuncios: [],
     ssam_estado: [{ id: "general", mantenimiento: false, mensaje: null }],
     decision_correcciones: [],
+    // Bloque 4 (SQL 12): calificaciones del cliente, detalle de su decisión y constancia de aperturas.
+    // Dos calificaciones de ejemplo sobre materiales ya aprobados, para los reportes.
+    calificaciones: materiales
+      .filter((m) => IDX[m.status] >= 10 && IDX[m.status] <= 12)
+      .slice(0, 2)
+      .map((m, i) => ({
+        id: `ca000000-0000-4000-8000-00000000000${i + 1}`,
+        material_id: m.id,
+        cliente_id: m.cliente_id,
+        por: contacto(m.cliente_id).id,
+        general: i ? 4 : 5,
+        calidad: i ? 4 : 5,
+        tiempo: i ? 3 : 5,
+        brief: 5,
+        comentario: i ? "Muy bien, aunque tardó un poco más de lo planeado." : null,
+        at: iso(masDias(hoy, -5 - i)),
+      })),
+    decision_detalle: [],
+    aperturas_version: [],
   };
 }
 

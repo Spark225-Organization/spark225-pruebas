@@ -1,7 +1,7 @@
 // Conexión con Supabase: sesión, carga inicial, guardado con reintentos y cambios en vivo.
 // La app trabaja en memoria (rápida) y esta capa sube cada cambio en segundo plano.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612020510';
+import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612020600';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'ssam-equipo-auth' },
@@ -181,6 +181,24 @@ export async function sincronizarNotion() {
     return await r.json();
   } catch (e) { return { ok: false, error: String(e) }; }
 }
+// Igual, para clientes, proyectos, minutas y Team (notion-proyectos; también corre sola).
+export async function sincronizarProyectos() {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/notion-proyectos`, { method: 'POST', headers: { Authorization: 'Bearer ' + SUPABASE_ANON, apikey: SUPABASE_ANON, 'Content-Type': 'application/json' }, body: '{}' });
+    return await r.json();
+  } catch (e) { return { ok: false, error: String(e) }; }
+}
+// Salud del Portal (Fase A3): solo responde a quien tiene poderes.
+export async function saludPortal() {
+  const { data, error } = await sb.rpc('salud_portal');
+  if (error) throw error;
+  return data;
+}
+export async function reintentarCola() {
+  const { data, error } = await sb.rpc('reintentar_cola');
+  if (error) throw error;
+  return data;
+}
 export async function estadoNotion() {
   const { data } = await sb.from('sync_estado').select('ultimo,error').eq('clave', 'notion').maybeSingle();
   return data;
@@ -210,9 +228,10 @@ export async function registrarAuditoria(quien, { accion, objeto = null, antes =
   const { error } = await sb.from('auditoria').insert({ quien, accion, objeto, antes, despues, motivo });
   if (error) throw error;
 }
-export async function leerAuditoria({ limite = 100, quien = null, accion = null } = {}) {
+export async function leerAuditoria({ limite = 100, quien = null, accion = null, desde = null } = {}) {
   let q = sb.from('auditoria').select('*').order('cuando', { ascending: false }).limit(limite);
   if (quien) q = q.eq('quien', quien);
+  if (desde) q = q.gte('cuando', desde);
   if (accion) q = q.ilike('accion', accion + '%');
   const { data, error } = await q;
   if (error) throw error;

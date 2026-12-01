@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020510';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020600';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020510';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020600';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1013,6 +1013,12 @@ const docEquipo = (id) => (estado.equipo || []).find((d) => d.id === id) || null
 function ponerDocEquipo(id, datos) {
   estado.equipo = [...(estado.equipo || []).filter((d) => d.id !== id), { ...datos, id }];
   guardar();
+}
+// Configuración de scorecards, posiciones por área y recursos (Fase A3). Solo el Administrador; la base también lo exige.
+export function guardarConfigEquipo(datos, uId) {
+  if (!esAdmin(uId)) return { ok: false, motivo: 'Solo el Administrador.' };
+  ponerDocEquipo('config', { ...datos, id: 'config', editado: ahora(), editadoPor: uId });
+  return { ok: true };
 }
 // Anuncio para todos: una franja arriba hasta la fecha que se elija (cada quien la puede cerrar).
 export const anuncioVigente = () => { const a = docEquipo('anuncio'); return a && a.activo && a.texto && (!a.hasta || a.hasta >= hoyISO()) ? a : null; };

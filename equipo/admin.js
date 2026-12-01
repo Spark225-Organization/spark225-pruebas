@@ -2,11 +2,13 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020510';
+import { I, Avatar } from './ui.js?v=202612020600';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
-  cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona } from './store.js?v=202612020510';
-import { hoyISO, sumarDias } from './datos.js?v=202612020510';
-import { leerAuditoria, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020510';
+  cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo } from './store.js?v=202612020600';
+import { hoyISO, sumarDias } from './datos.js?v=202612020600';
+import { EditorObjetivos } from './inicio-portal.js?v=202612020600';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612020600';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020600';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -30,21 +32,38 @@ export function FranjaModo({ ctx }) {
     <a href=${m.ruta}>Abrir panel</a><button onClick=${() => ctx.cambiarModo(null)}>Salir</button></div>`;
 }
 
-function Bitacora({ ctx, filtroAccion }) {
+function Bitacora({ ctx, filtroAccion, exportar }) {
   const { db } = ctx;
   const [filas, setFilas] = useState(null);
   const [quien, setQuien] = useState('');
+  const [desde, setDesde] = useState('');
+  const [q, setQ] = useState('');
   const [error, setError] = useState('');
-  const cargar = () => { setFilas(null); leerAuditoria({ limite: 150, quien: quien || null, accion: filtroAccion || null }).then(setFilas).catch((e) => setError(e.message || 'No se pudo leer la bitácora')); };
-  useEffect(cargar, [quien]);
+  const cargar = () => { setFilas(null); setError(''); leerAuditoria({ limite: 1000, quien: quien || null, accion: filtroAccion || null, desde: desde ? desde + 'T00:00:00' : null }).then(setFilas).catch((e) => setError(e.message || 'No se pudo leer la bitácora')); };
+  useEffect(cargar, [quien, desde]);
   const per = (id) => db.personas.find((p) => p.id === id);
   const fmt = (iso) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
-  return html`<section class="pt-panel"><h2 class="pt-h">Bitácora${filas ? html`<span class="num">${filas.length}</span>` : null}
-      <select class="control chico pd-filtro" value=${quien} onChange=${(e) => setQuien(e.target.value)} aria-label="Quién"><option value="">Todos</option>${db.personas.filter((p) => p.poderes?.length).map((p) => html`<option key=${p.id} value=${p.id}>${p.corto}</option>`)}</select></h2>
-    ${error ? html`<p class="pt-vacio">${error}</p>` : !filas ? html`<p class="pt-vacio">Cargando…</p>` : !filas.length ? html`<p class="pt-vacio">Aún no hay acciones registradas.</p>`
+  const t = q.trim().toLowerCase();
+  const vis = (filas || []).filter((f) => !t || [f.accion, f.objeto, f.motivo].some((x) => (x || '').toLowerCase().includes(t)));
+  const csv = () => {
+    const esc = (v) => { const x = v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v); return /[",\n;]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const txt = ['cuando,quien,accion,objeto,motivo,antes,despues', ...vis.map((f) => [f.cuando, per(f.quien)?.nombre || f.quien, f.accion, f.objeto, f.motivo, f.antes, f.despues].map(esc).join(','))].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' }));
+    a.download = `bitacora-portal-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    ctx.registrar('bitácora: exportó CSV', { objeto: `${vis.length} filas` });
+  };
+  return html`<section class="pt-panel"><h2 class="pt-h">Bitácora${filas ? html`<span class="num">${vis.length}</span>` : null}</h2>
+    <div class="pd-filtros">
+      <select class="control chico" value=${quien} onChange=${(e) => setQuien(e.target.value)} aria-label="Quién"><option value="">Todos</option>${db.personas.filter((p) => p.poderes?.length).map((p) => html`<option key=${p.id} value=${p.id}>${p.corto}</option>`)}</select>
+      <label class="ob-campo chico"><span>Desde</span><input type="date" class="control chico" value=${desde} onInput=${(e) => setDesde(e.target.value)} /></label>
+      <label class="mt-buscar">${I('buscar')}<input placeholder="Buscar acción, objeto o motivo" value=${q} onInput=${(e) => setQ(e.target.value)} /></label>
+      ${exportar && html`<button class="btn chico" disabled=${!vis.length} onClick=${csv}>Exportar CSV</button>`}
+    </div>
+    ${error ? html`<p class="pt-vacio">${error}</p>` : !filas ? html`<p class="pt-vacio">Cargando…</p>` : !vis.length ? html`<p class="pt-vacio">No hay acciones con esos filtros.</p>`
       : html`<table class="ta-tabla"><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Sobre</th><th>Motivo</th></tr></thead><tbody>
-        ${filas.map((f) => html`<tr key=${f.id}><td class="num">${fmt(f.cuando)}</td><td>${per(f.quien) ? html`<${Avatar} p=${per(f.quien)} /> ${per(f.quien).corto}` : f.quien}</td><td>${f.accion}</td><td class="tenue">${f.objeto || ''}</td><td class="tenue">${f.motivo || ''}</td></tr>`)}
-      </tbody></table>`}
+        ${vis.slice(0, 300).map((f) => html`<tr key=${f.id}><td class="num">${fmt(f.cuando)}</td><td>${per(f.quien) ? html`<${Avatar} p=${per(f.quien)} /> ${per(f.quien).corto}` : f.quien}</td><td>${f.accion}</td><td class="tenue">${f.objeto || ''}</td><td class="tenue">${f.motivo || ''}</td></tr>`)}
+      </tbody></table>${vis.length > 300 ? html`<p class="pt-nota">Se muestran 300 de ${vis.length}; el CSV lleva todas.</p>` : null}`}
   </section>`;
 }
 
@@ -54,16 +73,15 @@ export function PanelAdmin({ ctx }) {
   const [pest, setPest] = useState('personas');
   if (!tienePoder(ctx.yo, 'administrador')) return html`<p class="pt-vacio">Esta sección es solo para quien tiene poder de administrador.</p>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Panel de administrador</h1><span class="sub">Control total del Portal · todo queda en la bitácora</span></div></header>
-    <div class="pd-grid">
-      <${Seccion} ico="ajustes" t="Configuración y salud" d="Objetivos 2027, scorecards y áreas, estado de Notion y Google, sincronizar ahora y exportar la bitácora." fase="Fase A3" />
-    </div>
-    <div class="pd-tabs" role="tablist">${[['personas', 'Personas y accesos'], ['tareas', 'Tareas'], ['minutas', 'Minutas'], ['papelera', 'Papelera'], ['avisos', 'Anuncio y mantenimiento'], ['bitacora', 'Bitácora']].map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div>
+    <div class="pd-tabs" role="tablist">${[['personas', 'Personas y accesos'], ['tareas', 'Tareas'], ['minutas', 'Minutas'], ['papelera', 'Papelera'], ['avisos', 'Anuncio y mantenimiento'], ['config', 'Configuración'], ['salud', 'Salud'], ['bitacora', 'Bitácora']].map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div>
     ${pest === 'personas' && html`<${PersonasAccesos} ctx=${ctx} />`}
     ${pest === 'tareas' && html`<${TareasMasivas} ctx=${ctx} />`}
     ${pest === 'minutas' && html`<${MinutasAdmin} ctx=${ctx} />`}
     ${pest === 'papelera' && html`<${PapeleraGlobal} ctx=${ctx} />`}
     ${pest === 'avisos' && html`<${AnuncioMantenimiento} ctx=${ctx} />`}
-    ${pest === 'bitacora' && html`<${Bitacora} ctx=${ctx} />`}`;
+    ${pest === 'config' && html`<${Configuracion} ctx=${ctx} />`}
+    ${pest === 'salud' && html`<${Salud} ctx=${ctx} />`}
+    ${pest === 'bitacora' && html`<${Bitacora} ctx=${ctx} exportar />`}`;
 }
 
 // ---------- Fase A1 · Personas y accesos ----------
@@ -131,6 +149,106 @@ function PersonasAccesos({ ctx }) {
       <button class="btn chico" type="submit" disabled=${ocupado}>${I('mas')}Dar de alta</button></form>
     <p class="pt-nota">Suspender corta su acceso en la base (no ve ni escribe nada) sin borrar su perfil ni sus tareas. «Ver como» es solo lectura: lo privado de esa persona sigue oculto y nada se guarda.</p>
   </section>`;
+}
+
+// ---------- Fase A3 · Configuración ----------
+function Configuracion({ ctx }) {
+  const { db, yo, toast } = ctx;
+  const base = configEquipo();
+  const [cfg, setCfg] = useState(() => JSON.parse(JSON.stringify(base || { scorecards: {}, posiciones: {}, recursos: {} })));
+  const [obj, setObj] = useState(false);
+  const [nuevo, setNuevo] = useState({});
+  const cambiado = JSON.stringify(cfg) !== JSON.stringify(base || { scorecards: {}, posiciones: {}, recursos: {} });
+  // Posiciones que existen en Team (Notion) más las que ya están configuradas.
+  const posiciones = [...new Set([...(db.equipo || []).flatMap((d) => d.posicion || []), ...Object.keys(cfg.posiciones || {})])].sort();
+  const setPos = (pos, k, v) => setCfg({ ...cfg, posiciones: { ...cfg.posiciones, [pos]: { ...(cfg.posiciones[pos] || {}), [k]: v || null } } });
+  const setKpi = (sc, i, k, v) => { const s2 = JSON.parse(JSON.stringify(cfg.scorecards)); s2[sc].kpis[i][k] = v; setCfg({ ...cfg, scorecards: s2 }); };
+  const setRec = (area, lista) => setCfg({ ...cfg, recursos: { ...cfg.recursos, [area]: lista } });
+  const guardarTodo = () => {
+    const malos = Object.entries(cfg.scorecards || {}).filter(([, s2]) => (s2.kpis || []).reduce((t, k) => t + (Number(k.peso) || 0), 0) !== 100).map(([, s2]) => s2.nombre);
+    if (malos.length && !confirm(`Los pesos no suman 100 en: ${malos.join(', ')}. ¿Guardar así?`)) return;
+    const m = prompt('Motivo del cambio (obligatorio)'); if (!m || !m.trim()) return;
+    const r = guardarConfigEquipo(cfg, yo); if (!r.ok) return toast(r.motivo);
+    ctx.registrar('configuración: guardó scorecards, áreas y recursos', { antes: base, despues: cfg, motivo: m.trim() }); toast('Configuración guardada');
+  };
+  return html`<section class="pt-panel"><h2 class="pt-h">Objetivos 2027</h2>
+      <p class="pt-nota">El banner de Inicio: meta WIG, MRR, venta, budget por mes, campamentos e iniciativas.</p>
+      <div class="pd-filtros"><button class="btn chico prim" onClick=${() => setObj(true)}>Editar objetivos 2027</button></div>
+      ${obj && html`<${EditorObjetivos} ctx=${{ ...ctx, toast: (t) => { toast(t); if (t === 'Objetivos publicados') ctx.registrar('objetivos 2027: publicó'); } }} cerrar=${() => setObj(false)} />`}
+    </section>
+    <section class="pt-panel"><h2 class="pt-h">Posiciones y áreas</h2>
+      <p class="pt-nota">Cada Posición de Team (Notion) define en qué tablero de área aparece la persona y qué scorecard le toca.</p>
+      <table class="ta-tabla"><thead><tr><th>Posición en Team</th><th>Área del menú</th><th>Scorecard</th></tr></thead><tbody>
+        ${posiciones.map((pos) => html`<tr key=${pos}><td>${pos}</td>
+          <td><select class="control chico" value=${cfg.posiciones?.[pos]?.area || ''} onChange=${(e) => setPos(pos, 'area', e.target.value)}><option value="">Sin área</option>${AREAS_PORTAL.map((a) => html`<option key=${a.id} value=${a.id}>${a.nombre}</option>`)}</select></td>
+          <td><select class="control chico" value=${cfg.posiciones?.[pos]?.scorecard || ''} onChange=${(e) => setPos(pos, 'scorecard', e.target.value)}><option value="">Sin scorecard</option>${Object.entries(cfg.scorecards || {}).map(([k, s2]) => html`<option key=${k} value=${k}>${s2.nombre}</option>`)}</select></td></tr>`)}
+      </tbody></table>
+    </section>
+    ${Object.entries(cfg.scorecards || {}).map(([k, sc]) => { const suma = (sc.kpis || []).reduce((t, x) => t + (Number(x.peso) || 0), 0);
+      return html`<section key=${k} class="pt-panel"><h2 class="pt-h">${sc.nombre} <em class=${'pd-tag' + (suma !== 100 ? ' rojo' : '')}>pesos ${suma} %</em></h2>
+        <label class="ob-campo"><span>Nombre del scorecard</span><input class="control" value=${sc.nombre} onInput=${(e) => setCfg({ ...cfg, scorecards: { ...cfg.scorecards, [k]: { ...sc, nombre: e.target.value } } })} /></label>
+        <table class="ta-tabla"><thead><tr><th>KPI</th><th>Peso %</th><th>Se evalúa</th></tr></thead><tbody>
+          ${(sc.kpis || []).map((x, i) => html`<tr key=${x.id}><td><input class="control chico pd-ancho" value=${x.nombre} onInput=${(e) => setKpi(k, i, 'nombre', e.target.value)} /></td>
+            <td><input class="control chico pd-num" type="number" min="0" max="100" value=${x.peso} onInput=${(e) => setKpi(k, i, 'peso', Number(e.target.value))} /></td>
+            <td><input type="checkbox" checked=${!x.noEvaluable} onChange=${(e) => setKpi(k, i, 'noEvaluable', !e.target.checked)} /></td></tr>`)}
+        </tbody></table></section>`; })}
+    <section class="pt-panel"><h2 class="pt-h">Recursos de cada área</h2>
+      <p class="pt-nota">Las páginas de Notion que aparecen en el tablero de cada área.</p>
+      ${AREAS_PORTAL.map((a) => { const lista = cfg.recursos?.[a.id] || []; const n = nuevo[a.id] || { t: '', url: '' };
+        return html`<div key=${a.id} class="pd-rec"><b>${a.nombre}</b>
+          ${lista.map((x, i) => html`<div key=${i} class="pd-rec-it"><a href=${x.url} target="_blank" rel="noopener">${x.t}</a>
+            <button class="icon-btn" aria-label="Subir" disabled=${i === 0} onClick=${() => { const l = [...lista]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setRec(a.id, l); }}>↑</button>
+            <button class="icon-btn peligro" aria-label=${'Quitar ' + x.t} onClick=${() => setRec(a.id, lista.filter((_, j) => j !== i))}>${I('x')}</button></div>`)}
+          <div class="pd-filtros"><input class="control chico" placeholder="Nombre" value=${n.t} onInput=${(e) => setNuevo({ ...nuevo, [a.id]: { ...n, t: e.target.value } })} />
+            <input class="control chico pd-ancho" placeholder="Enlace de Notion" value=${n.url} onInput=${(e) => setNuevo({ ...nuevo, [a.id]: { ...n, url: e.target.value } })} />
+            <button class="btn chico" disabled=${!n.t.trim() || !/^https:\/\//.test(n.url.trim())} onClick=${() => { setRec(a.id, [...lista, { t: n.t.trim(), url: n.url.trim() }]); setNuevo({ ...nuevo, [a.id]: { t: '', url: '' } }); }}>Agregar</button></div></div>`; })}
+    </section>
+    <div class="pd-guardar"><span>${cambiado ? 'Tienes cambios sin guardar en scorecards, áreas o recursos.' : 'Sin cambios.'}</span>
+      <button class="btn chico" disabled=${!cambiado} onClick=${() => setCfg(JSON.parse(JSON.stringify(base || {})))}>Descartar</button>
+      <button class="btn chico prim" disabled=${!cambiado} onClick=${guardarTodo}>Guardar configuración</button></div>`;
+}
+
+// ---------- Fase A3 · Salud ----------
+function Salud({ ctx }) {
+  const { toast } = ctx;
+  const [s, setS] = useState(null);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState('');
+  const cargar = () => { setError(''); saludPortal().then(setS).catch((e) => setError(e.message || 'No se pudo leer la salud del Portal')); };
+  useEffect(cargar, []);
+  const hace = (iso) => { if (!iso) return 'nunca'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
+  const NOMBRE = { notion: 'Tareas (Notion ↔ Portal)', 'notion-proyectos': 'Clientes, proyectos, minutas y Team' };
+  const sync = async (clave) => {
+    setOcupado(clave);
+    const r = await (clave === 'notion' ? sincronizarNotion() : sincronizarProyectos());
+    setOcupado(''); ctx.registrar('salud: sincronizó ahora', { objeto: NOMBRE[clave] || clave });
+    toast(r?.ok === false || r?.error ? 'La sincronización respondió con error: ' + String(r.error || '').slice(0, 80) : 'Sincronización lanzada'); cargar();
+  };
+  const reintentar = async () => { try { const n = await reintentarCola(); ctx.registrar('salud: reintentó la cola hacia Notion', { objeto: `${n} pendientes` }); toast(`${n} vuelven a la cola`); cargar(); } catch (e) { toast(e.message); } };
+  if (error) return html`<section class="pt-panel"><p class="pt-vacio">${error}</p></section>`;
+  if (!s) return html`<section class="pt-panel"><p class="pt-vacio">Revisando…</p></section>`;
+  const estadoDe = (x) => x.corriendo_desde ? ['corriendo', 'Corriendo ahora'] : x.error ? ['mal', 'Con error'] : (Date.now() - new Date(x.ultimo || 0)) > 30 * 60000 ? ['lento', 'Atrasada'] : ['bien', 'Al día'];
+  return html`<section class="pt-panel"><h2 class="pt-h">Sincronización con Notion <button class="btn chico pd-filtro" onClick=${cargar}>Actualizar</button></h2>
+      <div class="pd-tabla">${s.sync.map((x) => { const [c, t] = estadoDe(x);
+        return html`<div key=${x.clave} class="pd-fila"><span class="pd-n"><span><b>${NOMBRE[x.clave] || x.clave}</b><small>Última corrida ${hace(x.ultimo)}${x.error ? ' · ' + x.error.slice(0, 140) : ''}</small></span></span>
+          <span class="pd-acc"><em class=${'pd-salud ' + c}>${t}</em><button class="btn chico" disabled=${!!ocupado} onClick=${() => sync(x.clave)}>${ocupado === x.clave ? 'Sincronizando…' : 'Sincronizar ahora'}</button></span></div>`; })}</div>
+      <p class="pt-nota">Corren solas cada pocos minutos; «Sincronizar ahora» solo adelanta la siguiente corrida.</p>
+    </section>
+    <section class="pt-panel"><h2 class="pt-h">Cola hacia Notion <span class="num">${s.cola.total}</span></h2>
+      <p>${s.cola.total ? `${s.cola.total} cambios esperan escribirse en Notion${s.cola.con_error ? `, ${s.cola.con_error} con error` : ''}. El más viejo entró ${hace(s.cola.mas_vieja)}.` : 'Vacía: todo lo que se cambió en el Portal ya está en Notion.'}</p>
+      ${s.cola.errores.length > 0 && html`<table class="ta-tabla"><thead><tr><th>Tarea</th><th>Intentos</th><th>Error</th></tr></thead><tbody>${s.cola.errores.map((e) => html`<tr key=${e.id}><td>${e.titulo || '(privada o borrada)'}</td><td class="num">${e.intentos}</td><td class="tenue">${(e.error || '').slice(0, 160)}</td></tr>`)}</tbody></table>
+        <div class="pd-filtros"><button class="btn chico" onClick=${reintentar}>Reintentar los que fallaron</button></div>`}
+    </section>
+    <section class="pt-panel"><h2 class="pt-h">Uso</h2>
+      <div class="pd-uso">
+        <p><b class="num">${s.base_mb} MB</b><small>tamaño de la base</small></p>
+        <p><b class="num">${s.personas.activas}</b><small>personas activas${s.personas.pendientes ? ` · ${s.personas.pendientes} por aprobar` : ''}${s.personas.suspendidas ? ` · ${s.personas.suspendidas} suspendidas` : ''}</small></p>
+        <p><b class="num">${s.google}</b><small>cuentas con Google conectado</small></p>
+        <p><b class="num">${s.push}</b><small>dispositivos con avisos</small></p>
+        <p><b class="num">${s.bitacora}</b><small>acciones en la bitácora</small></p>
+      </div>
+      <table class="ta-tabla"><thead><tr><th>Colección</th><th>Vigentes</th><th>Borrados</th></tr></thead><tbody>${s.colecciones.map((c) => html`<tr key=${c.coleccion}><td>${c.coleccion}</td><td class="num">${c.vivos}</td><td class="num tenue">${c.borrados}</td></tr>`)}</tbody></table>
+    </section>`;
 }
 
 // ---------- Fase A2 · Tareas: acciones masivas ----------

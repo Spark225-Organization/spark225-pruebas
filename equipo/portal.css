@@ -525,3 +525,21 @@
 .pd-mant p { color: var(--tinta-3); max-width: 44ch; margin: 0 auto 18px; }
 .pd-mant-acc { display: flex; gap: 8px; justify-content: center; }
 .ta-tabla td.num { white-space: nowrap; }
+
+/* Panel de administrador · Fase A3 */
+.pd-guardar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; margin-top: 8px; border-radius: 10px; background: var(--grafito); font-size: 13px; z-index: 5; }
+.pd-guardar span { flex: 1; min-width: 200px; color: var(--tinta-3); }
+.pd-ancho { min-width: 220px; width: 100%; }
+.pd-num { width: 72px; }
+.pd-rec { padding: 10px 0; border-bottom: 1px solid var(--trazo); }
+.pd-rec > b { display: block; font-size: 14px; margin-bottom: 4px; }
+.pd-rec-it { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 0; }
+.pd-rec-it a { flex: 1; color: var(--tinta); }
+.pd-salud { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 9px; }
+.pd-salud.bien { background: color-mix(in srgb, #2E8B57 16%, transparent); color: #2E7D4F; }
+.pd-salud.lento, .pd-salud.corriendo { background: color-mix(in srgb, var(--naranja) 16%, transparent); color: var(--tinta); }
+.pd-salud.mal { background: color-mix(in srgb, var(--rojo) 14%, transparent); color: var(--rojo); }
+.pd-uso { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.pd-uso p { margin: 0; }
+.pd-uso b { display: block; font-size: 22px; font-weight: 600; }
+.pd-uso small { color: var(--tinta-3); font-size: 12px; }

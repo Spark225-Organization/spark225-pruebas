@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612012100';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612012200';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -446,7 +446,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612012100';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612012200';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos']);
@@ -603,19 +603,20 @@ export function ponerCorreos(lista) {
   oyentes.forEach((f) => f(estado));
 }
 // Una transcripción real se vuelve minuta (una sola vez por correo) y la ve todo el equipo.
-export function minutaDeCorreo(correo, { resumen, acuerdos }, uId) {
+export function minutaDeCorreo(correo, { resumen, acuerdos, organizador, asistentes }, uId) {
   const ya = estado.minutas.find((m) => m.correo === correo.id);
   if (ya) return ya;
   const H = hoyISO();
   const m = {
     id: 'mi-' + correo.gmail, cliente: correo.cliente, titulo: limpiarTitulo(correo.asunto),
-    fecha: correo.cuando, correo: correo.id, asistentes: [uId], resumen, origen: correo.url,
+    fecha: correo.cuando, correo: correo.id, asistentes: [...new Set([organizador, ...(asistentes || []), uId].filter(Boolean))], organizador: organizador || uId, resumen, origen: correo.url,
     acuerdos: acuerdos.map((k) => ({ id: uid('k'), texto: k.texto, detalle: k.detalle || '', responsable: k.responsable, fecha: sumarDiasHabiles(H, 2), tarea: null })),
   };
   estado.minutas = [m, ...estado.minutas];
   estado.correos = estado.correos.map((c) => (c.id === correo.id ? { ...c, minuta: m.id } : c));
   evento(uId, `agregó la minuta «${m.titulo}»`, { cliente: m.cliente });
-  estado.personas.filter((p) => p.id !== uId).forEach((p) => avisar(p.id, `Nueva minuta: ${m.titulo}.`, null, 'minuta'));
+  // Solo a quienes asistieron (privacidad por asistentes).
+  m.asistentes.filter((id) => id !== uId).forEach((id) => avisar(id, `Nueva minuta: ${m.titulo}.`, null, 'minuta'));
   guardar();
   return m;
 }
@@ -876,4 +877,52 @@ export function descartar(id, motivo, uId) {
   actualizar(id, { estatus: 'hecho', descartada: true, motivo: motivo.trim() }, uId);
   const a = act(id); if (a) { log(a, uId, 'la descartó', motivo.trim()); guardar(); }
   return { ok: true };
+}
+
+// ---------- Revisión de minutas (spec 28 nov · Fase 5) ----------
+// Cada acuerdo se Acepta, Reformula, Modifica o Descarta. Se puede guardar como borrador y seguir después.
+// Revisa el organizador; si en 24 h no la revisa, pasa al siguiente asistente de Spark225. Los demás la ven en solo lectura.
+export function asistentesSpark(m) { return (m.asistentes || []).filter((id) => estado.personas.some((p) => p.id === id)); }
+export function organizadorDe(m) { return m.organizador || asistentesSpark(m)[0] || null; }
+export function revisorDe(m, cuando = Date.now()) {
+  const orden = [...new Set([organizadorDe(m), ...asistentesSpark(m)].filter(Boolean))];
+  if (!orden.length) return null;
+  const turnos = Math.floor(Math.max(0, cuando - new Date(m.fecha).getTime()) / DIA_MS);
+  return orden[Math.min(turnos, orden.length - 1)];
+}
+export const puedeRevisar = (m, uId) => !m.archivada && (mismaPersona(revisorDe(m), uId) || esAdmin(uId));
+export const porRevisar = (m) => !m.archivada && (m.acuerdos || []).length > 0 && (m.acuerdos || []).some((k) => !k.tarea && k.decision !== 'descartar');
+export function avanceRevision(m) { const l = m.acuerdos || []; return { hechos: l.filter((k) => k.decision || k.tarea).length, total: l.length }; }
+export function decidirAcuerdo(mid, kid, cambios, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
+  if (!k || !puedeRevisar(m, uId)) return { ok: false, motivo: 'Solo quien revisa la minuta puede decidir sus acuerdos.' };
+  Object.assign(k, cambios);
+  m.revision = { ...(m.revision || {}), estado: 'borrador', por: uId, actualizada: ahora() };
+  estado.minutas = [...estado.minutas]; guardar();
+  return { ok: true };
+}
+// Crea las tareas de los acuerdos aceptados, reformulados o modificados y archiva la minuta (pasa a Master Minutas).
+export function archivarMinuta(mid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid);
+  if (!m || !puedeRevisar(m, uId)) return { ok: false, motivo: 'Solo quien revisa la minuta puede archivarla.' };
+  const sinDecidir = m.acuerdos.filter((k) => !k.tarea && !k.decision);
+  if (sinDecidir.length) return { ok: false, motivo: `Faltan ${sinDecidir.length} acuerdos por revisar.` };
+  let creadas = 0;
+  for (const k of m.acuerdos) {
+    if (k.tarea || k.decision === 'descartar') continue;
+    const c = k.cambios || {};
+    const cliente = c.cliente || m.cliente;
+    const proyecto = c.proyecto || k.proyecto || m.proyecto || 'g-' + cliente;
+    const a = crear(nuevaVacia(c.responsable || k.responsable, {
+      titulo: (k.decision === 'reformular' && k.textoNuevo?.trim()) || k.texto, cliente, proyecto, fecha: c.fecha || k.fecha,
+      prioridad: c.prioridad || k.prioridad || 'media', esfuerzo: 'S', asignadaPor: uId, origen: 'Minuta', minuta: m.id,
+      notas: [k.detalle, `De la minuta «${m.titulo}»`].filter(Boolean).join('\n'),
+    }), uId);
+    k.tarea = a.id; creadas++;
+  }
+  m.archivada = ahora();
+  m.revision = { ...(m.revision || {}), estado: 'archivada', por: uId, actualizada: ahora() };
+  evento(uId, `revisó la minuta «${m.titulo}» y creó ${creadas} tareas`, { cliente: m.cliente });
+  estado.minutas = [...estado.minutas]; guardar();
+  return { ok: true, creadas };
 }

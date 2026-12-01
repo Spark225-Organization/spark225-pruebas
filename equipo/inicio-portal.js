@@ -3,12 +3,12 @@
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612012100';
-import { hoyISO, sumarDias } from './datos.js?v=202612012100';
+import { I } from './ui.js?v=202612012200';
+import { hoyISO, sumarDias } from './datos.js?v=202612012200';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612012100';
-import { WidgetSuelto } from './widgets.js?v=202612012100';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612012100';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612012200';
+import { WidgetSuelto } from './widgets.js?v=202612012200';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612012200';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -199,13 +199,14 @@ function Hoy({ ctx, hoy }) {
 
 function MinutasPorRevisar({ ctx }) {
   const { db, yo } = ctx;
-  const pend = db.minutas.filter((m) => (m.acuerdos || []).some((k) => !k.tarea) && (!m.asistentes?.length || m.asistentes.some((x) => mismaPersona(x, yo))));
+  const pend = db.minutas.filter((m) => porRevisar(m) && (m.asistentes || []).some((x) => mismaPersona(x, yo)));
   return html`<section class="pt-panel mpr" aria-label="Minutas por revisar">
     <h2 class="pt-h">Minutas por revisar <span class="num">${pend.length}</span></h2>
     ${pend.length === 0 ? html`<p class="pt-vacio">Todo asignado.</p>` : html`<ul>${pend.slice(0, 5).map((m) => {
-      const n = m.acuerdos.filter((k) => !k.tarea).length;
+      const av = avanceRevision(m); const n = av.total;
       const dias = Math.max(0, Math.round((Date.now() - new Date(m.fecha)) / 864e5));
-      return html`<li key=${m.id}><span><b>${m.titulo}</b><small>${dias === 0 ? 'hoy' : `hace ${dias} d`} · ${n} ${n === 1 ? 'acuerdo' : 'acuerdos'}</small></span><button class="btn prim chico" onClick=${() => ctx.abrirMinuta(m.id)}>Revisar</button></li>`;
+      const mia = puedeRevisar(m, yo);
+      return html`<li key=${m.id}><span><b>${m.titulo}</b><small>${dias === 0 ? 'hoy' : `hace ${dias} d`} · ${n} ${n === 1 ? 'acuerdo' : 'acuerdos'}${av.hechos ? ` · ${av.hechos} revisados` : ''}</small></span><button class=${'btn chico' + (mia ? ' prim' : '')} onClick=${() => ctx.abrirMinuta(m.id)}>${mia ? 'Revisar' : 'Ver'}</button></li>`;
     })}</ul>`}
   </section>`;
 }

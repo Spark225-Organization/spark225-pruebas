@@ -1,6 +1,6 @@
 // Google: correo (solo lectura) y agenda de hoy, con el permiso que da Google al entrar.
 // Las transcripciones de juntas (notas de Gemini, Plaud, etc.) se vuelven minuta para todo el equipo.
-import { obtenerTokenGoogle } from './nube.js?v=202612012100';
+import { obtenerTokenGoogle } from './nube.js?v=202612012200';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const ES_TRANSCRIPCION = /(notas?\b.*(reuni|junta|meeting)|transcrip|minuta|meeting notes|notes by gemini|resumen de la reuni)/i;
@@ -90,7 +90,20 @@ export async function leerTranscripcion(correo, personas, yo) {
       if (acuerdos.length >= 15) break;
     }
   }
-  return { resumen: resumen || correo.asunto, acuerdos };
+  // Organizador y asistentes: se toman del evento del calendario con el mismo nombre (hasta 6 h antes de las notas).
+  let organizador = null, asistentes = [];
+  try {
+    const titulo = correo.asunto.replace(/^(notas|transcripci[oó]n|notes|meeting notes)\s*[:·-]\s*/i, '').replace(/[“”"«»]/g, '').replace(/,\s*\d{1,2}\s+\w{3,10}\.?\s+\d{4}\s*$/, '').trim();
+    const fin = new Date(correo.cuando), ini = new Date(fin.getTime() - 6 * 36e5);
+    const r = await pedir(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&timeMin=${ini.toISOString()}&timeMax=${fin.toISOString()}&q=${encodeURIComponent(titulo)}&maxResults=5`);
+    const ev = (r.items || []).find((e) => (e.summary || '').trim().toLowerCase() === titulo.toLowerCase()) || (r.items || [])[0];
+    const porCorreo = (mail) => personas.find((x) => (x.email || '').toLowerCase() === (mail || '').toLowerCase())?.id || null;
+    if (ev) {
+      organizador = porCorreo(ev.organizer?.email) || porCorreo(ev.creator?.email);
+      asistentes = (ev.attendees || []).filter((a) => a.responseStatus !== 'declined').map((a) => porCorreo(a.email)).filter(Boolean);
+    }
+  } catch (_) { /* sin calendario: queda quien recibió las notas */ }
+  return { resumen: resumen || correo.asunto, acuerdos, organizador, asistentes };
 }
 
 // Juntas por aceptar: invitaciones de alguien de Spark225 (próximos 14 días) que aún no respondes.

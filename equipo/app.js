@@ -1,36 +1,37 @@
 import { html, render, useState, useEffect, useRef, useCallback, useErrorBoundary } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612012100';
+import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612012200';
 import {
   store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas } from './store.js?v=202612012100';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612012100';
-import { CajonActividad, HojaMotivo } from './actividad.js?v=202612012100';
-import { AltaRapida } from './mecha.js?v=202612012100';
-import { Inicio } from './vistas.js?v=202612012100';
-import { Pipeline, HojaMinuta } from './pipeline.js?v=202612012100';
-import { Archivero, DetalleCliente } from './archivero.js?v=202612012100';
-import { Tablero } from './tablero.js?v=202612012100';
-import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612012100';
-import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612012100';
-import { RecursosHumanos, areaDe } from './rh.js?v=202612012100';
-import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612012100';
-import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612012100';
-import { Chat } from './chat.js?v=202612012100';
-import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612012100';
-import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle } from './nube.js?v=202612012100';
-import { Bienvenida as Conexiones } from './bienvenida.js?v=202612012100';
-import { Instalar } from './instalar.js?v=202612012100';
-import { notificar, activarPush } from './avisos.js?v=202612012100';
-import { Bienvenida, Recorrido } from './tour.js?v=202612012100';
-import { useArrastre } from './arrastre.js?v=202612012100';
-import { Galeria } from './widgets.js?v=202612012100';
-import { ListaReportes, EditorReporte } from './reportes.js?v=202612012100';
-import { Ayuda } from './ayuda.js?v=202612012100';
-import { InicioPortal } from './inicio-portal.js?v=202612012100';
-import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612012100';
-import { MiTrabajo } from './mi-trabajo.js?v=202612012100';
-import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612012100';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas } from './store.js?v=202612012200';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612012200';
+import { CajonActividad, HojaMotivo } from './actividad.js?v=202612012200';
+import { AltaRapida } from './mecha.js?v=202612012200';
+import { Inicio } from './vistas.js?v=202612012200';
+import { Pipeline, HojaMinuta } from './pipeline.js?v=202612012200';
+import { Archivero, DetalleCliente } from './archivero.js?v=202612012200';
+import { Tablero } from './tablero.js?v=202612012200';
+import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612012200';
+import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612012200';
+import { RecursosHumanos, areaDe } from './rh.js?v=202612012200';
+import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612012200';
+import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612012200';
+import { Chat } from './chat.js?v=202612012200';
+import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612012200';
+import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle } from './nube.js?v=202612012200';
+import { Bienvenida as Conexiones } from './bienvenida.js?v=202612012200';
+import { Instalar } from './instalar.js?v=202612012200';
+import { notificar, activarPush } from './avisos.js?v=202612012200';
+import { Bienvenida, Recorrido } from './tour.js?v=202612012200';
+import { useArrastre } from './arrastre.js?v=202612012200';
+import { Galeria } from './widgets.js?v=202612012200';
+import { ListaReportes, EditorReporte } from './reportes.js?v=202612012200';
+import { Ayuda } from './ayuda.js?v=202612012200';
+import { InicioPortal } from './inicio-portal.js?v=202612012200';
+import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612012200';
+import { MiTrabajo } from './mi-trabajo.js?v=202612012200';
+import { RevisionMinuta } from './minuta-revision.js?v=202612012200';
+import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612012200';
 
 function useStore() {
   const [, set] = useState(0);
@@ -332,7 +333,8 @@ function App() {
       ${asis?.tipo === 'tarea' && html`<${AsistenteTarea} ctx=${ctx} inicial=${asis.inicial} cerrar=${() => setAsis(null)} />`}
       ${asis?.tipo === 'cliente' && html`<${AsistenteCliente} ctx=${ctx} cerrar=${() => setAsis(null)} />`}
       ${asis?.tipo === 'proyecto' && html`<${AsistenteProyecto} ctx=${ctx} inicial=${asis.inicial} cerrar=${() => setAsis(null)} />`}
-      ${minuta && html`<${HojaMinuta} id=${minuta} ctx=${ctx} cerrar=${() => setMinuta(null)} />`}
+      ${minuta && (() => { const mm = db.minutas.find((x) => x.id === minuta); return mm && mm.fuente !== 'notion' && (mm.acuerdos || []).length
+        ? html`<${RevisionMinuta} id=${minuta} ctx=${ctx} cerrar=${() => setMinuta(null)} />` : html`<${HojaMinuta} id=${minuta} ctx=${ctx} cerrar=${() => setMinuta(null)} />`; })()}
       ${rapida && html`<${AltaRapida} pos=${rapida} ctx=${ctx} cerrar=${() => setRapida(null)} />`}
       <div class="toasts" role="status" aria-live="polite">
         ${toasts.map((t) => html`<div class="toast" key=${t.id}><span>${t.texto}</span>${t.accion && html`<button onClick=${() => { t.accion.f(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>${t.accion.texto}</button>`}</div>`)}

@@ -2,14 +2,15 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020700';
+import { I, Avatar } from './ui.js?v=202612020800';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
   cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
-  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE } from './store.js?v=202612020700';
-import { hoyISO, sumarDias } from './datos.js?v=202612020700';
-import { EditorObjetivos } from './inicio-portal.js?v=202612020700';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612020700';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020700';
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe } from './store.js?v=202612020800';
+import { hoyISO, sumarDias } from './datos.js?v=202612020800';
+import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612020800';
+import { EditorObjetivos } from './inicio-portal.js?v=202612020800';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612020800';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020800';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -382,10 +383,10 @@ export function PanelProgramador({ ctx }) {
   if (!tienePoder(ctx.yo, 'programador')) return html`<p class="pt-vacio">Esta sección es solo para quien tiene el modo programador.</p>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Modo programador</h1><span class="sub">Cambia el Portal sin código · borrador, vista previa, publicar y versiones</span></div></header>
     <div class="pd-grid">
-      <${Seccion} ico="cuadricula" t="Bloques y páginas" d="Inicio, Mi página y áreas con bloques que se arrastran; páginas nuevas con texto, enlaces, embebidos y listas." fase="Fase P2" />
       <${Seccion} ico="documento" t="Textos y reglas" d="Diccionario de textos de la interfaz y umbrales: 21 días, meta 95 %, semáforo, 24 h y 60 días." fase="Fase P3" />
     </div>
     <${MenuYTema} ctx=${ctx} />
+    <${BloquesYPaginas} ctx=${ctx} />
     <${Bitacora} ctx=${ctx} filtroAccion="programador" />`;
 }
 
@@ -458,3 +459,121 @@ function MenuYTema({ ctx }) {
   </section>`;
 }
 const MENU_ETQ = (m) => ({ inicio: 'Inicio', mi: 'Mi página', enfoque: 'Focus Map', clientes: 'Clientes', proyectos: 'Proyectos', pipeline: 'Pipeline', reportes: 'Reportes', areas: 'Áreas', consulta: 'Consulta' }[m.id] || m.etq);
+
+
+// ---------- Fase P2 · Bloques y páginas ----------
+const SECCIONES = {
+  inicio: { banner: 'Objetivos 2027 (banner)', indicadores: 'Indicadores', cuentas: 'Tarjetas de cuentas', loquepasa: 'Lo que está pasando', columnas: 'Hoy y columna derecha' },
+  mi: { contenido: 'Mi trabajo y Mi desempeño (fijo: respeta su capa privada)' },
+  area: { kpis: 'KPIs del área', persona: 'Por persona', cuenta: 'Desempeño por cuenta', organico: 'Orgánico (solo Creative & Content)', tareas: 'Tareas del área', acciones: 'Acciones que requieren cierre', recursos: 'Recursos del área' },
+};
+const BLOQUE_NUEVO = {
+  texto: { titulo: 'Nuevo texto', texto: '' },
+  enlaces: { titulo: 'Enlaces', enlaces: [] },
+  embebido: { titulo: 'Reporte', url: '', alto: 480 },
+  tareas: { titulo: 'Tareas', filtro: { estado: 'abiertas', persona: 'yo', cliente: '', max: 10 } },
+  contador: { titulo: 'Vencidas', filtro: { estado: 'vencidas', persona: 'yo', cliente: '' }, meta: '' },
+};
+const slugDe = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'pagina';
+
+function BloquesYPaginas({ ctx }) {
+  const { yo, toast, db } = ctx;
+  const ui = uiActiva('programador');
+  const [pag, setPag] = useState('inicio');
+  const [abierto, setAbierto] = useState(null);
+  const [tipo, setTipo] = useState('texto');
+  const [nueva, setNueva] = useState({ titulo: '', menu: true });
+  const poner = (cambio) => { const r = guardarBorradorUI({ ...ui, ...cambio }, yo); if (!r.ok) toast(r.motivo); };
+  const propia = pag.startsWith('p:') ? ui.paginas.find((p) => 'p:' + p.id === pag) : null;
+  const secs = SECCIONES[pag] || {};
+  const lista = composicionDe(ui, pag, Object.keys(secs));
+  const ponerLista = (l) => poner({ composicion: { ...ui.composicion, [pag]: l } });
+  const setX = (id, k, v) => ponerLista(lista.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const setB = (id, cambio) => poner({ bloques: { ...ui.bloques, [id]: { ...ui.bloques[id], ...cambio } } });
+  const agregar = () => {
+    const id = 'b-' + Date.now().toString(36);
+    poner({ bloques: { ...ui.bloques, [id]: { tipo, ...JSON.parse(JSON.stringify(BLOQUE_NUEVO[tipo])) } }, composicion: { ...ui.composicion, [pag]: [{ id, roles: 'todos', oculto: false }, ...lista] } });
+    setAbierto(id); ctx.registrar('programador: agregó un bloque', { objeto: TIPOS_BLOQUE[tipo] + ' en ' + pag });
+  };
+  const quitarBloque = (id) => {
+    if (!confirm('¿Quitar este bloque del borrador?')) return;
+    const b = { ...ui.bloques }; delete b[id];
+    poner({ bloques: b, composicion: { ...ui.composicion, [pag]: lista.filter((x) => x.id !== id) } });
+  };
+  const crearPagina = () => {
+    const titulo = nueva.titulo.trim(); if (!titulo) return;
+    let slug = slugDe(titulo); while (ui.paginas.some((p) => p.slug === slug)) slug += '-2';
+    const id = Date.now().toString(36);
+    const menu = nueva.menu ? [...ui.menu, { id: 'l-' + id, etq: titulo, href: '#/p/' + slug, roles: 'todos', oculto: false }] : ui.menu;
+    poner({ paginas: [...ui.paginas, { id, titulo, subtitulo: '', slug, roles: 'todos' }], menu });
+    setPag('p:' + id); setNueva({ titulo: '', menu: true });
+    ctx.registrar('programador: creó una página', { objeto: titulo });
+  };
+  const setPagina = (cambio) => poner({ paginas: ui.paginas.map((p) => (p.id === propia.id ? { ...p, ...cambio } : p)) });
+  const borrarPagina = () => {
+    if (!confirm(`¿Quitar la página «${propia.titulo}» y sus bloques del borrador? Se va al publicar; las versiones anteriores la conservan.`)) return;
+    const b = { ...ui.bloques }; (ui.composicion['p:' + propia.id] || []).forEach((x) => delete b[x.id]);
+    const c = { ...ui.composicion }; delete c['p:' + propia.id];
+    poner({ paginas: ui.paginas.filter((p) => p.id !== propia.id), bloques: b, composicion: c, menu: ui.menu.filter((m) => m.href !== '#/p/' + propia.slug) });
+    ctx.registrar('programador: quitó una página', { objeto: propia.titulo }); setPag('inicio');
+  };
+  const desde = { i: null };
+  const verEn = pag === 'inicio' ? '#/' : pag === 'mi' ? '#/mi' : pag === 'area' ? '#/area/cpg' : propia ? '#/p/' + propia.slug : '#/';
+  return html`<section class="pt-panel pg-cust"><h2 class="pt-h">Bloques y páginas <a class="btn chico pd-filtro" href=${verEn}>Ver en el Portal</a></h2>
+    <p class="pt-nota">Ordena, oculta o deja solo para administradores las secciones de cada página y agrégales bloques. Igual que el menú: lo ves tú en vivo y el equipo hasta que publiques.</p>
+    <div class="pd-tabs" role="tablist">${[['inicio', 'Inicio'], ['mi', 'Mi página'], ['area', 'Tableros de área'], ...ui.paginas.map((p) => ['p:' + p.id, p.titulo])].map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pag === k} onClick=${() => { setPag(k); setAbierto(null); }}>${t}</button>`)}</div>
+
+    ${propia && html`<div class="pg-tema">
+      <label class="ob-campo"><span>Título</span><input class="control" value=${propia.titulo} onChange=${(e) => setPagina({ titulo: e.target.value.trim() || propia.titulo })} /></label>
+      <label class="ob-campo"><span>Subtítulo</span><input class="control" value=${propia.subtitulo || ''} onChange=${(e) => setPagina({ subtitulo: e.target.value.trim() })} /></label>
+      <label class="ob-campo"><span>Quién la ve</span><select class="control" value=${propia.roles || 'todos'} onChange=${(e) => setPagina({ roles: e.target.value })}><option value="todos">Todos</option><option value="admin">Solo administradores</option></select></label>
+      <div><span class="pg-lbl">Dirección</span><code>#/p/${propia.slug}</code> <button class="btn chico peligro" onClick=${borrarPagina}>Quitar página</button></div>
+    </div>`}
+
+    <div class="pg-menu" role="list">${lista.map((x, i) => { const b = x.id.startsWith('b-') ? ui.bloques[x.id] : null;
+      return html`<div key=${x.id} role="listitem">
+      <div class=${'pg-it pg-bq' + (x.oculto ? ' oculto' : '') + (b ? '' : ' grupo')} draggable="true" onDragStart=${() => { desde.i = i; }} onDragOver=${(e) => e.preventDefault()}
+        onDrop=${() => { if (desde.i == null || desde.i === i) return; const l = [...lista]; const [m] = l.splice(desde.i, 1); l.splice(i, 0, m); ponerLista(l); }}>
+        <span class="pg-asa" aria-hidden="true">⋮⋮</span>
+        <span><b>${b ? b.titulo || TIPOS_BLOQUE[b.tipo] : secs[x.id]}</b> <small class="tenue">${b ? TIPOS_BLOQUE[b.tipo] : 'sección del Portal'}</small></span>
+        <select class="control chico" aria-label="Quién lo ve" value=${x.roles || 'todos'} onChange=${(e) => setX(x.id, 'roles', e.target.value)} disabled=${x.id === 'contenido'}><option value="todos">Todos</option><option value="admin">Solo administradores</option></select>
+        <label class="pg-chk"><input type="checkbox" checked=${!x.oculto} disabled=${x.id === 'contenido'} onChange=${(e) => setX(x.id, 'oculto', !e.target.checked)} />Visible</label>
+        <button class="icon-btn" aria-label="Subir" disabled=${i === 0} onClick=${() => { const l = [...lista]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; ponerLista(l); }}>↑</button>
+        <button class="icon-btn" aria-label="Bajar" disabled=${i === lista.length - 1} onClick=${() => { const l = [...lista]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; ponerLista(l); }}>↓</button>
+        ${b ? html`<button class="btn chico" aria-expanded=${abierto === x.id} onClick=${() => setAbierto(abierto === x.id ? null : x.id)}>Editar</button>
+          <button class="icon-btn peligro" aria-label="Quitar bloque" onClick=${() => quitarBloque(x.id)}>${I('x')}</button>` : html`<span></span><span></span>`}
+      </div>
+      ${b && abierto === x.id && html`<${FormBloque} b=${b} db=${db} cambiar=${(c) => setB(x.id, c)} toast=${toast} />`}</div>`; })}
+      ${!lista.length && html`<p class="pt-vacio">Sin bloques todavía.</p>`}
+    </div>
+    <div class="pd-filtros"><select class="control chico" value=${tipo} onChange=${(e) => setTipo(e.target.value)}>${Object.entries(TIPOS_BLOQUE).map(([k, t]) => html`<option key=${k} value=${k}>${t}</option>`)}</select>
+      <button class="btn chico prim" onClick=${agregar}>Agregar bloque arriba</button></div>
+    <h3 class="pg-h3">Página nueva</h3>
+    <div class="pd-filtros"><input class="control chico pd-ancho" placeholder="Título de la página" value=${nueva.titulo} onInput=${(e) => setNueva({ ...nueva, titulo: e.target.value })} />
+      <label class="pg-chk"><input type="checkbox" checked=${nueva.menu} onChange=${(e) => setNueva({ ...nueva, menu: e.target.checked })} />Agregarla al menú</label>
+      <button class="btn chico" disabled=${!nueva.titulo.trim()} onClick=${crearPagina}>Crear página</button></div>
+  </section>`;
+}
+
+function FormBloque({ b, db, cambiar, toast }) {
+  const f = b.filtro || {};
+  const ponF = (k, v) => cambiar({ filtro: { ...f, [k]: v } });
+  const titulo = html`<label class="ob-campo"><span>Título</span><input class="control" value=${b.titulo || ''} onChange=${(e) => cambiar({ titulo: e.target.value.trim() })} /></label>`;
+  const filtros = html`<div class="pd-filtros">
+    <label class="ob-campo chico"><span>Estado</span><select class="control chico" value=${f.estado || 'abiertas'} onChange=${(e) => ponF('estado', e.target.value)}>${Object.entries(ESTADOS_TAREA).map(([k, t]) => html`<option key=${k} value=${k}>${t}</option>`)}</select></label>
+    <label class="ob-campo chico"><span>De quién</span><select class="control chico" value=${f.persona || ''} onChange=${(e) => ponF('persona', e.target.value)}><option value="yo">De quien la ve</option><option value="">De todo el equipo</option>${db.personas.filter((p) => !p.espejoDe).map((p) => html`<option key=${p.id} value=${p.id}>${p.corto}</option>`)}</select></label>
+    <label class="ob-campo chico"><span>Cliente</span><select class="control chico" value=${f.cliente || ''} onChange=${(e) => ponF('cliente', e.target.value)}><option value="">Todos</option>${db.clientes.filter((c) => !c.privado).map((c) => html`<option key=${c.id} value=${c.id}>${c.nombre}</option>`)}</select></label>
+  </div>`;
+  return html`<div class="pg-form">${titulo}
+    ${b.tipo === 'texto' && html`<label class="ob-campo"><span>Texto (deja una línea en blanco entre párrafos; los enlaces https se vuelven clic)</span><textarea class="control" rows="5" value=${b.texto || ''} onChange=${(e) => cambiar({ texto: e.target.value })}></textarea></label>`}
+    ${b.tipo === 'enlaces' && html`<div>${(b.enlaces || []).map((x, i) => html`<div key=${i} class="pd-filtros"><input class="control chico" value=${x.t} onChange=${(e) => cambiar({ enlaces: b.enlaces.map((y, j) => (j === i ? { ...y, t: e.target.value } : y)) })} />
+        <input class="control chico pd-ancho" value=${x.url} onChange=${(e) => { const v = e.target.value.trim(); if (!/^(https:\/\/|#\/)/.test(v)) return toast('Usa un enlace https o una ruta del Portal (#/…)'); cambiar({ enlaces: b.enlaces.map((y, j) => (j === i ? { ...y, url: v } : y)) }); }} />
+        <button class="icon-btn peligro" aria-label="Quitar enlace" onClick=${() => cambiar({ enlaces: b.enlaces.filter((_, j) => j !== i) })}>${I('x')}</button></div>`)}
+      <button class="btn chico" onClick=${() => cambiar({ enlaces: [...(b.enlaces || []), { t: 'Nuevo enlace', url: 'https://' }] })}>Agregar enlace</button></div>`}
+    ${b.tipo === 'embebido' && html`<label class="ob-campo"><span>Enlace para insertar (Drive, Docs, Sheets, Slides, Looker Studio o Figma)</span><input class="control" value=${b.url || ''} onChange=${(e) => { const v = e.target.value.trim(); if (v && !EMBEBIBLES.test(v)) return toast('Solo enlaces de Google o Figma'); cambiar({ url: v }); }} /></label>
+      <label class="ob-campo"><span>Alto · ${b.alto || 480} px</span><input type="range" min="200" max="1200" step="20" value=${b.alto || 480} onInput=${(e) => cambiar({ alto: Number(e.target.value) })} /></label>`}
+    ${b.tipo === 'tareas' && html`${filtros}<label class="ob-campo chico"><span>Máximo a mostrar</span><input class="control chico pd-num" type="number" min="1" max="50" value=${f.max || 10} onChange=${(e) => ponF('max', Number(e.target.value))} /></label>`}
+    ${b.tipo === 'contador' && html`${filtros}<label class="ob-campo chico"><span>Meta (opcional)</span><input class="control chico pd-num" type="number" value=${b.meta || ''} onChange=${(e) => cambiar({ meta: e.target.value })} /></label>`}
+    <p class="pt-nota">Las listas y contadores solo cuentan lo que cada persona puede ver; nunca muestran tareas personales de otros.</p>
+  </div>`;
+}

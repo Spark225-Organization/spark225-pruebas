@@ -561,3 +561,17 @@
 .pg-sw button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--tinta); }
 .pg-sw input[type="color"] { width: 30px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
 @media (max-width: 700px) { .pg-it { grid-template-columns: 18px 1fr auto auto; } .pg-it small, .pg-it select { grid-column: 2 / -1; } }
+
+/* Modo programador · Fase P2 */
+.pg-bq { grid-template-columns: 18px minmax(0, 1fr) auto auto auto auto auto auto; }
+.pg-bq > span b { font-weight: 500; }
+.pg-form { margin: 4px 0 8px 26px; padding: 12px; border: 1px dashed var(--trazo-fuerte); border-radius: 8px; display: flex; flex-direction: column; gap: 10px; }
+.bq-sec:empty { display: none; }
+.bq-parrafos p { margin: 0 0 10px; line-height: 1.55; max-width: 72ch; white-space: pre-line; }
+.bq-parrafos a { color: var(--naranja); word-break: break-all; }
+.bq-iframe { width: 100%; border: 1px solid var(--trazo); border-radius: 8px; background: var(--humo); }
+.bq-contador { display: flex; flex-direction: column; gap: 2px; }
+.bq-contador small { color: var(--tinta-3); font-size: 12px; }
+.bq-contador b { font-size: 34px; font-weight: 600; line-height: 1.1; }
+.bq-contador span { color: var(--tinta-3); font-size: 12px; }
+.bq-tareas li { display: flex; justify-content: space-between; gap: 10px; }

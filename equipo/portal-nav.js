@@ -1,10 +1,11 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020700';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva } from './store.js?v=202612020700';
-import { hoyISO } from './datos.js?v=202612020700';
-import { Interruptores, MODOS } from './admin.js?v=202612020700';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020800';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva } from './store.js?v=202612020800';
+import { hoyISO } from './datos.js?v=202612020800';
+import { Interruptores, MODOS } from './admin.js?v=202612020800';
+import { Composicion } from './bloques.js?v=202612020800';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -57,7 +58,8 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
       </div>`}
     </div>`)
       : html`<div class="ml-grupo">${b.items.map((m) => m.id.startsWith('l-')
-        ? html`<a key=${m.id} href=${m.href} target="_blank" rel="noopener" class="ml-it">${I('externo')}<span>${m.etq}</span></a>`
+        ? (m.href.startsWith('#/') ? html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${'#' + ruta === m.href ? 'page' : null}>${I('documento')}<span>${m.etq}</span></a>`
+          : html`<a key=${m.id} href=${m.href} target="_blank" rel="noopener" class="ml-it">${I('externo')}<span>${m.etq}</span></a>`)
         : it(m.href, m.ico, m.etq, ACTIVO[m.id]?.(vista)))}</div>`)}
     ${ctx.modo && html`<a class="ml-it ml-panel" href=${MODOS[ctx.modo].ruta} aria-current=${vista === (ctx.modo === 'administrador' ? 'admin' : 'programador') ? 'page' : null}>${I(MODOS[ctx.modo].ico)}<span>${ctx.modo === 'administrador' ? 'Panel de administrador' : 'Panel de programador'}</span></a>`}
     <${Interruptores} ctx=${ctx} />
@@ -162,5 +164,5 @@ export function MiPagina({ ctx, MiTrabajo, MiDesempeno, persona }) {
   const pests = propia ? [['trabajo', 'Mi trabajo'], ['desempeno', 'Mi desempeño']] : [['desempeno', 'Desempeño']];
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>${p?.nombre || 'Mi página'}</h1><span class="sub">${p?.puesto || ''}</span></div>
       <div class="segmentado" role="tablist">${pests.map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div></header>
-    ${pest === 'trabajo' && propia ? html`<${MiTrabajo} ctx=${ctx} />` : html`<${MiDesempeno} ctx=${ctx} persona=${quien} />`}`;
+    <${Composicion} pagina="mi" ctx=${ctx} secciones=${{ contenido: pest === 'trabajo' && propia ? html`<${MiTrabajo} ctx=${ctx} />` : html`<${MiDesempeno} ctx=${ctx} persona=${quien} />` }} />`;
 }

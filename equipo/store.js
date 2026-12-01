@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020700';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020800';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020700';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020800';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1083,8 +1083,10 @@ export function normalizarUI(u) {
   const orden = guard.map((g) => g.id);
   const extras = guard.filter((g) => g.id.startsWith('l-'));
   const todos = [...base, ...extras].sort((a, b) => { const ia = orden.indexOf(a.id), ib = orden.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
-  return { menu: todos.map((m) => ({ roles: 'todos', oculto: false, ...m })), tema: { ...TEMA_BASE, ...(u?.tema || {}) } };
+  return { menu: todos.map((m) => ({ roles: 'todos', oculto: false, ...m })), tema: { ...TEMA_BASE, ...(u?.tema || {}) },
+    composicion: u?.composicion || {}, bloques: u?.bloques || {}, paginas: u?.paginas || [] };
 }
+const piezasUI = (d) => ({ menu: limpio(d?.menu || []), tema: limpio(d?.tema || {}), composicion: limpio(d?.composicion || {}), bloques: limpio(d?.bloques || {}), paginas: limpio(d?.paginas || []) });
 export const uiPublicado = () => docEquipo('ui-publicado');
 export const uiBorrador = () => docEquipo('ui-borrador');
 // La que se aplica: en modo programador, el borrador (vista previa); para los demás, lo publicado.
@@ -1093,7 +1095,8 @@ export const borradorPendiente = () => { const b = uiBorrador(); if (!b) return 
 export function guardarBorradorUI(ui, uId) {
   if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
   const n = normalizarUI(ui);
-  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: n.menu.map(({ href, grupo, ...m }) => (m.id.startsWith('l-') ? { ...m, href } : m)), tema: n.tema, editado: ahora(), por: uId });
+  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: n.menu.map(({ href, grupo, ...m }) => (m.id.startsWith('l-') ? { ...m, href } : m)), tema: n.tema,
+    composicion: limpio(n.composicion), bloques: limpio(n.bloques), paginas: limpio(n.paginas), editado: ahora(), por: uId });
   return { ok: true };
 }
 export const versionesUI = () => (estado.equipo || []).filter((d) => String(d.id).startsWith('ui-v-')).sort((a, b) => (b.publicado || '').localeCompare(a.publicado || ''));
@@ -1101,7 +1104,7 @@ export function publicarUI(nota, uId) {
   if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
   const b = uiBorrador(); if (!b) return { ok: false, motivo: 'No hay borrador.' };
   const num = versionesUI().length + 1;
-  const datos = { menu: limpio(b.menu || []), tema: limpio(b.tema || {}), version: num, publicado: ahora(), por: uId, nota: nota || '' };
+  const datos = { ...piezasUI(b), version: num, publicado: ahora(), por: uId, nota: nota || '' };
   ponerDocEquipo('ui-v-' + String(num).padStart(4, '0'), { ...datos, id: 'ui-v-' + String(num).padStart(4, '0') });
   ponerDocEquipo('ui-publicado', { ...datos, id: 'ui-publicado' });
   return { ok: true, version: num };
@@ -1110,12 +1113,38 @@ export function publicarUI(nota, uId) {
 export function restaurarVersionUI(id, uId) {
   if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
   const v = docEquipo(id); if (!v) return { ok: false, motivo: 'No existe esa versión.' };
-  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: limpio(v.menu || []), tema: limpio(v.tema || {}), editado: ahora(), por: uId, desde: v.version });
+  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', ...piezasUI(v), editado: ahora(), por: uId, desde: v.version });
   return { ok: true };
 }
 export function descartarBorradorUI(uId) {
   if (!tienePoder(uId, 'programador')) return { ok: false, motivo: 'Solo con modo programador.' };
   const p = uiPublicado();
-  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', menu: limpio(p?.menu || []), tema: limpio(p?.tema || {}), editado: ahora(), por: uId });
+  ponerDocEquipo('ui-borrador', { id: 'ui-borrador', ...piezasUI(p), editado: ahora(), por: uId });
   return { ok: true };
+}
+
+// ---------- Modo programador · Fase P2: bloques y páginas ----------
+// composicion[pagina] = [{ id, oculto, roles }] en orden; los ids 'b-…' son bloques propios (definidos en bloques[id]).
+// Las secciones del código que no estén en la lista guardada aparecen al final, así nada se pierde.
+export function composicionDe(ui, pagina, secciones) {
+  const guard = ui.composicion?.[pagina] || [];
+  const ids = new Set(secciones);
+  const lista = guard.filter((x) => ids.has(x.id) || (x.id.startsWith('b-') && ui.bloques?.[x.id]));
+  secciones.forEach((id) => { if (!lista.some((x) => x.id === id)) lista.push({ id }); });
+  return lista.map((x) => ({ roles: 'todos', oculto: false, ...x }));
+}
+export const paginaPorSlug = (ui, slug) => (ui.paginas || []).find((p) => p.slug === slug) || null;
+// Tareas para los bloques «lista de tareas» y «contador»: respeta privacidad y tareas personales.
+export function tareasDeBloque(f, uId) {
+  const hoy = hoyISO();
+  const fin = (() => { const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); })();
+  return vigentes().filter((a) => !a.personal && a.cliente !== 'personal' && visiblePara(a, uId)
+    && (f.estado === 'hechas' ? a.estatus === 'hecho' : a.estatus !== 'hecho')
+    && (!f.cliente || a.cliente === f.cliente)
+    && (!f.persona || (f.persona === 'yo' ? participa(a, uId) : mismaPersona(a.responsable, f.persona)))
+    && (f.estado !== 'vencidas' || (!a.sinFecha && a.fecha < hoy))
+    && (f.estado !== 'hoy' || a.fecha === hoy)
+    && (f.estado !== 'semana' || (!a.sinFecha && a.fecha >= hoy && a.fecha <= fin))
+    && (f.estado !== 'espera' || a.estatus === 'bloqueado'))
+    .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'));
 }

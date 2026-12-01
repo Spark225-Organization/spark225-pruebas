@@ -3,13 +3,14 @@
 // Panel «Mis reportes directos» para quien tiene gente a cargo en la base Team.
 // Tablero de área: equipo, KPIs del área y por persona, desempeño por cuenta, orgánico, tareas, acciones por cerrar y recursos.
 // Un bloque sin datos dice «no aplica» o «sin datos»; nunca un 0 % engañoso.
+import { Composicion } from './bloques.js?v=202612020800';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020700';
-import { hoyISO, sumarDias } from './datos.js?v=202612020700';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020800';
+import { hoyISO, sumarDias } from './datos.js?v=202612020800';
 import { vigentes, visiblePara, participa, esAdmin, mismaPersona, evaluarEntrega, guardarPrefs, equipoDe, scorecardDe, areasDePersona, configEquipo,
-  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612020700';
-import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612020700';
-import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612020700';
+  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612020800';
+import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612020800';
+import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612020800';
 
 const fmtFecha = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : null);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -200,31 +201,33 @@ export function TableroAreaCompleto({ id, ctx }) {
         <div class="mt-chips"><button class="chip-op" aria-pressed=${!cuentas.length} onClick=${() => setCuentas([])}>Todas</button>${clientesArea.map((c) => html`<button key=${c.id} class="cli-op" style=${`--c:${c.color || 'var(--tinta-3)'}`} aria-pressed=${cuentas.includes(c.id)} onClick=${() => setCuentas(cuentas.includes(c.id) ? cuentas.filter((x) => x !== c.id) : [...cuentas, c.id])}><i></i>${c.nombre}</button>`)}</div>
       </div>
     </div>
-    <section class="pt-panel"><h2 class="pt-h">KPIs del área</h2>
+    <${Composicion} pagina="area" ctx=${ctx} secciones=${{
+      kpis: html`<section class="pt-panel"><h2 class="pt-h">KPIs del área</h2>
       ${sc ? html`<div class="md-critico"><small>${sc.id === 'cc' ? 'Número crítico' : 'Prioridad #1'}</small><b>${sc.critico}</b><span>${sc.nombre}</span></div>
         <ul class="md-kpis">${sc.kpis.map((k) => { const caps = equipo.map((pid) => capturasActuales(pid).get(k.nombre)).filter(Boolean);
           return html`<li key=${k.id}><span>${k.nombre}</span>${!sc.sinScoreGlobal && html`<em class="num">${k.peso} %</em>`}${caps.length ? caps.map((c) => html`<span key=${c.id} class=${'md-est n-' + (NIVEL[c.nivel] || 'nada')}>${db.personas.find((p) => mismaPersona(p.id, c.persona))?.corto || ''}: ${c.nivel || (c.valor ?? '') + ' %'}</span>`) : html`<span class="md-est">sin captura</span>`}</li>`; })}</ul>
-        <p class="pt-nota">Sale de «Capturas de KPIs» en Notion (última captura de cada persona del área).</p>` : html`<p class="pt-vacio">No aplica: esta área aún no tiene scorecard.</p>`}</section>
-    <section class="pt-panel"><h2 class="pt-h">Por persona</h2>
+        <p class="pt-nota">Sale de «Capturas de KPIs» en Notion (última captura de cada persona del área).</p>` : html`<p class="pt-vacio">No aplica: esta área aún no tiene scorecard.</p>`}</section>`,
+      persona: html`<section class="pt-panel"><h2 class="pt-h">Por persona</h2>
       ${equipo.length ? html`<table class="ta-tabla"><thead><tr><th>Persona</th><th>A tiempo · ${dias} d</th><th>Compromisos vivos</th><th>Vencidas</th></tr></thead><tbody>
         ${equipo.map((pid) => { const p = db.personas.find((x) => x.id === pid); const cu = cumplimiento((t) => mismaPersona(t.responsable, pid) && enCuenta(t), hoy, dias); const suyas = vivas.filter((t) => mismaPersona(t.responsable, pid) && enCuenta(t));
           return html`<tr key=${pid}><td><${Avatar} p=${p} /> ${p?.corto}</td><td class="num">${cu.pct === null ? 'sin datos' : cu.pct + ' %'}</td><td class="num">${suyas.length}</td><td class="num rojo">${suyas.filter((t) => !t.sinFecha && t.fecha < hoy).length}</td></tr>`; })}
-      </tbody></table>` : html`<p class="pt-vacio">No aplica.</p>`}</section>
-    <section class="pt-panel"><h2 class="pt-h">Desempeño por cuenta</h2>
+      </tbody></table>` : html`<p class="pt-vacio">No aplica.</p>`}</section>`,
+      cuenta: html`<section class="pt-panel"><h2 class="pt-h">Desempeño por cuenta</h2>
       ${clientesArea.length ? html`<table class="ta-tabla"><thead><tr><th>Cuenta</th><th>A tiempo · ${dias} d</th><th>Abiertas</th><th>Vencidas</th><th>${a.id === 'cc' ? 'Materiales (SSAM)' : a.id === 'cpg' ? 'Campañas' : ''}</th></tr></thead><tbody>
         ${clientesArea.filter((c) => !cuentas.length || cuentas.includes(c.id)).map((c) => { const l = tareas.filter((t) => t.cliente === c.id); const cu = cumplimiento((t) => t.cliente === c.id && delArea(t), hoy, dias);
           return html`<tr key=${c.id}><td><a href=${'#/cliente/' + c.id}>${c.nombre}</a></td><td class="num">${cu.pct === null ? 'sin datos' : cu.pct + ' %'}</td><td class="num">${l.length}</td><td class="num rojo">${l.filter((t) => !t.sinFecha && t.fecha < hoy).length}</td><td class="tenue">sin datos</td></tr>`; })}
       </tbody></table>
-      <p class="pt-nota">${a.id === 'cc' ? 'Aprobación a la primera y pendientes del cliente salen del SSAM; falta conectarlo.' : a.id === 'cpg' ? 'CPLQ/ROAS, leads y citas vs meta: falta conectar las fuentes de campaña.' : ''}</p>` : html`<p class="pt-vacio">No aplica.</p>`}</section>
-    ${a.id === 'cc' && html`<section class="pt-panel"><h2 class="pt-h">Orgánico de las cuentas del área (D7)</h2>
-      <p class="pt-vacio">Sin datos: las publicaciones y sus métricas de Metricool viven en Master Entregables y todavía no se leen en el Portal. Una cuenta sin datos muestra «sin datos», nunca 0.</p></section>`}
-    <section class="pt-panel"><h2 class="pt-h">Tareas del área <span class="num">${tareas.length}</span></h2>
-      ${tareas.length ? html`<${ListaAgrupada} grupos=${agrupar(tareas, ctx, hoy)} ctx=${ctx} hoy=${hoy} conResponsable />` : html`<p class="pt-vacio">Sin tareas abiertas.</p>`}</section>
-    <section class="pt-panel"><h2 class="pt-h">Acciones que requieren cierre</h2>
+      <p class="pt-nota">${a.id === 'cc' ? 'Aprobación a la primera y pendientes del cliente salen del SSAM; falta conectarlo.' : a.id === 'cpg' ? 'CPLQ/ROAS, leads y citas vs meta: falta conectar las fuentes de campaña.' : ''}</p>` : html`<p class="pt-vacio">No aplica.</p>`}</section>`,
+      ...(a.id === 'cc' ? { organico: html`<section class="pt-panel"><h2 class="pt-h">Orgánico de las cuentas del área (D7)</h2>
+      <p class="pt-vacio">Sin datos: las publicaciones y sus métricas de Metricool viven en Master Entregables y todavía no se leen en el Portal. Una cuenta sin datos muestra «sin datos», nunca 0.</p></section>` } : {}),
+      tareas: html`<section class="pt-panel"><h2 class="pt-h">Tareas del área <span class="num">${tareas.length}</span></h2>
+      ${tareas.length ? html`<${ListaAgrupada} grupos=${agrupar(tareas, ctx, hoy)} ctx=${ctx} hoy=${hoy} conResponsable />` : html`<p class="pt-vacio">Sin tareas abiertas.</p>`}</section>`,
+      acciones: html`<section class="pt-panel"><h2 class="pt-h">Acciones que requieren cierre</h2>
       <div class="ta-acciones">${acciones.map((x) => html`<button key=${x.id} class=${'ind' + (x.l.length ? ' i-atencion' : '')} aria-expanded=${abierto === x.id} onClick=${() => setAbierto(abierto === x.id ? null : x.id)}><span class="ind-t">${x.t}</span><b class="ind-v num">${x.l.length}</b></button>`)}</div>
       ${abierto && html`<ul class="cp-lista ta-lista">${acciones.find((x) => x.id === abierto).l.slice(0, 30).map((t) => html`<li key=${t.id}><button class="mt-t" onClick=${() => ctx.abrir(t.id)}><b>${t.titulo}</b></button><span class="tenue">${db.clientes.find((c) => c.id === t.cliente)?.nombre || ''}</span></li>`)}</ul>`}
-      <p class="pt-nota">Una corrección pedida por el cliente no cuenta como falla interna.</p></section>
-    <section class="pt-panel" id="recursos-area"><h2 class="pt-h">Recursos del área</h2>
+      <p class="pt-nota">Una corrección pedida por el cliente no cuenta como falla interna.</p></section>`,
+      recursos: html`<section class="pt-panel" id="recursos-area"><h2 class="pt-h">Recursos del área</h2>
       ${recursos.length ? html`<ul class="cp-lista">${recursos.map((r) => html`<li key=${r.url}><a href=${r.url} target="_blank" rel="noopener">${r.t} ${I('externo')}</a></li>`)}</ul>` : html`<p class="pt-vacio">Aún no hay páginas de Notion registradas para esta área.</p>`}
-      ${a.id === 'hr' && html`<p class="pt-nota"><a href="#/rh">Organigrama, personas y documentos de RH ${I('adelante')}</a></p>`}</section>`;
+      ${a.id === 'hr' && html`<p class="pt-nota"><a href="#/rh">Organigrama, personas y documentos de RH ${I('adelante')}</a></p>`}</section>`,
+    }} />`;
 }

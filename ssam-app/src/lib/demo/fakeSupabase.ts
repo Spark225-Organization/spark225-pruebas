@@ -7,7 +7,7 @@
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 
-const CLAVE_BASE = "ssam-demo-base-v9"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v10"; // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -111,6 +111,7 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
     if (["rol", "cliente_id", "estado", "tipo_contacto"].some(cambia) && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador cambia rol, laboratorio o estado.";
   }
   if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
+  if ((t === "tipos_pieza" || t === "checklist_templates") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia la configuración.";
   if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
   if (t === "solicitudes" && op !== "insert" && !soyCliente() && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
   if (t === "decision_correcciones") return "Las correcciones se registran con reabrir_decision().";
@@ -172,7 +173,9 @@ function baseVisible(): Base {
     candado_events: [],
     material_assignees: porMaterial(db.material_assignees),
     pre_send_items: [],
-    checklist_templates: [],
+    // El cliente solo ve su checklist de aprobación (Bloque 6) y los tipos de pieza activos.
+    checklist_templates: db.checklist_templates.filter((c) => c.tipo === "aprobacion_cliente" && c.activo !== false),
+    tipos_pieza: (db.tipos_pieza ?? []).filter((x) => x.activo !== false),
     auditoria: [],
   };
 }
@@ -459,6 +462,32 @@ function rpcBloque3(nombre: string, p: Fila): Res | null {
       }
       bitacora("borrar_para_siempre", { objeto: d.nombre, objeto_id: f.id, material_id: d.material?.id ?? null, cliente_id: d.material?.cliente_id ?? null, motivo: p.p_motivo, antes: { tipo: p.p_tipo } });
       return ok(rutas);
+    }
+    case "salud_ssam": {
+      if (!tienePoder("administrador") && !tienePoder("programador")) return no("Solo con poderes.");
+      const vivos = db.materials.filter((m) => !m.eliminado_at && !["implementado", "archivado"].includes(m.status));
+      const susp = new Set(db.profiles.filter((x) => x.suspendido).map((x) => x.id));
+      const hoyISO = new Date().toISOString().slice(0, 10);
+      const vers = db.file_versions.filter((v) => !v.eliminado_at);
+      return {
+        data: {
+          materiales_activos: vivos.length,
+          sin_responsable: vivos.filter((m) => !m.responsable_principal_id).length,
+          responsable_suspendido: vivos.filter((m) => susp.has(m.responsable_principal_id)).length,
+          vencidos: vivos.filter((m) => m.fecha_comprometida && m.fecha_comprometida < hoyISO).length,
+          versiones: vers.length,
+          bytes: vers.reduce((n, v) => n + (Number(v.tamano_bytes) || 0), 0),
+          en_papelera: db.materials.filter((m) => m.eliminado_at).length + db.file_versions.filter((v) => v.eliminado_at).length,
+          personas_activas: db.profiles.filter((x) => x.rol && !x.suspendido && x.estado !== "inactivo").length,
+          suspendidas: susp.size,
+          pendientes: db.profiles.filter((x) => !x.rol && !x.cliente_id && x.estado !== "inactivo").length,
+          invitaciones: (db.invitaciones ?? []).filter((x) => x.estado === "pendiente").length,
+          solicitudes_nuevas: (db.solicitudes ?? []).filter((x) => x.estado === "nueva").length,
+          ultima_actividad: (db.auditoria ?? []).map((a) => a.at).sort().pop() ?? null,
+          correo: "sin_configurar",
+        },
+        error: null,
+      };
     }
     case "reabrir_decision": {
       if (!tienePoder("administrador")) return no("Solo con poder de administrador.");

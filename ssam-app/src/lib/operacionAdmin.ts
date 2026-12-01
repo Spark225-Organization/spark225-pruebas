@@ -169,14 +169,14 @@ export async function cargarSolicitudes() {
 const hoyISO = () => new Date().toISOString().slice(0, 10);
 
 /** Acepta la solicitud y crea el material con lo que pidió el cliente. */
-export async function aceptarSolicitud(s: Solicitud, responsable: Persona, comprometida: string, unidad: string | null, motivo: string, reg: Registrar) {
+export async function aceptarSolicitud(s: Solicitud, responsable: Persona, comprometida: string, unidad: string | null, motivo: string, reg: Registrar, etapaInicial = "ideacion") {
   const fila = {
     titulo: `${s.tipo_pieza} · ${s.titulo}`,
     cliente_id: s.cliente_id,
     producto_id: s.producto_id,
     indicacion_id: s.indicacion_id,
     unidad_id: unidad,
-    status: "ideacion",
+    status: etapaInicial,
     prioridad: "media",
     formato_material: s.tipo_pieza,
     responsable_principal_id: responsable.id,

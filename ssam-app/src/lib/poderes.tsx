@@ -145,4 +145,10 @@ export const ACCIONES: Record<string, string> = {
   mantenimiento_on: "Activó el modo mantenimiento",
   mantenimiento_off: "Quitó el modo mantenimiento",
   aceptar_invitacion: "Aceptó su invitación",
+  exportar_expediente: "Exportó el expediente de",
+  crear_tipo_pieza: "Creó el tipo de pieza",
+  editar_tipo_pieza: "Editó el tipo de pieza",
+  agregar_punto_checklist: "Agregó al checklist",
+  editar_punto_checklist: "Editó en el checklist",
+  quitar_punto_checklist: "Quitó del checklist",
 };

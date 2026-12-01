@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Trash2, RotateCcw, UserRound, CalendarDays, Layers, Archive, History, X, Hourglass } from "lucide-react";
+import { Search, Trash2, RotateCcw, UserRound, CalendarDays, Layers, Archive, History, X, Hourglass, FileText } from "lucide-react";
 import { usePoderes } from "@/lib/poderes";
 import { usePulso } from "@/lib/pulso";
 import { MATERIAL_STATUSES, statusLabel, DEPENDE_DE_META, type MaterialStatus } from "@/lib/statusModel";
@@ -144,7 +144,7 @@ function Activos() {
               <th className="py-2 pr-3 font-semibold">Responsable</th>
               <th className="py-2 pr-3 text-right font-semibold">Días</th>
               <th className="py-2 pr-3 font-semibold">Compromiso</th>
-              <th className="w-10 py-2 pr-3" />
+              <th className="w-20 py-2 pr-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -159,7 +159,8 @@ function Activos() {
                 <td className="py-2 pr-3 text-xs">{corto(gente.get(m.responsable_principal_id ?? "")?.nombre ?? null) || <span className="text-[#C43D3D]">sin responsable</span>}</td>
                 <td className={cn("py-2 pr-3 text-right tabular-nums", m.diasEtapa >= DIAS_ATORADO && "font-semibold text-[#E37439]")}>{m.diasEtapa}</td>
                 <td className="py-2 pr-3 text-xs tabular-nums">{fechaCorta(m.fecha_comprometida)}</td>
-                <td className="py-2 pr-3">
+                <td className="whitespace-nowrap py-2 pr-3">
+                  <Link to={`/admin/expediente/${m.id}`} aria-label={`Expediente de #${m.folio}`} title="Expediente (PDF)" className="inline-flex rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><FileText className="h-4 w-4" /></Link>
                   <button type="button" onClick={() => setVerDecisiones(m)} aria-label={`Decisiones de #${m.folio}`} title="Decisiones del cliente" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><History className="h-4 w-4" /></button>
                 </td>
               </tr>

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { CheckCircle2, XCircle, Highlighter, Mic, Square, Paperclip, PenLine, X, Loader2, FileText } from "lucide-react";
 import { mutateClientDecision, mutateCreateComment } from "@/data/operacion";
 import { CHECKLIST_CLIENTE, guardarDetalleDecision, registrarCambiosMenores } from "@/lib/cliente";
+import { checklistCliente } from "@/lib/configAdmin";
 import { pedirCalificacion } from "@/components/portal/CalificarFicha";
 import { StorageService, type StoredFile } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
@@ -142,9 +143,12 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
   const [cambios, setCambios] = useState(inicial?.texto ?? "");
   const [nota, setNota] = useState("");
   const [checks, setChecks] = useState<Set<number>>(new Set());
+  // El checklist lo configura el administrador (Bloque 6); si no hay, el de siempre.
+  const [lista, setLista] = useState<string[]>(CHECKLIST_CLIENTE);
+  useEffect(() => { checklistCliente(CHECKLIST_CLIENTE).then(setLista); }, []);
   const marcas = inicial?.archivos ?? [];
   const [enviando, setEnviando] = useState(false);
-  const completo = checks.size === CHECKLIST_CLIENTE.length && (!menores || cambios.trim().length > 2);
+  const completo = checks.size === lista.length && (!menores || cambios.trim().length > 2);
   const enviar = async () => {
     if (!user || !completo) return;
     setEnviando(true);
@@ -163,7 +167,7 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
       if (material.status === "aprobacion_cliente_grafico") pedirCalificacion(material.id);
       const r = await mutateClientDecision(material.id, "aprobado", vigente?.id ?? null, comentario);
       if (r.error) throw new Error(r.error);
-      await guardarDetalleDecision({ materialId: material.id, versionId: vigente?.id ?? null, userId: user.id, checklist: CHECKLIST_CLIENTE, cambiosMenores: menores ? separarPuntos(cambios) : [] });
+      await guardarDetalleDecision({ materialId: material.id, versionId: vigente?.id ?? null, userId: user.id, checklist: lista, cambiosMenores: menores ? separarPuntos(cambios) : [] });
       toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplica sin otra revisión." : "Aprobado. Spark225 ya fue notificado.");
       onCerrar();
       onDone();
@@ -195,7 +199,7 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
         <fieldset className="rounded-xl bg-[#F6F7F8] p-3">
           <legend className="sr-only">Antes de aprobar, confirma</legend>
           <p className="mb-1.5 text-xs font-semibold text-[#4E5964]">Antes de aprobar, confirma:</p>
-          {CHECKLIST_CLIENTE.map((t, i) => (
+          {lista.map((t, i) => (
             <label key={t} className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1 py-1.5 text-sm text-[#0E1E2A]">
               <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#2E9E5B]" checked={checks.has(i)} onChange={() => setChecks((c) => { const n = new Set(c); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
               {t}
@@ -215,7 +219,7 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
         )}
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-[#EEF0F2] px-5 py-3">
-        {!completo && <span className="mr-auto text-[11px] text-[#7A8590]">{checks.size} de {CHECKLIST_CLIENTE.length} confirmados</span>}
+        {!completo && <span className="mr-auto text-[11px] text-[#7A8590]">{checks.size} de {lista.length} confirmados</span>}
         <button type="button" onClick={onCerrar} className="rounded-xl px-4 py-2 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Cancelar</button>
         <button type="button" onClick={enviar} disabled={enviando || !completo} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E9E5B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#238048] disabled:opacity-40">
           {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Confirmar aprobación

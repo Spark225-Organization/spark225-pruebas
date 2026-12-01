@@ -31,7 +31,7 @@ const que = (f: FilaBitacora) => {
   const base = ACCIONES[f.accion] ?? f.accion.replace(/_/g, " ");
   const obj = f.objeto && (f.objeto in MODOS ? MODOS[f.objeto as Poder].nombre.toLowerCase().replace("modo ", "") : f.objeto);
   if (!obj) return base;
-  return /( a| de| como|Reasignó|papelera|Restauró|siempre|Archivó|solicitud|sobre|anuncio)$/.test(base) ? `${base} ${obj}` : `${base} · ${obj}`;
+  return /( a| de| como|Reasignó|papelera|Restauró|siempre|Archivó|solicitud|sobre|anuncio|pieza|checklist)$/.test(base) ? `${base} ${obj}` : `${base} · ${obj}`;
 };
 const json = (v: unknown) => (v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
 
@@ -43,6 +43,8 @@ export function Bitacora({ soloAcciones, titulo = "Bitácora" }: { soloAcciones?
   const [texto, setTexto] = useState("");
   const [persona, setPersona] = useState("");
   const [accion, setAccion] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
 
   useEffect(() => {
     let vivo = true;
@@ -62,6 +64,8 @@ export function Bitacora({ soloAcciones, titulo = "Bitácora" }: { soloAcciones?
     (f) =>
       (!persona || f.actor_id === persona) &&
       (!accion || f.accion === accion) &&
+      (!desde || cuando(f).slice(0, 10) >= desde) &&
+      (!hasta || cuando(f).slice(0, 10) <= hasta) &&
       (!texto || [f.actor_nombre, que(f), f.motivo, json(f.antes), json(f.despues)].join(" ").toLowerCase().includes(texto.toLowerCase())),
   );
 
@@ -98,6 +102,8 @@ export function Bitacora({ soloAcciones, titulo = "Bitácora" }: { soloAcciones?
           <option value="">Todas las acciones</option>
           {acciones.map((a) => <option key={a} value={a}>{ACCIONES[a] ?? a}</option>)}
         </select>
+        <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} aria-label="Desde" title="Desde" className={campo} />
+        <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta" title="Hasta" className={campo} />
         <button type="button" onClick={exportar} disabled={!vista.length} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold text-foreground hover:border-[#E37439] hover:text-[#E37439] disabled:opacity-40">
           <Download className="h-4 w-4" /> CSV
         </button>

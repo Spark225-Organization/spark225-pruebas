@@ -354,6 +354,8 @@ export function crearBase(): Base {
       })),
     decision_detalle: [],
     aperturas_version: [],
+    // Bloque 6 (SQL 13): tipos de pieza con su flujo. Vacía: la app usa los de siempre hasta que el administrador los guarde.
+    tipos_pieza: [],
   };
 }
 

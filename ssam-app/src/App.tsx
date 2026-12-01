@@ -36,6 +36,7 @@ const Calidad = lazy(() => import("./pages/Calidad"));
 const MisClientes = lazy(() => import("./pages/MisClientes"));
 const PorEntregar = lazy(() => import("./pages/PorEntregar"));
 const PanelAdmin = lazy(() => import("./pages/admin/PanelAdmin"));
+const Expediente = lazy(() => import("./pages/admin/Expediente"));
 const PanelProgramador = lazy(() => import("./pages/admin/PanelProgramador"));
 
 // /admin y /programador: solo con el poder. Quien entra por la dirección sin él
@@ -265,6 +266,7 @@ const AppRoutes = () => {
         }
       />
       <Route path="/admin" element={<RutaPoder poder="administrador"><PanelAdmin /></RutaPoder>} />
+      <Route path="/admin/expediente/:id" element={<RutaPoder poder="administrador"><Expediente /></RutaPoder>} />
       <Route path="/programador" element={<RutaPoder poder="programador"><PanelProgramador /></RutaPoder>} />
       <Route path="*" element={<NotFound />} />
     </Routes>

@@ -15,6 +15,8 @@ const PersonasAccesos = lazy(() => import("./PersonasAccesos"));
 const MaterialesAdmin = lazy(() => import("./MaterialesAdmin"));
 const SolicitudesAdmin = lazy(() => import("./SolicitudesAdmin"));
 const AvisosAdmin = lazy(() => import("./AvisosAdmin"));
+const ConfigAdmin = lazy(() => import("./ConfigAdmin"));
+const SaludAdmin = lazy(() => import("./SaludAdmin"));
 const DIAS_REVISION = 30;
 
 /** Recordatorio mensual: revisar quién tiene acceso y poderes (queda en la bitácora). */
@@ -72,8 +74,8 @@ const SECCIONES = [
   { id: "materiales", nombre: "Materiales y papelera", icono: Layers, bloque: null },
   { id: "solicitudes", nombre: "Solicitudes", icono: Inbox, bloque: null },
   { id: "avisos", nombre: "Anuncio y mantenimiento", icono: Megaphone, bloque: null },
-  { id: "configuracion", nombre: "Configuración", icono: Settings2, bloque: 6 },
-  { id: "salud", nombre: "Salud", icono: HeartPulse, bloque: 6 },
+  { id: "configuracion", nombre: "Configuración", icono: Settings2, bloque: null },
+  { id: "salud", nombre: "Salud", icono: HeartPulse, bloque: null },
 ] as const;
 
 export default function PanelAdmin() {
@@ -116,6 +118,8 @@ export default function PanelAdmin() {
             {sec === "materiales" && <MaterialesAdmin />}
             {sec === "solicitudes" && <SolicitudesAdmin />}
             {sec === "avisos" && <AvisosAdmin />}
+            {sec === "configuracion" && <ConfigAdmin />}
+            {sec === "salud" && <SaludAdmin irA={setSec} />}
           </Suspense>
         </div>
       </div>

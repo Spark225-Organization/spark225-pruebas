@@ -3,7 +3,7 @@
 // entrega el arte a revisión de dirección gráfica (referencias, colores y
 // pautas para el impresor).
 // Usa el checklist de Spark225 (tabla checklist_templates: el que se presentó
-// a Eisai Oncología), filtrado por etapa (médico o gráfico) y por formato del
+// a un laboratorio), filtrado por etapa (médico o gráfico) y por formato del
 // material. Cada punto se marca «Cumple» o «No aplica» (con motivo). Solo
 // cuando todo está resuelto se manda al cliente, y queda registro en
 // pre_send_items de quién lo revisó y cuándo.

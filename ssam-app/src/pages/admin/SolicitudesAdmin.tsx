@@ -9,6 +9,7 @@ import { usePoderes } from "@/lib/poderes";
 import { usePulso } from "@/lib/pulso";
 import { cargarSolicitudes, aceptarSolicitud, responderSolicitud, ESTADO_SOLICITUD, type Solicitud } from "@/lib/operacionAdmin";
 import { DialogoMotivo, Campo, campoClase } from "@/components/poderes/Dialogo";
+import { cargarTipos, primeraEtapa, ETAPAS_FLUJO } from "@/lib/configAdmin";
 import { cn } from "@/lib/utils";
 
 type Datos = Awaited<ReturnType<typeof cargarSolicitudes>>;
@@ -137,16 +138,19 @@ function DialogoAceptar({ s, d, onCerrar, registrar }: { s: Solicitud; d: Datos;
   const internos = d.personas.filter((p) => p.rol && !p.cliente_id && !p.suspendido);
   const [resp, setResp] = useState("");
   const [comp, setComp] = useState(s.fecha_deseada ?? "");
+  // La primera etapa sale del flujo configurado para ese tipo de pieza (Bloque 6).
+  const [etapa, setEtapa] = useState("ideacion");
+  useEffect(() => { cargarTipos().then((r) => setEtapa(primeraEtapa(r.tipos.find((t) => t.nombre === s.tipo_pieza)))); }, [s.tipo_pieza]);
   return (
     <DialogoMotivo
       titulo="Aceptar y crear el material"
-      detalle={`${s.tipo_pieza} · ${s.titulo}. Entra en Ideación, visible para el cliente.`}
+      detalle={`${s.tipo_pieza} · ${s.titulo}. Entra en ${ETAPAS_FLUJO.find((e) => e.id === etapa)?.nombre ?? "Ideación"}, visible para el cliente.`}
       boton="Crear material"
       motivoOpcional
       listo={!!resp && !!comp}
       onCerrar={onCerrar}
       onConfirmar={async (motivo) => {
-        const e = await aceptarSolicitud(s, internos.find((x) => x.id === resp)!, comp, d.productos.find((p) => p.id === s.producto_id)?.unidad_id ?? null, motivo, registrar);
+        const e = await aceptarSolicitud(s, internos.find((x) => x.id === resp)!, comp, d.productos.find((p) => p.id === s.producto_id)?.unidad_id ?? null, motivo, registrar, etapa);
         if (!e) toast.success("Material creado desde la solicitud");
         return e;
       }}

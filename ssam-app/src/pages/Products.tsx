@@ -44,7 +44,7 @@ const Products = () => {
   // Conteo de materiales por producto, calculado desde la capa única
   // (data.materials), no desde la tabla products (que viene sin
   // active_materials). Así "Mat. Activos" deja de mostrar 0 cuando hay
-  // materiales ligados (ej. Lenvixi, Halaven).
+  // materiales ligados (ej. dos marcas del mismo laboratorio).
   const activeCountByProduct = useMemo(() => {
     const map: Record<string, number> = {};
     const terminal = new Set([

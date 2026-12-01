@@ -6,7 +6,8 @@ import { Loader2, Paperclip, X, Send } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
-import { TIPOS_PIEZA, pedirMaterial } from "@/lib/cliente";
+import { pedirMaterial } from "@/lib/cliente";
+import { cargarTipos, type TipoPieza } from "@/lib/configAdmin";
 import { cn } from "@/lib/utils";
 
 const campo = "h-11 w-full rounded-xl border border-[#E3E6EA] bg-white px-3 text-sm text-[#0E1E2A] outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20";
@@ -29,14 +30,18 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
   const [archivos, setArchivos] = useState<File[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [productos, setProductos] = useState<{ id: string; nombre: string }[]>([]);
+  const [tipos, setTipos] = useState<TipoPieza[]>([]);
   const [indicaciones, setIndicaciones] = useState<{ id: string; nombre: string; producto_id?: string | null }[]>([]);
 
   useEffect(() => {
     supabase.from("products").select("id, nombre").then(({ data }) => setProductos((data ?? []) as any));
     supabase.from("indications").select("*").then(({ data }) => setIndicaciones((data ?? []) as any));
+    // Tipos de pieza configurados por el administrador (Bloque 6); si no hay, los de siempre.
+    cargarTipos().then((r) => setTipos(r.tipos.filter((t) => t.activo)));
   }, []);
 
-  const def = TIPOS_PIEZA.find((t) => t.tipo === tipo);
+  const t0 = tipos.find((t) => t.nombre === tipo);
+  const def = t0 ? { tipo: t0.nombre, extra: t0.dato_extra ? { etiqueta: t0.dato_extra, ejemplo: t0.ejemplo ?? "" } : undefined } : undefined;
   // Si la base liga indicaciones a productos, se muestran solo las del producto elegido.
   const inds = indicaciones.filter((i) => !producto || !i.producto_id || i.producto_id === producto);
   const listo = !!tipo && titulo.trim().length >= 3 && brief.trim().length >= 10 && !!fecha;
@@ -66,9 +71,9 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
           <fieldset>
             <legend className="mb-2 text-xs font-semibold text-[#4E5964]">¿Qué pieza?</legend>
             <div className="flex flex-wrap gap-1.5">
-              {TIPOS_PIEZA.map((t) => (
-                <button key={t.tipo} type="button" aria-pressed={tipo === t.tipo} onClick={() => { setTipo(t.tipo); setExtra(""); }} className={cn("rounded-full border px-3 py-1.5 text-sm font-medium transition-colors", tipo === t.tipo ? "border-[#0E1E2A] bg-[#0E1E2A] text-white" : "border-[#E3E6EA] text-[#0E1E2A] hover:border-[#0E1E2A]/40")}>
-                  {t.tipo}
+              {tipos.map((t) => (
+                <button key={t.id} type="button" aria-pressed={tipo === t.nombre} onClick={() => { setTipo(t.nombre); setExtra(""); }} className={cn("rounded-full border px-3 py-1.5 text-sm font-medium transition-colors", tipo === t.nombre ? "border-[#0E1E2A] bg-[#0E1E2A] text-white" : "border-[#E3E6EA] text-[#0E1E2A] hover:border-[#0E1E2A]/40")}>
+                  {t.nombre}
                 </button>
               ))}
             </div>

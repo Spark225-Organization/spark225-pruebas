@@ -3,12 +3,12 @@
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612011830';
-import { hoyISO, sumarDias } from './datos.js?v=202612011830';
+import { I } from './ui.js?v=202612012000';
+import { hoyISO, sumarDias } from './datos.js?v=202612012000';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612011830';
-import { WidgetSuelto } from './widgets.js?v=202612011830';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612011830';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612012000';
+import { WidgetSuelto } from './widgets.js?v=202612012000';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612012000';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };

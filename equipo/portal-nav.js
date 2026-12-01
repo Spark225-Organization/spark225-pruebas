@@ -1,9 +1,9 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612011830';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612011830';
-import { hoyISO } from './datos.js?v=202612011830';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612012000';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612012000';
+import { hoyISO } from './datos.js?v=202612012000';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -139,13 +139,13 @@ export function ListaAgrupada({ grupos: todos, ctx, hoy, conResponsable, max }) 
 // Mi página (spec «Mi página»): pestañas Mi trabajo (por default) y Mi desempeño.
 // Fase 2: Mi trabajo usa la lista de tus tareas agrupada por cliente. La spec completa (Por decidir con acciones,
 // Kanban, reprogramar con aprobación) es la Fase 3; Mi desempeño es la Fase 7.
-export function MiPagina({ ctx, Lista }) {
+export function MiPagina({ ctx, MiTrabajo }) {
   const [pest, setPest] = useState('trabajo');
   // El filtro de un solo cliente era del Inicio anterior y aquí escondía tareas sin que se viera: se limpia.
   useEffect(() => { if (prefsDe(ctx.yo).inicioCliente) guardarPrefs(ctx.yo, { inicioCliente: null }); }, []);
   const yoP = ctx.db.personas.find((p) => p.id === ctx.yo);
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>${yoP?.nombre || 'Mi página'}</h1><span class="sub">${yoP?.puesto || ''}</span></div>
       <div class="segmentado" role="tablist">${[['trabajo', 'Mi trabajo'], ['desempeno', 'Mi desempeño']].map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div></header>
-    ${pest === 'trabajo' ? html`<${Lista} ctx=${ctx} hoy=${hoyISO()} soloMias porFijo="cliente" />`
+    ${pest === 'trabajo' ? html`<${MiTrabajo} ctx=${ctx} />`
       : html`<section class="pt-panel"><p class="pt-vacio">Tus prioridades del trimestre están en el <a href="#/tablero/enfoque">Focus Map</a>. Objetivos 2027, KPIs del scorecard, entregas a tiempo, desempeño y desarrollo llegan en la Fase 7 del plan.</p></section>`}`;
 }

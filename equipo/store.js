@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612011830';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612012000';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -240,6 +240,7 @@ function crearSiguiente(a, uId) {
 
 export function cambiarEstatus(id, nuevo, uId) {
   const a = act(id); if (!a || a.estatus === nuevo) return { ok: true };
+  if (nuevo === 'bloqueado') return { ok: false, pideMotivo: true, motivo: '¿Por qué queda en espera? Es obligatorio.' };
   const dep = dependenciaAbierta(a);
   if (dep && (nuevo === 'en_curso' || nuevo === 'hecho')) return { ok: false, motivo: `Espera a «${dep.titulo}».` };
   actualizar(id, { estatus: nuevo }, uId);
@@ -445,7 +446,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612011830';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612012000';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos']);
@@ -641,6 +642,7 @@ export function evaluarEntrega(a, hoy = hoyISO()) {
   // La fecha real de entrega (Notion «Fecha Entrega REAL») manda; si no hay, cuenta cuándo se cerró.
   const cerrada = a.estatus === 'hecho' ? (a.entregaReal || (a.cerrada || '').slice(0, 10) || null) : null;
   if (a.sinFecha) return null; // sin fecha compromiso en Notion: no se puede medir
+  if (a.descartada) return null; // descartada con motivo: se cerró sin entregarse, no cuenta para la entrega a tiempo
   if (!cerrada && limite >= hoy) return null; // aún no vence: no cuenta
   if (a.estatus === 'hecho' && a.cerradaAprox && !a.entregaReal) return null; // llegó terminada de Notion sin fecha real: «Sin fecha real», no cuenta
   return { aTiempo: !!cerrada && cerrada <= limite, limite, cerrada, peso: PESO_PRIORIDAD[a.prioridad] || 2, diasTarde: cerrada ? Math.max(0, diasEntreISO(limite, cerrada)) : diasEntreISO(limite, hoy) };
@@ -813,4 +815,65 @@ export function semaforoCliente(cid, hoy = hoyISO()) {
   const orden = ['riesgo', 'espera', 'atencion', 'control'];
   const peor = orden.find((o) => estados.some((e) => e.s === o)) || 'control';
   return { estado: peor, proyectos: estados };
+}
+
+// ---------- Mi trabajo (spec 28 nov · Fase 3): decidir, reprogramar con aprobación, On Hold y descartar ----------
+export const DIAS_DECIDIR = 21;
+// Manager de cada quien: la base Team aún no llega al Portal; la spec dice que hoy es Dirección para todos = el perfil dueño.
+// Quien es dueño (Founder/CEO) no tiene manager y no necesita aprobación.
+export function managerDe(uId) {
+  const p = persona(uId); if (!p) return null;
+  const yo = p.espejoDe || p.id;
+  if (p.permiso === 'dueno' || persona(yo)?.permiso === 'dueno') return null;
+  return estado.personas.find((x) => x.permiso === 'dueno' && !x.espejoDe && x.id !== yo)?.id || null;
+}
+export const esManager = (uId) => estado.personas.some((p) => p.id !== uId && !p.espejoDe && mismaPersona(managerDe(p.id), uId));
+const aplicadas = (a) => (a.reprogramaciones || []).filter((r) => r.estado === 'aplicada' || r.estado === 'aprobada');
+export const vecesReprogramada = (a) => aplicadas(a).length;
+export const reprogramacionPendiente = (a) => (a.reprogramaciones || []).find((r) => r.estado === 'pendiente') || null;
+export function diasTarde(a, hoy = hoyISO()) { return a.sinFecha || !a.fecha || a.fecha >= hoy ? 0 : Math.round((new Date(hoy + 'T12:00:00') - new Date(a.fecha + 'T12:00:00')) / DIA_MS); }
+// Más de 21 días vencida: pide decidir (aplica a todos, incluido el Founder). No aplica a espera de OC.
+export function porDecidir(a, hoy = hoyISO()) { return a.estatus !== 'hecho' && !a.esperaOC && !reprogramacionPendiente(a) && diasTarde(a, hoy) > DIAS_DECIDIR; }
+
+// Reprogramar: la primera vez se aplica de inmediato; de la segunda en adelante queda pendiente hasta que la aprueba el manager.
+export function reprogramar(id, nueva, motivo, uId) {
+  const a = act(id); if (!a) return { ok: false };
+  if (!nueva || !motivo?.trim()) return { ok: false, motivo: 'Pon la nueva fecha y el motivo.' };
+  const mgr = managerDe(a.responsable);
+  const registro = { id: uid('r'), antes: a.sinFecha ? null : a.fecha, nueva, motivo: motivo.trim(), quien: uId, cuando: ahora() };
+  if (vecesReprogramada(a) >= 1 && mgr) {
+    a.reprogramaciones = [...(a.reprogramaciones || []), { ...registro, estado: 'pendiente' }];
+    log(a, uId, `pidió mover la fecha a ${nueva} (espera aprobación)`, motivo.trim());
+    avisar(mgr, `${persona(uId)?.corto} pide reprogramar «${a.titulo}» al ${nueva}.`, a.id, 'aprobacion');
+    estado.actividades = [...estado.actividades]; guardar();
+    return { ok: true, pendiente: true };
+  }
+  a.reprogramaciones = [...(a.reprogramaciones || []), { ...registro, estado: 'aplicada', aprobador: null }];
+  actualizar(id, { fecha: nueva, motivo: motivo.trim() }, uId, motivo.trim());
+  return { ok: true, pendiente: false };
+}
+export function resolverReprogramacion(id, aprobar, comentario, uId) {
+  const a = act(id); const r = a && reprogramacionPendiente(a); if (!r) return { ok: false };
+  if (!mismaPersona(managerDe(a.responsable), uId) && !esAdmin(uId)) return { ok: false, motivo: 'Solo el manager del responsable aprueba.' };
+  a.reprogramaciones = a.reprogramaciones.map((x) => (x.id === r.id ? { ...x, estado: aprobar ? 'aprobada' : 'rechazada', aprobador: uId, resuelta: ahora(), comentario: comentario || null } : x));
+  if (aprobar) actualizar(id, { fecha: r.nueva, motivo: r.motivo }, uId, `${r.motivo} (aprobó ${persona(uId)?.corto})`);
+  else { log(a, uId, `rechazó mover la fecha a ${r.nueva}`, comentario || undefined); estado.actividades = [...estado.actividades]; guardar(); }
+  if (a.responsable !== uId) avisar(a.responsable, `${persona(uId)?.corto} ${aprobar ? 'aprobó' : 'rechazó'} reprogramar «${a.titulo}»${comentario ? ': ' + comentario : ''}.`, a.id, 'aprobacion');
+  return { ok: true };
+}
+export function aprobacionesDe(uId) {
+  return vigentes().filter((a) => reprogramacionPendiente(a) && mismaPersona(managerDe(a.responsable), uId));
+}
+export function ponerEnEspera(id, motivo, uId) {
+  if (!motivo?.trim()) return { ok: false, motivo: '¿Por qué queda en espera? Es obligatorio.' };
+  actualizar(id, { estatus: 'bloqueado', motivo: motivo.trim() }, uId);
+  const a = act(id); if (a) { log(a, uId, 'la puso en espera', motivo.trim()); guardar(); }
+  return { ok: true };
+}
+// Descartar no borra: la cierra en Done con «Descartada» y motivo.
+export function descartar(id, motivo, uId) {
+  if (!motivo?.trim()) return { ok: false, motivo: 'El motivo es obligatorio.' };
+  actualizar(id, { estatus: 'hecho', descartada: true, motivo: motivo.trim() }, uId);
+  const a = act(id); if (a) { log(a, uId, 'la descartó', motivo.trim()); guardar(); }
+  return { ok: true };
 }

@@ -1,8 +1,8 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612011830';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas } from './store.js?v=202612011830';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612011830';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612012000';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe } from './store.js?v=202612012000';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612012000';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -45,6 +45,10 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
   function guardar() {
     const e = validar(b);
     if (depAbierta && (b.estatus === 'en_curso' || b.estatus === 'hecho') && b.estatus !== original.estatus) e.estatus = `Espera a «${depAbierta.titulo}»`;
+    // Spec: On Hold siempre con motivo. Tarea nueva siempre con proyecto, salvo si es Personal.
+    if (b.estatus === 'bloqueado' && original.estatus !== 'bloqueado' && !(b.motivo || '').trim()) e.estatus = 'Escribe por qué queda en espera.';
+    const personal = db.clientes.find((c) => c.id === b.cliente)?.privado || b.cliente === 'personal';
+    if (esNueva && !personal && (!b.proyecto || String(b.proyecto).startsWith('g-'))) { e.proyecto = 'Elige el proyecto (o márcala como Personal).'; }
     setErrores(e);
     if (Object.values(e).some(Boolean)) { if (e.proyecto || e.esfuerzo || e.repeticion) setMas(true); return; }
     if (esNueva) {
@@ -55,6 +59,13 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
     const cambios = {};
     Object.keys(b).forEach((k) => { if (JSON.stringify(b[k]) !== JSON.stringify(original[k])) cambios[k] = b[k]; });
     if (!Object.keys(cambios).length) return cerrar();
+    // Cambiar la fecha es reprogramar: desde la 2.ª vez espera la aprobación del manager (la fecha no cambia mientras).
+    if (cambios.fecha && !original.sinFecha) return pedirMotivo((m) => {
+      const { fecha, ...resto } = cambios;
+      if (Object.keys(resto).length) actualizar(b.id, resto, yo);
+      const r = reprogramar(b.id, fecha, m, yo);
+      toast(r.pendiente ? 'Enviado a aprobación de tu manager' : 'Guardado'); cerrar();
+    });
     if (cambios.fecha) return pedirMotivo((m) => { actualizar(b.id, cambios, yo, m); toast('Guardado'); cerrar(); });
     actualizar(b.id, cambios, yo); toast('Guardado'); cerrar();
   }
@@ -88,6 +99,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
             class=${'est' + (b.estatus === s.id ? ' on' : '')} onClick=${() => set('estatus', s.id)}><${Anillo} estatus=${s.id} /><span>${s.nombre}</span></button>`)}
         </div>
         ${(errores.estatus || depAbierta) && html`<div class="aviso-dep">${I('cadena')}<span>${errores.estatus || depAbierta.titulo}</span></div>`}
+        ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
+        ${!esNueva && original.fecha && vecesReprogramada(original) >= 1 && managerDe(original.responsable) && html`<p class="aviso-repro">${I('alerta')}Ya se reprogramó ${vecesReprogramada(original)} ${vecesReprogramada(original) === 1 ? 'vez' : 'veces'}: si cambias la fecha, queda pendiente hasta que la apruebe el manager.</p>`}
 
         <div class="fila-ico" title="Cliente">
           ${I('clientes')}

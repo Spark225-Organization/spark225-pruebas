@@ -575,3 +575,9 @@
 .bq-contador b { font-size: 34px; font-weight: 600; line-height: 1.1; }
 .bq-contador span { color: var(--tinta-3); font-size: 12px; }
 .bq-tareas li { display: flex; justify-content: space-between; gap: 10px; }
+
+/* Panel de administrador · Fase A4 */
+.pd-rev { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 14px 16px; margin: 0 0 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--naranja) 40%, transparent); background: color-mix(in srgb, var(--naranja) 8%, var(--papel)); font-size: 13px; }
+.pd-rev ul { margin: 6px 0 0; padding-left: 18px; color: var(--tinta-2, var(--tinta)); }
+.pd-rev-ok { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta-3); margin: 0 0 12px; }
+.pd-rev-ok svg { width: 14px; height: 14px; }

@@ -2,15 +2,15 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020900';
+import { I, Avatar } from './ui.js?v=202612021000';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
   cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
-  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612020900';
-import { hoyISO, sumarDias } from './datos.js?v=202612020900';
-import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612020900';
-import { EditorObjetivos } from './inicio-portal.js?v=202612020900';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612020900';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020900';
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612021000';
+import { hoyISO, sumarDias } from './datos.js?v=202612021000';
+import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612021000';
+import { EditorObjetivos } from './inicio-portal.js?v=202612021000';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612021000';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612021000';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -75,6 +75,7 @@ export function PanelAdmin({ ctx }) {
   const [pest, setPest] = useState('personas');
   if (!tienePoder(ctx.yo, 'administrador')) return html`<p class="pt-vacio">Esta sección es solo para quien tiene poder de administrador.</p>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Panel de administrador</h1><span class="sub">Control total del Portal · todo queda en la bitácora</span></div></header>
+    <${RevisionAccesos} ctx=${ctx} irA=${() => setPest('personas')} />
     <div class="pd-tabs" role="tablist">${[['personas', 'Personas y accesos'], ['tareas', 'Tareas'], ['minutas', 'Minutas'], ['papelera', 'Papelera'], ['avisos', 'Anuncio y mantenimiento'], ['config', 'Configuración'], ['salud', 'Salud'], ['bitacora', 'Bitácora']].map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div>
     ${pest === 'personas' && html`<${PersonasAccesos} ctx=${ctx} />`}
     ${pest === 'tareas' && html`<${TareasMasivas} ctx=${ctx} />`}
@@ -84,6 +85,29 @@ export function PanelAdmin({ ctx }) {
     ${pest === 'config' && html`<${Configuracion} ctx=${ctx} />`}
     ${pest === 'salud' && html`<${Salud} ctx=${ctx} />`}
     ${pest === 'bitacora' && html`<${Bitacora} ctx=${ctx} exportar />`}`;
+}
+
+// ---------- Fase A4 · Revisión mensual de accesos ----------
+// Cada 30 días el panel pide revisar quién tiene acceso y poderes; la revisión queda en la bitácora.
+function RevisionAccesos({ ctx, irA }) {
+  const { db } = ctx;
+  const [ultima, setUltima] = useState(undefined);
+  useEffect(() => { leerAuditoria({ limite: 1, accion: 'accesos: revisión' }).then((f) => setUltima(f[0] || null)).catch(() => setUltima(null)); }, []);
+  if (ultima === undefined) return null;
+  const dias = ultima ? Math.floor((Date.now() - new Date(ultima.cuando)) / 86400000) : null;
+  const fecha = (d) => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
+  const conPoder = db.personas.filter((p) => !p.espejoDe && p.poderes?.length);
+  const pend = db.personas.filter((p) => p.permiso === 'pendiente').length;
+  const susp = db.personas.filter((p) => p.suspendido).length;
+  if (ultima && dias < 30) return html`<p class="pd-rev-ok">${I('check')}Accesos revisados el ${fecha(new Date(ultima.cuando))} por ${db.personas.find((p) => p.id === ultima.quien)?.corto || ''}. Próxima revisión: ${fecha(new Date(new Date(ultima.cuando).getTime() + 30 * 86400000))}.</p>`;
+  const marcar = () => {
+    const nota = prompt('Notas de la revisión (opcional)') ?? null; if (nota === null) return;
+    ctx.registrar('accesos: revisión mensual', { objeto: `${db.personas.length} cuentas · ${conPoder.length} con poderes · ${pend} por aprobar · ${susp} suspendidas`, motivo: nota.trim() || null });
+    setUltima({ cuando: new Date().toISOString(), quien: ctx.yo }); ctx.toast('Revisión registrada');
+  };
+  return html`<section class="pd-rev" role="status"><div><b>${ultima ? `Toca revisar los accesos: la última revisión fue hace ${dias} días.` : 'Aún no hay una revisión de accesos registrada.'}</b>
+      <ul><li>¿Quién tiene poderes? ${conPoder.map((p) => p.corto).join(', ') || 'nadie'}.</li><li>${pend} ${pend === 1 ? 'cuenta espera' : 'cuentas esperan'} aprobación y ${susp} ${susp === 1 ? 'está suspendida' : 'están suspendidas'}.</li><li>¿Alguien ya no trabaja aquí o cambió de rol?</li></ul></div>
+    <div class="pd-acc"><button class="btn chico" onClick=${irA}>Ver personas</button><button class="btn chico prim" onClick=${marcar}>Marcar como revisado</button></div></section>`;
 }
 
 // ---------- Fase A1 · Personas y accesos ----------

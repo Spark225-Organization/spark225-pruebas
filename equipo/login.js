@@ -1,8 +1,8 @@
 // Entrada real con Supabase: correo @spark225.com + contraseña, o Google.
 // La demo con datos ficticios sigue disponible para enseñar el sistema sin cuenta.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Estrella } from './ui.js?v=202612020300';
-import { entrar, registrar, recuperar, nuevaClave, entrarConGoogle, conexionSegura, salirNube } from './nube.js?v=202612020300';
+import { I, Estrella } from './ui.js?v=202612020400';
+import { entrar, registrar, recuperar, nuevaClave, entrarConGoogle, conexionSegura, salirNube } from './nube.js?v=202612020400';
 
 const traducir = (m = '') => {
   if (/invalid login/i.test(m)) return 'Correo o contraseña incorrectos.';
@@ -114,10 +114,10 @@ export function NuevaClave({ listo }) {
 }
 
 // Cuenta creada pero sin aprobar.
-export function Pendiente({ correo }) {
+export function Pendiente({ correo, suspendido }) {
   return html`<${Marco}>
-    <h2 class="login-t">Tu cuenta espera aprobación</h2>
-    <p class="login-nota ok">${I('reloj')}${correo} ya está registrado. En cuanto un admin te apruebe, entras directo.</p>
+    <h2 class="login-t">${suspendido ? 'Tu acceso está suspendido' : 'Tu cuenta espera aprobación'}</h2>
+    <p class="login-nota ok">${I(suspendido ? 'candado' : 'reloj')}${suspendido ? `${correo}: Dirección pausó tu acceso al Portal. Si crees que es un error, avísale a tu manager.` : `${correo} ya está registrado. En cuanto un admin te apruebe, entras directo.`}</p>
     <button type="button" class="btn ancho" onClick=${() => location.reload()}>Revisar otra vez</button>
     <div class="login-pie"><button type="button" class="enlace" onClick=${() => salirNube().then(() => location.reload())}>Salir</button></div>
   <//>`;

@@ -1,39 +1,39 @@
 import { html, render, useState, useEffect, useRef, useCallback, useErrorBoundary } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612020300';
+import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612020400';
 import {
-  store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar, tienePoder, conPoderes,
+  store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar, tienePoder, conPoderes, ponerSoloLectura,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas } from './store.js?v=202612020300';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612020300';
-import { CajonActividad, HojaMotivo } from './actividad.js?v=202612020300';
-import { AltaRapida } from './mecha.js?v=202612020300';
-import { Inicio } from './vistas.js?v=202612020300';
-import { Pipeline, HojaMinuta } from './pipeline.js?v=202612020300';
-import { Archivero, DetalleCliente } from './archivero.js?v=202612020300';
-import { Tablero } from './tablero.js?v=202612020300';
-import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612020300';
-import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612020300';
-import { RecursosHumanos, areaDe } from './rh.js?v=202612020300';
-import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612020300';
-import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612020300';
-import { Chat } from './chat.js?v=202612020300';
-import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612020300';
-import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612020300';
-import { FranjaModo, PanelAdmin, PanelProgramador } from './admin.js?v=202612020300';
-import { Bienvenida as Conexiones } from './bienvenida.js?v=202612020300';
-import { Instalar } from './instalar.js?v=202612020300';
-import { notificar, activarPush } from './avisos.js?v=202612020300';
-import { Bienvenida, Recorrido } from './tour.js?v=202612020300';
-import { useArrastre } from './arrastre.js?v=202612020300';
-import { Galeria } from './widgets.js?v=202612020300';
-import { ListaReportes, EditorReporte } from './reportes.js?v=202612020300';
-import { Ayuda } from './ayuda.js?v=202612020300';
-import { InicioPortal } from './inicio-portal.js?v=202612020300';
-import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612020300';
-import { MiTrabajo } from './mi-trabajo.js?v=202612020300';
-import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612020300';
-import { RevisionMinuta } from './minuta-revision.js?v=202612020300';
-import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612020300';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas } from './store.js?v=202612020400';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612020400';
+import { CajonActividad, HojaMotivo } from './actividad.js?v=202612020400';
+import { AltaRapida } from './mecha.js?v=202612020400';
+import { Inicio } from './vistas.js?v=202612020400';
+import { Pipeline, HojaMinuta } from './pipeline.js?v=202612020400';
+import { Archivero, DetalleCliente } from './archivero.js?v=202612020400';
+import { Tablero } from './tablero.js?v=202612020400';
+import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612020400';
+import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612020400';
+import { RecursosHumanos, areaDe } from './rh.js?v=202612020400';
+import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612020400';
+import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612020400';
+import { Chat } from './chat.js?v=202612020400';
+import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612020400';
+import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612020400';
+import { FranjaModo, FranjaVerComo, PanelAdmin, PanelProgramador } from './admin.js?v=202612020400';
+import { Bienvenida as Conexiones } from './bienvenida.js?v=202612020400';
+import { Instalar } from './instalar.js?v=202612020400';
+import { notificar, activarPush } from './avisos.js?v=202612020400';
+import { Bienvenida, Recorrido } from './tour.js?v=202612020400';
+import { useArrastre } from './arrastre.js?v=202612020400';
+import { Galeria } from './widgets.js?v=202612020400';
+import { ListaReportes, EditorReporte } from './reportes.js?v=202612020400';
+import { Ayuda } from './ayuda.js?v=202612020400';
+import { InicioPortal } from './inicio-portal.js?v=202612020400';
+import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612020400';
+import { MiTrabajo } from './mi-trabajo.js?v=202612020400';
+import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612020400';
+import { RevisionMinuta } from './minuta-revision.js?v=202612020400';
+import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612020400';
 
 function useStore() {
   const [, set] = useState(0);
@@ -88,6 +88,8 @@ function App() {
   const [tema, setTema] = useState(() => leerLocal('ssam-equipo-tema2', 'light'));
   // Modo con poderes (Fase A0): se recuerda en este navegador, pero solo vale si la persona tiene ese poder.
   const [modoGuardado, setModoGuardado] = useState(() => leerLocal('ssam-modo', ''));
+  // «Ver como» (Fase A1): guarda quién es en realidad; mientras, el Portal se ve como la otra persona y en solo lectura.
+  const [viendoComo, setViendoComo] = useState(null);
   const [fecha, setFecha] = useState(hoyISO());
   const [cajon, setCajon] = useState(null);
   const [menu, setMenu] = useState(null);
@@ -104,6 +106,7 @@ function App() {
   const [fase, setFase] = useState('cargando');
   const [fallo, setFallo] = useState('');
   const [correoPend, setCorreoPend] = useState('');
+  const [suspendido, setSuspendido] = useState(false);
   const [estNube, setEstNube] = useState({ ...nube });
   const iniciando = useRef(false);
   const faseRef = useRef('cargando');
@@ -154,7 +157,7 @@ function App() {
     try {
       setFase('cargando');
       const p = await miPerfil(s.user.id);
-      if (!p || p.permiso === 'pendiente') { setCorreoPend(s.user.email); setFase('pendiente'); return; }
+      if (!p || p.permiso === 'pendiente' || p.suspendido) { setCorreoPend(s.user.email); setSuspendido(!!p?.suspendido); setFase('pendiente'); return; }
       if (p.google_conectado) marcarGoogle(true);
       activarPush(p.id); // si ya dio permiso de avisos, mantiene dado de alta este dispositivo
       await conectarNube(p);
@@ -208,9 +211,19 @@ function App() {
     crear: (tipo, inicial = {}) => { setMenuCrear(false); setAsis({ tipo, inicial }); },
     abrirMinuta: (id) => setMinuta(id),
     abrirBuscar: () => setPaleta(true),
-    modo: modoGuardado && tienePoder(yo, modoGuardado) ? modoGuardado : null,
+    modo: !viendoComo && modoGuardado && tienePoder(yo, modoGuardado) ? modoGuardado : null,
+    viendoComo,
+    verComo: (id, motivo) => {
+      if (!tienePoder(yo, 'administrador')) return;
+      registrarAuditoria(yo, { accion: 'personas: ver como', objeto: db.personas.find((p) => p.id === id)?.email, motivo }).catch(() => {});
+      ponerSoloLectura(true); setViendoComo(yo); setYo(id); location.hash = '#/';
+    },
+    terminarVerComo: () => {
+      registrarAuditoria(viendoComo, { accion: 'personas: terminó ver como', objeto: db.personas.find((p) => p.id === yo)?.email }).catch(() => {});
+      ponerSoloLectura(false); location.hash = '#/admin'; setTimeout(() => location.reload(), 50); // al recargar se descarta todo lo que se haya movido en pantalla
+    },
     // Todo lo que se haga con poderes queda en la bitácora (la base solo acepta registros de quien los tiene).
-    registrar: (accion, extra = {}) => { if (fase === 'nube' && conPoderes(yo)) registrarAuditoria(yo, { accion, ...extra }).catch(() => {}); },
+    registrar: (accion, extra = {}) => { const real = viendoComo || yo; if (fase === 'nube' && conPoderes(real)) registrarAuditoria(real, { accion, ...extra }).catch(() => {}); },
     cambiarModo: (m) => {
       const antes = modoGuardado && tienePoder(yo, modoGuardado) ? modoGuardado : null;
       if (m && !tienePoder(yo, m)) return toast('No tienes ese poder');
@@ -255,7 +268,7 @@ function App() {
   });
 
   if (fase === 'cargando' || fase === 'error') return html`<${Cargando} error=${fase === 'error' ? fallo : ''} reintentar=${() => sesionActual().then(iniciar)} salir=${() => salirNube()} />`;
-  if (fase === 'pendiente') return html`<${Pendiente} correo=${correoPend} />`;
+  if (fase === 'pendiente') return html`<${Pendiente} correo=${correoPend} suspendido=${suspendido} />`;
   if (fase === 'clave') return html`<${NuevaClave} listo=${() => sesionActual().then(iniciar)} />`;
   if (fase === 'login') return html`<${Login} entrarDemo=${() => {
     escribirLocal('ssam-equipo-sesion', 'demo'); setYo('adan'); setFase('demo'); location.hash = '#/'; setTimeout(() => setTour('pasos'), 450);
@@ -273,8 +286,9 @@ function App() {
   const cerrarTour = () => { setTour(null); escribirLocal('ssam-equipo-tour', '1'); };
 
   return html`
-    <div class=${'app' + (ctx.modo ? ' con-modo' : '')}>
+    <div class=${'app' + (ctx.modo || viendoComo ? ' con-modo' : '')}>
       <${FranjaModo} ctx=${ctx} />
+      <${FranjaVerComo} ctx=${ctx} />
       <${MenuLateral} vista=${vista} ruta=${ruta} ctx=${ctx} yoP=${yoP} nuevaTarea=${() => ctx.nueva()} abrirPerfil=${() => setPerfil(true)} />
       <header class="top">
         <button class="yo-btn" onClick=${() => setPerfil(true)} aria-label="Tu perfil"><${Avatar} p=${yoP} grande /></button>

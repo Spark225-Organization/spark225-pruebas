@@ -2,9 +2,9 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612020300';
-import { tienePoder } from './store.js?v=202612020300';
-import { leerAuditoria } from './nube.js?v=202612020300';
+import { I, Avatar } from './ui.js?v=202612020400';
+import { tienePoder, refrescarPersonas, reasignarTareas, vigentes } from './store.js?v=202612020400';
+import { leerAuditoria, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612020400';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -52,11 +52,85 @@ export function PanelAdmin({ ctx }) {
   if (!tienePoder(ctx.yo, 'administrador')) return html`<p class="pt-vacio">Esta sección es solo para quien tiene poder de administrador.</p>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Panel de administrador</h1><span class="sub">Control total del Portal · todo queda en la bitácora</span></div></header>
     <div class="pd-grid">
-      <${Seccion} ico="equipo" t="Personas y accesos" d="Directorio, aprobar e invitar, rol y poderes, suspender, reasignar trabajo y «ver como»." fase="Fase A1" />
       <${Seccion} ico="papelera" t="Contenido y operación" d="Papelera global, acciones masivas en tareas, minutas, anuncio para todos y modo mantenimiento." fase="Fase A2" />
       <${Seccion} ico="ajustes" t="Configuración y salud" d="Objetivos 2027, scorecards y áreas, estado de Notion y Google, sincronizar ahora y exportar la bitácora." fase="Fase A3" />
     </div>
+    <${PersonasAccesos} ctx=${ctx} />
     <${Bitacora} ctx=${ctx} />`;
+}
+
+// ---------- Fase A1 · Personas y accesos ----------
+const ROLES = { dueno: 'Dueño', admin: 'Administrador', colaborador: 'Colaborador' };
+function PersonasAccesos({ ctx }) {
+  const { db, yo, toast } = ctx;
+  const [q, setQ] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [alta, setAlta] = useState({ nombre: '', correo: '' });
+  const recargar = async () => { const { perfiles } = await cargarTodo(); refrescarPersonas(perfiles); };
+  // Cada acción: se pide la base (que decide si se puede), se registra en la bitácora y se recarga.
+  const hacer = async (accion, objeto, fn, extra = {}) => {
+    setOcupado(true);
+    try { await fn(); ctx.registrar(accion, { objeto, ...extra }); await recargar(); toast('Listo'); }
+    catch (e) { toast('No se pudo: ' + (e.message || e)); }
+    finally { setOcupado(false); }
+  };
+  const personas = db.personas.filter((p) => !q.trim() || (p.nombre + ' ' + (p.email || '') + ' ' + (p.puesto || '')).toLowerCase().includes(q.trim().toLowerCase()));
+  const pend = db.pendientes || [];
+  const abiertas = (id) => vigentes().filter((a) => a.responsable === id && a.estatus !== 'hecho').length;
+  const motivo = (t) => { const m = prompt(t + ' · motivo (obligatorio)'); return m && m.trim() ? m.trim() : null; };
+  const rol = (p, nuevo) => { if (nuevo === p.permiso) return; hacer('personas: cambió rol', p.email, () => cambiarPerfilAdmin(p.id, { permiso: nuevo }), { antes: { permiso: p.permiso }, despues: { permiso: nuevo } }); };
+  const poder = (p, k) => {
+    const nuevos = p.poderes.includes(k) ? p.poderes.filter((x) => x !== k) : [...p.poderes, k];
+    hacer(`personas: ${p.poderes.includes(k) ? 'quitó' : 'dio'} poder ${k}`, p.email, () => cambiarPerfilAdmin(p.id, { poderes: nuevos }), { antes: { poderes: p.poderes }, despues: { poderes: nuevos } });
+  };
+  const suspender = (p) => {
+    const m = motivo(p.suspendido ? `Reactivar a ${p.corto}` : `Suspender a ${p.corto}`); if (!m) return;
+    hacer(`personas: ${p.suspendido ? 'reactivó' : 'suspendió'} acceso`, p.email, () => cambiarPerfilAdmin(p.id, { suspendido: !p.suspendido }), { motivo: m, antes: { suspendido: p.suspendido }, despues: { suspendido: !p.suspendido } });
+  };
+  const reasignar = (p, a) => {
+    if (!a) return; const n = abiertas(p.id); const dest = db.personas.find((x) => x.id === a);
+    if (!confirm(`¿Pasar ${n} tareas abiertas de ${p.corto} a ${dest?.corto}? Se quedan en su proyecto y a ${dest?.corto} le llega un aviso por cada una.`)) return;
+    const m = motivo('Reasignar trabajo'); if (!m) return;
+    const hechas = reasignarTareas(p.id, a, yo); ctx.registrar('personas: reasignó tareas', { objeto: p.email, motivo: m, despues: { a: dest?.email, tareas: hechas } }); toast(`${hechas} tareas reasignadas`);
+  };
+  const invitar = (e) => {
+    e.preventDefault();
+    const correo = alta.correo.trim().toLowerCase();
+    if (!/^[^@\s]+@spark225\.com$/.test(correo) || !alta.nombre.trim()) return toast('Nombre y correo @spark225.com');
+    const id = correo.split('@')[0].replace(/[^a-z0-9]+/g, '-');
+    hacer('personas: dio de alta', correo, () => invitarPersona({ id, email: correo, nombre: alta.nombre.trim(), corto: alta.nombre.trim().split(' ')[0], permiso: 'colaborador', color: '#5C7CFA' }));
+    setAlta({ nombre: '', correo: '' });
+  };
+  return html`<section class="pt-panel pd-personas"><h2 class="pt-h">Personas y accesos <span class="num">${db.personas.length}</span>
+      <label class="mt-buscar pd-filtro">${I('buscar')}<input placeholder="Buscar persona" value=${q} onInput=${(e) => setQ(e.target.value)} /></label></h2>
+    ${pend.length > 0 && html`<div class="pd-pend"><p>${I('reloj')}Esperan aprobación</p>${pend.map((p) => html`<div key=${p.id} class="pd-fila">
+      <span class="pd-n"><b>${p.nombre}</b><small>${p.email}</small></span>
+      <button class="btn chico prim" disabled=${ocupado} onClick=${() => hacer('personas: aprobó', p.email, () => aprobarPersona(p.id))}>Aprobar</button>
+      <button class="btn chico peligro" disabled=${ocupado} onClick=${() => { if (confirm(`¿Rechazar a ${p.nombre}? Se borra su solicitud; podrá volver a pedir acceso.`)) hacer('personas: rechazó', p.email, () => rechazarPersona(p.id)); }}>Rechazar</button></div>`)}</div>`}
+    <div class="pd-tabla">${personas.map((p) => { const yoMismo = p.id === yo; const n = abiertas(p.id);
+      return html`<div key=${p.id} class=${'pd-fila' + (p.suspendido ? ' suspendido' : '')}>
+        <span class="pd-n"><${Avatar} p=${p} /><span><b>${p.nombre}${p.espejoDe ? html` <em class="pd-tag">espejo</em>` : null}${p.suspendido ? html` <em class="pd-tag rojo">suspendido</em>` : null}</b><small>${p.email || ''} · ${p.puesto || ''} · ${n} abiertas</small></span></span>
+        <select class="control chico" value=${p.permiso} disabled=${ocupado || p.permiso === 'dueno' || yoMismo} onChange=${(e) => rol(p, e.target.value)} aria-label="Rol">
+          ${p.permiso === 'dueno' ? html`<option value="dueno">Dueño</option>` : html`<option value="colaborador">Colaborador</option><option value="admin">Administrador</option>`}</select>
+        <span class="pd-poderes">${['administrador', 'programador'].map((k) => html`<label key=${k} class="pd-chk" title=${yoMismo && k === 'administrador' ? 'No te puedes quitar este poder a ti mismo' : ''}><input type="checkbox" checked=${p.poderes.includes(k)} disabled=${ocupado || (yoMismo && k === 'administrador')} onChange=${() => poder(p, k)} />${k === 'administrador' ? 'Admin' : 'Programador'}</label>`)}</span>
+        <span class="pd-acc">
+          ${!yoMismo && html`<button class="btn chico" disabled=${ocupado} onClick=${() => { const m = motivo(`Ver el Portal como ${p.corto}`); if (m) ctx.verComo(p.id, m); }}>Ver como</button>`}
+          ${n > 0 && html`<select class="control chico" value="" disabled=${ocupado} onChange=${(e) => reasignar(p, e.target.value)} aria-label="Reasignar trabajo"><option value="">Reasignar…</option>${db.personas.filter((x) => x.id !== p.id && !x.suspendido && !x.espejoDe).map((x) => html`<option key=${x.id} value=${x.id}>a ${x.corto}</option>`)}</select>`}
+          ${!yoMismo && html`<button class=${'btn chico' + (p.suspendido ? '' : ' peligro')} disabled=${ocupado} onClick=${() => suspender(p)}>${p.suspendido ? 'Reactivar' : 'Suspender'}</button>`}
+        </span></div>`; })}</div>
+    <form class="pd-alta" onSubmit=${invitar}><b>Dar de alta</b>
+      <input class="control chico" placeholder="Nombre" value=${alta.nombre} onInput=${(e) => setAlta({ ...alta, nombre: e.target.value })} />
+      <input class="control chico" type="email" placeholder="correo@spark225.com" value=${alta.correo} onInput=${(e) => setAlta({ ...alta, correo: e.target.value })} />
+      <button class="btn chico" type="submit" disabled=${ocupado}>${I('mas')}Dar de alta</button></form>
+    <p class="pt-nota">Suspender corta su acceso en la base (no ve ni escribe nada) sin borrar su perfil ni sus tareas. «Ver como» es solo lectura: lo privado de esa persona sigue oculto y nada se guarda.</p>
+  </section>`;
+}
+
+// Franja mientras se ve el Portal como otra persona.
+export function FranjaVerComo({ ctx }) {
+  if (!ctx.viendoComo) return null;
+  const p = ctx.db.personas.find((x) => x.id === ctx.yo);
+  return html`<div class="pd-franja f-vercomo" role="status">${I('ojo')}<b>Viendo como ${p?.corto || ''}</b><span>Solo lectura · nada se guarda · lo privado de ${p?.corto || 'esta persona'} sigue oculto</span><button onClick=${ctx.terminarVerComo}>Salir</button></div>`;
 }
 
 export function PanelProgramador({ ctx }) {

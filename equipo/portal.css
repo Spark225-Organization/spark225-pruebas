@@ -488,3 +488,20 @@
 .pd-sec b { font-size: 14px; } .pd-sec p { margin: 4px 0 0; font-size: 12.5px; color: var(--tinta-3); }
 .pd-sec em { margin-left: auto; align-self: flex-start; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--grafito); color: var(--tinta-3); white-space: nowrap; }
 .pd-filtro { margin-left: auto; }
+/* Personas y accesos (Fase A1) */
+.pd-personas .pt-h .pd-filtro { margin-left: auto; }
+.pd-pend { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ambar) 10%, transparent); }
+.pd-pend > p { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font: 600 12.5px Inter, sans-serif; color: #9A6A00; }
+.pd-pend svg { width: 14px; height: 14px; }
+.pd-tabla { display: flex; flex-direction: column; }
+.pd-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 4px; border-bottom: 1px solid var(--trazo); }
+.pd-fila.suspendido { opacity: .6; }
+.pd-n { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
+.pd-n b { font-weight: 500; font-size: 14px; } .pd-n small { display: block; color: var(--tinta-3); font-size: 12px; }
+.pd-tag { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--grafito); color: var(--tinta-3); }
+.pd-tag.rojo { background: color-mix(in srgb, var(--rojo) 14%, transparent); color: var(--rojo); }
+.pd-poderes { display: flex; gap: 10px; }
+.pd-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--tinta-2); }
+.pd-acc { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-alta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+.pd-franja.f-vercomo { background: linear-gradient(90deg, #0E5A52, #1E9E8A); }

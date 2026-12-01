@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020300';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020400';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -61,7 +61,12 @@ function purgar(e) {
   e.actividades = e.actividades.filter((a) => !a.archivada || new Date(a.archivada).getTime() > limite);
   return e;
 }
+// «Ver como» (Fase A1): solo lectura. Nada se guarda ni se sube mientras está activo; al salir se recarga.
+let soloLectura = false;
+export const ponerSoloLectura = (v) => { soloLectura = !!v; };
+export const esSoloLectura = () => soloLectura;
 function guardar() {
+  if (soloLectura) { oyentes.forEach((f) => f(estado)); return; }
   if (nube.activa) programarSubida();
   else { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); errorGuardado = false; } catch (_) { errorGuardado = true; } }
   oyentes.forEach((f) => f(estado));
@@ -122,7 +127,7 @@ export function esAdmin(uId) { const p = persona(uId); return p && (p.permiso ==
 // En listas de personas cada quien aparece una sola vez: se ve la cuenta con la que entraste y se oculta su pareja.
 export function personasUnicas(yo) {
   const yoP = estado.personas.find((p) => p.id === yo);
-  return estado.personas.filter((p) => p.id === yo || (!p.espejoDe && p.id !== yoP?.espejoDe));
+  return estado.personas.filter((p) => p.id === yo || (!p.espejoDe && !p.suspendido && p.id !== yoP?.espejoDe));
 }
 export function mismaPersona(a, b) {
   if (a === b) return true;
@@ -446,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020300';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020400';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -496,7 +501,7 @@ export async function conectarNube(perfil) {
   const y = perfil.id;
   const e = {
     version: 5, creado: hoyISO(), papeleraDias: 30, nube: true,
-    personas: perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [] })),
+    personas: perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes, suspendido, creado, bienvenida }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [], suspendido: !!suspendido, creado: creado || null, bienvenida: bienvenida || null })),
     pendientes: perfiles.filter((p) => p.permiso === 'pendiente'),
     clientes: por('clientes'), proyectos: por('proyectos'), actividades: por('actividades'), minutas: por('minutas').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')),
     avisos: por('avisos').sort((a, b) => b.cuando.localeCompare(a.cuando)), eventos: por('eventos').sort((a, b) => b.cuando.localeCompare(a.cuando)),
@@ -525,7 +530,7 @@ function detenerNube() {
   nube.activa = false; nube.yo = null; foto = new Map();
 }
 export function refrescarPersonas(perfiles) {
-  estado.personas = perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [] }));
+  estado.personas = perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes, suspendido, creado, bienvenida }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [], suspendido: !!suspendido, creado: creado || null, bienvenida: bienvenida || null }));
   estado.pendientes = perfiles.filter((p) => p.permiso === 'pendiente');
   oyentes.forEach((f) => f(estado));
 }

@@ -1,7 +1,7 @@
 // Conexión con Supabase: sesión, carga inicial, guardado con reintentos y cambios en vivo.
 // La app trabaja en memoria (rápida) y esta capa sube cada cambio en segundo plano.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612020300';
+import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612020400';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'ssam-equipo-auth' },
@@ -150,6 +150,15 @@ export async function subirAjustes(persona, datos) {
 }
 export async function aprobarPersona(id, permiso = 'colaborador') {
   const { error } = await sb.from('perfiles').update({ permiso }).eq('id', id);
+  if (error) throw error;
+}
+// Panel de administrador (Fase A1). La base decide quién puede: permisos (admin), poderes y suspender (poder de administrador).
+export async function cambiarPerfilAdmin(id, cambios) {
+  const { error } = await sb.from('perfiles').update(cambios).eq('id', id);
+  if (error) throw error;
+}
+export async function rechazarPersona(id) {
+  const { error } = await sb.from('perfiles').delete().eq('id', id).eq('permiso', 'pendiente');
   if (error) throw error;
 }
 export async function invitarPersona(p) {

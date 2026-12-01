@@ -416,7 +416,7 @@ const ClientPortal = () => {
       </Card>
 
       {/* Productos con indicaciones médicas + próximas entregas */}
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <Card className="border-none shadow-sm">
           <CardHeader className="pb-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[#0E1E2A]">
@@ -424,7 +424,7 @@ const ClientPortal = () => {
             </h2>
           </CardHeader>
           <CardContent>
-            <div className="overflow-hidden rounded-md border">
+            <div className="overflow-x-auto rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">

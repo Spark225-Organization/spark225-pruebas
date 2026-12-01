@@ -449,3 +449,17 @@
 .ta-acciones .ind { cursor: pointer; text-align: left; font: inherit; color: inherit; }
 .ta-acciones .i-atencion .ind-v { color: var(--ambar); }
 .ta-lista { margin-top: 12px; }
+.md-aprob { margin: 0 0 8px; font-size: 12px; color: var(--verde); font-weight: 500; }
+.md-obj { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.md-obj li { display: grid; grid-template-columns: 1fr 120px auto auto; align-items: center; gap: 10px; font-size: 13.5px; }
+.md-obj li small { display: block; color: var(--tinta-3); font-size: 12px; }
+.md-obj li i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--naranja) var(--p), var(--grafito) var(--p)); }
+.md-estado { font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: var(--grafito); }
+.md-estado.e-encurso { background: color-mix(in srgb, #3B82C4 15%, transparent); color: #2A6AA6; }
+.md-estado.e-enriesgo { background: color-mix(in srgb, var(--ambar) 18%, transparent); color: #9A6A00; }
+.md-estado.e-atrasado { background: color-mix(in srgb, var(--rojo) 14%, transparent); color: var(--rojo); }
+.md-estado.e-cumplido { background: color-mix(in srgb, var(--verde) 15%, transparent); color: var(--verde); }
+.md-est.n-rojo { background: color-mix(in srgb, var(--rojo) 14%, transparent); color: var(--rojo); }
+.md-est.n-verde { background: color-mix(in srgb, var(--verde) 15%, transparent); color: var(--verde); }
+.md-est.n-super { background: var(--fm-s); color: #fff; }
+.md-alerta.ambar { background: color-mix(in srgb, var(--ambar) 14%, transparent); color: #9A6A00; }

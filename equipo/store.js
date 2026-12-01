@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020110';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020200';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -446,7 +446,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020110';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020200';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -984,3 +984,11 @@ export function miembrosArea(area) {
   return { hoy: del.filter((d) => d.activo !== false && d.perfil).map((d) => d.perfil), historico: del.filter((d) => d.activo === false) };
 }
 export const reportesDirectos = (uId) => estado.personas.filter((p) => !p.espejoDe && p.id !== uId && mismaPersona(managerDe(p.id), uId)).map((p) => p.id);
+// Capa privada de Mi página (llega solo a quien puede verla: persona, su manager y el Founder).
+export function privadoDe(uId, tipo) { return (estado.equipo || []).filter((d) => d.tipo === tipo && mismaPersona(d.persona, uId)); }
+// Última captura de cada KPI de una persona.
+export function capturasActuales(uId) {
+  const m = new Map();
+  privadoDe(uId, 'captura').sort((a, b) => (a.periodo || '').localeCompare(b.periodo || '')).forEach((c) => { if (c.kpi) m.set(c.kpi, c); });
+  return m;
+}

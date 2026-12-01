@@ -73,8 +73,78 @@ export const registrarMenuCodigo = (ids: string[]) => { MENU_CODIGO = ids; };
 export const esHex = (x: string) => /^#[0-9A-Fa-f]{6}$/.test(x);
 export const esUrlSegura = (x: string) => /^https:\/\/[^\s]+\.[^\s]+$/.test(x);
 
+// ── Bloques y páginas (Bloque 9) ──
+/** Pantallas que se pueden componer y sus secciones del código, en su orden de siempre. */
+export const PAGINAS_COMPONIBLES: Record<string, { nombre: string; audiencia: "equipo" | "clientes"; secciones: { id: string; nombre: string }[] }> = {
+  "interno.inicio": { nombre: "Inicio del equipo", audiencia: "equipo", secciones: [{ id: "contenido", nombre: "Tablero de siempre" }] },
+  "interno.porEntregar": { nombre: "Por entregar · columna principal", audiencia: "equipo", secciones: [{ id: "lista", nombre: "Lo que te toca" }, { id: "esperando", nombre: "Esperando al cliente" }] },
+  "interno.porEntregar.lateral": { nombre: "Por entregar · columna lateral", audiencia: "equipo", secciones: [{ id: "correcciones", nombre: "Correcciones abiertas" }, { id: "calificaciones", nombre: "Calificaciones" }] },
+  "portal.inicio": {
+    nombre: "Inicio del cliente",
+    audiencia: "clientes",
+    secciones: [
+      { id: "plazos", nombre: "Revisiones por vencer" },
+      { id: "revisar", nombre: "Pendientes de su revisión" },
+      { id: "mensajes", nombre: "Mensajes de Spark225" },
+      { id: "solicitudes", nombre: "Sus solicitudes y calificar" },
+      { id: "etapas", nombre: "Etapas" },
+      { id: "materiales", nombre: "Materiales" },
+      { id: "productos", nombre: "Productos y próximas entregas" },
+    ],
+  },
+  "portal.ficha": {
+    nombre: "Ficha del material (cliente)",
+    audiencia: "clientes",
+    secciones: [
+      { id: "calificar", nombre: "Calificación" },
+      { id: "revision", nombre: "Revisión (aprobar o rechazar)" },
+      { id: "etapas", nombre: "Etapa del material" },
+      { id: "fechas", nombre: "Fechas" },
+      { id: "conversacion", nombre: "Conversación" },
+    ],
+  },
+};
+export type Entrada = { id: string; oculto?: boolean; roles?: RolMenu[] };
+export type FiltroMateriales = { grupo: "todos" | "revisar" | "desarrollo" | "aprobado" | "entregado" | "vencidos"; soloMios?: boolean; max?: number };
+export type Bloque = {
+  tipo: "texto" | "enlaces" | "embebido" | "lista" | "contador";
+  titulo: string;
+  texto?: string;
+  enlaces?: { etiqueta: string; url: string }[];
+  url?: string;
+  alto?: number;
+  filtro?: FiltroMateriales;
+};
+export type PaginaPropia = { slug: string; titulo: string; audiencia: "equipo" | "clientes"; bloques: string[]; enMenu: boolean };
+/** Solo se pueden embeber estos dominios (nada de sitios arbitrarios dentro del SSAM). */
+export const DOMINIOS_EMBEBIDO = ["docs.google.com", "drive.google.com", "lookerstudio.google.com", "www.figma.com", "www.youtube-nocookie.com", "www.youtube.com", "player.vimeo.com"];
+export const embebidoPermitido = (url?: string) => {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "https:" && DOMINIOS_EMBEBIDO.includes(u.hostname);
+  } catch {
+    return false;
+  }
+};
+const GRUPOS_FILTRO = ["todos", "revisar", "desarrollo", "aprobado", "entregado", "vencidos"];
+function bloqueValido(b: any): Bloque | null {
+  if (!b || !["texto", "enlaces", "embebido", "lista", "contador"].includes(b.tipo)) return null;
+  const out: Bloque = { tipo: b.tipo, titulo: String(b.titulo ?? "").slice(0, 60) };
+  if (b.tipo === "texto") out.texto = String(b.texto ?? "").slice(0, 2000);
+  if (b.tipo === "enlaces") out.enlaces = (Array.isArray(b.enlaces) ? b.enlaces : []).filter((e: any) => e?.etiqueta && esUrlSegura(e.url)).slice(0, 12).map((e: any) => ({ etiqueta: String(e.etiqueta).slice(0, 40), url: e.url }));
+  if (b.tipo === "embebido") { out.url = embebidoPermitido(b.url) ? b.url : ""; out.alto = Math.min(900, Math.max(200, Number(b.alto) || 420)); }
+  if (b.tipo === "lista" || b.tipo === "contador") {
+    const f = b.filtro ?? {};
+    out.filtro = { grupo: GRUPOS_FILTRO.includes(f.grupo) ? f.grupo : "todos", soloMios: !!f.soloMios, max: Math.min(20, Math.max(1, Number(f.max) || 5)) };
+  }
+  return out;
+}
+
 // ── Estado ──
 export type DatosConfig = {
+  composicion: Record<string, Entrada[]>;
+  bloques: Record<string, Bloque>;
+  paginas: PaginaPropia[];
   reglas: Reglas;
   textos: Record<string, string>;
   menu: ItemMenu[];
@@ -105,7 +175,21 @@ export function normalizar(d?: Partial<DatosConfig> | null): DatosConfig {
   };
   const marcaCliente: DatosConfig["marcaCliente"] = {};
   for (const [k, v] of Object.entries(d?.marcaCliente ?? {})) if (v && esUrlSegura(v.logo)) marcaCliente[k] = { logo: v.logo, activo: !!v.activo };
-  return { reglas, textos, menu, enlacesCliente, tema, marcaCliente };
+  const bloques: Record<string, Bloque> = {};
+  for (const [k, v] of Object.entries(d?.bloques ?? {})) { const b = bloqueValido(v); if (b && k.startsWith("b-")) bloques[k] = b; }
+  const composicion: Record<string, Entrada[]> = {};
+  for (const [pag, def] of Object.entries(PAGINAS_COMPONIBLES)) {
+    const ids = def.secciones.map((x) => x.id);
+    const guardadas = (d?.composicion?.[pag] ?? []).filter((e) => e && (ids.includes(e.id) || bloques[e.id]));
+    const vistas = new Set<string>();
+    const lista = guardadas.filter((e) => (vistas.has(e.id) ? false : (vistas.add(e.id), true))).map((e) => ({ id: e.id, ...(e.oculto ? { oculto: true } : {}), ...(e.roles?.length ? { roles: e.roles } : {}) }));
+    composicion[pag] = [...lista, ...ids.filter((id) => !vistas.has(id)).map((id) => ({ id }))];
+  }
+  const slugs = new Set<string>();
+  const paginas: PaginaPropia[] = (d?.paginas ?? [])
+    .filter((p) => p && /^[a-z0-9-]{2,40}$/.test(p.slug) && !slugs.has(p.slug) && (slugs.add(p.slug), true))
+    .map((p) => ({ slug: p.slug, titulo: String(p.titulo ?? "").slice(0, 60) || p.slug, audiencia: p.audiencia === "clientes" ? "clientes" : "equipo", bloques: (p.bloques ?? []).filter((id) => bloques[id]), enMenu: !!p.enMenu }));
+  return { reglas, textos, menu, enlacesCliente, tema, marcaCliente, composicion, bloques, paginas };
 }
 
 // Lo activo se guarda a nivel de módulo para que funciones fuera de React (plazos, semáforos) lo lean.
@@ -116,6 +200,9 @@ export const reglas = () => activa.reglas;
 export const tema = () => activa.tema;
 export const menuConfig = () => activa.menu;
 export const enlacesCliente = () => activa.enlacesCliente;
+export const composicionDe = (pagina: string) => activa.composicion[pagina] ?? (PAGINAS_COMPONIBLES[pagina]?.secciones.map((x) => ({ id: x.id })) ?? []);
+export const bloqueDe = (id: string) => activa.bloques[id];
+export const paginasPropias = () => activa.paginas;
 export const marcaDe = (clienteId?: string | null) => (clienteId ? activa.marcaCliente[clienteId] : undefined);
 export const opcionesPlazo = () => opcionesDe(activa.reglas);
 export function tx(clave: string, vars: Record<string, string | number> = {}) {

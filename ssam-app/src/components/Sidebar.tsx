@@ -20,6 +20,7 @@ import {
   FilePlus2,
   ListTodo,
   ExternalLink,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ import {
 } from "@/lib/auth";
 import { Marca } from "@/components/Marca";
 import { Interruptores } from "@/components/poderes/Poderes";
-import { menuConfig, registrarMenuCodigo, tema, type RolMenu } from "@/lib/configBase";
+import { menuConfig, registrarMenuCodigo, tema, paginasPropias, type RolMenu } from "@/lib/configBase";
 
 export interface NavItem {
   label: string;
@@ -79,7 +80,7 @@ export const GRUPOS: { titulo: string; icon: React.ElementType; items: NavItem[]
 // El modo programador (Bloque 8) puede ordenar, renombrar, ocultar por rol y
 // agregar enlaces propios al menú principal. Los grupos (Catálogos, Equipo) no cambian.
 registrarMenuCodigo(PRINCIPAL.map((i) => i.href));
-export type Entrada = { tipo: "codigo"; item: NavItem; etiqueta: string } | { tipo: "enlace"; id: string; etiqueta: string; url: string };
+export type Entrada = { tipo: "codigo"; item: NavItem; etiqueta: string } | { tipo: "enlace"; id: string; etiqueta: string; url: string } | { tipo: "pagina"; id: string; etiqueta: string; href: string };
 export function menuPrincipal(can: (p: keyof RolePermissions) => boolean, rol: string | undefined): Entrada[] {
   const r = rol as RolMenu;
   const out: Entrada[] = [];
@@ -93,6 +94,8 @@ export function menuPrincipal(can: (p: keyof RolePermissions) => boolean, rol: s
     const item = PRINCIPAL.find((i) => i.href === cfg.id);
     if (item && can(item.permission)) out.push({ tipo: "codigo", item, etiqueta: cfg.etiqueta || item.label });
   }
+  // Páginas del equipo hechas en el modo programador (Bloque 9) que van en el menú.
+  for (const p of paginasPropias()) if (p.enMenu && p.audiencia === "equipo") out.push({ tipo: "pagina", id: p.slug, etiqueta: p.titulo, href: `/p/${p.slug}` });
   return out;
 }
 
@@ -146,6 +149,16 @@ export const Sidebar = () => {
         )}
         <nav className="space-y-1">
           {entradas.map((en) => {
+            if (en.tipo === "pagina") {
+              const on = location.pathname === en.href;
+              return (
+                <Link key={en.id} to={en.href} className={cn("relative group flex items-center gap-3 rounded-[8px] px-3.5 py-2.5 text-sm font-medium transition-colors", on ? "bg-white/10 font-semibold text-white" : "text-white/70 hover:bg-white/5 hover:text-white")}>
+                  {on && <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#E37439]" />}
+                  <FileText className={cn("h-4 w-4 shrink-0", on ? "text-[#E37439]" : "text-white/50 group-hover:text-white")} />
+                  <span className="flex-1 truncate">{en.etiqueta}</span>
+                </Link>
+              );
+            }
             if (en.tipo === "enlace")
               return (
                 <a key={en.id} href={en.url} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-[8px] px-3.5 py-2.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white">

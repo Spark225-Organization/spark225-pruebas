@@ -7,7 +7,7 @@
 import { useConfigActiva } from "@/lib/config";
 import { estadoPlazo, TONO_PLAZO } from "@/lib/plazos";
 import { RecordatorioPlazos } from "@/components/portal/RecordatorioPlazos";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   LayoutList,
@@ -32,6 +32,7 @@ import { PedirMaterial } from "@/components/portal/PedirMaterial";
 import { MisSolicitudes } from "@/components/portal/MisSolicitudes";
 import { PorCalificar } from "@/components/portal/PorCalificar";
 import { tx } from "@/lib/configBase";
+import { Composicion, EVENTO_ABRIR } from "@/components/Composicion";
 import { useOperacion } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
 import type { Material, ClientTimelineRow, MaterialMetric, MaterialForecast } from "@/lib/api-types";
@@ -71,6 +72,12 @@ const ClientPortal = () => {
   const [ocultarEntregados, setOcultarEntregados] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [pidiendo, setPidiendo] = useState(false);
+  // Un bloque «lista de materiales» del modo programador abre la ficha con este evento.
+  useEffect(() => {
+    const abrir = (e: Event) => setAbierto((e as CustomEvent).detail);
+    window.addEventListener(EVENTO_ABRIR, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR, abrir);
+  }, []);
 
   // Solo sus materiales visibles (la base ya lo filtra; aquí se refuerza).
   const mios: Material[] = useMemo(() => {
@@ -245,9 +252,19 @@ const ClientPortal = () => {
         </div>
       </div>
 
+      {/* Secciones del inicio: orden, ocultar y bloques propios los decide el modo programador (Bloque 9). */}
+      <Composicion
+        pagina="portal.inicio"
+        className="space-y-6"
+        secciones={{
+          plazos: (
+            <>
       {/* Recordatorio: lo que vence hoy o ya venció */}
       <RecordatorioPlazos materiales={porRevisar} abrir={setAbierto} />
-
+            </>
+          ),
+          revisar: (
+            <>
       {/* Lo que espera su revisión (lo único que depende del cliente) */}
       {porRevisar.length > 0 && (
         <section aria-label="Pendientes de tu revisión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -281,16 +298,24 @@ const ClientPortal = () => {
           })}
         </section>
       )}
-
+            </>
+          ),
+          mensajes: (
+            <>
       <MensajesSpark materiales={mios} abrir={setAbierto} />
-
+            </>
+          ),
+          solicitudes: (
+            <>
       {/* Lo que pidió y lo que puede calificar (Bloque 4) */}
       <div className="grid gap-4 empty:hidden lg:grid-cols-2 [&>*]:min-w-0 [&>*:only-child]:lg:col-span-2">
         <MisSolicitudes abrir={setAbierto} />
         <PorCalificar materiales={mios} />
       </div>
-      {pidiendo && <PedirMaterial onCerrar={() => setPidiendo(false)} />}
-
+            </>
+          ),
+          etapas: (
+            <>
       {/* Etapas en orden cronológico; cada una filtra la tabla */}
       <section aria-label="Materiales por etapa">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -334,7 +359,10 @@ const ClientPortal = () => {
           </div>
         )}
       </section>
-
+            </>
+          ),
+          materiales: (
+            <>
       {/* Materiales: tarjeta con búsqueda, filtros y tabla, como el administrador */}
       <Card id="materiales" className="scroll-mt-6 border-none shadow-sm">
         <CardHeader className="space-y-3 pb-3">
@@ -418,7 +446,10 @@ const ClientPortal = () => {
           )}
         </CardContent>
       </Card>
-
+            </>
+          ),
+          productos: (
+            <>
       {/* Productos con indicaciones médicas + próximas entregas */}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <Card className="border-none shadow-sm">
@@ -516,6 +547,11 @@ const ClientPortal = () => {
           </CardContent>
         </Card>
       </section>
+            </>
+          ),
+        }}
+      />
+      {pidiendo && <PedirMaterial onCerrar={() => setPidiendo(false)} />}
 
       <MaterialFicha material={material} onClose={() => setAbierto(null)} onCambio={data.reload} />
     </div>

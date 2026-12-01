@@ -14,6 +14,7 @@ import { momento, momentoIndice, pasoHecho, semaforo, TONO_CLASE, MOMENTOS } fro
 import { RevisionCliente } from "@/components/portal/RevisionCliente";
 import { CalificarFicha } from "@/components/portal/CalificarFicha";
 import { registrarApertura } from "@/lib/cliente";
+import { Composicion } from "@/components/Composicion";
 import { CommentThread } from "@/components/portal/CommentThread";
 import { FechaRequeridaClienteCard } from "@/components/material/FechaRequeridaClienteCard";
 import { useAuth } from "@/lib/auth";
@@ -253,10 +254,23 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
         </section>
 
         {/* Panel lateral */}
-        <aside className="min-h-0 space-y-4 overflow-y-auto border-t border-[#E3E6EA] bg-white p-4 pb-24 sm:p-5 sm:pb-24 lg:border-l lg:border-t-0" aria-label="Detalle y acciones">
+        <aside className="min-h-0 overflow-y-auto border-t border-[#E3E6EA] bg-white p-4 pb-24 sm:p-5 sm:pb-24 lg:border-l lg:border-t-0" aria-label="Detalle y acciones">
+          <Composicion
+            pagina="portal.ficha"
+            className="space-y-4"
+            secciones={{
+              calificar: (
+                <>
           <CalificarFicha material={material} />
+                </>
+              ),
+              revision: (
+                <>
           {momento(material) === "revisar" && <RevisionCliente material={material} vigente={vigentePieza} onDone={() => { setRecarga((n) => n + 1); onCambio(); }} />}
-
+                </>
+              ),
+              etapas: (
+                <>
           <div>
             <p className="mb-2 text-xs font-semibold text-[#7A8590]">Etapa del material</p>
             <ol className="space-y-0">
@@ -273,7 +287,10 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
               ))}
             </ol>
           </div>
-
+                </>
+              ),
+              fechas: (
+                <>
           <div className="grid gap-3">
             {can("captureFechaRequerida") && <FechaRequeridaClienteCard material={material} onDone={onCambio} />}
             <div className="flex items-center gap-3 rounded-2xl border border-[#E3E6EA] px-4 py-3">
@@ -284,13 +301,20 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
               </div>
             </div>
           </div>
-
+                </>
+              ),
+              conversacion: (
+                <>
           <div>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#7A8590]">
               <MessageSquare className="h-3.5 w-3.5" /> Conversación con Spark225
             </p>
             <CommentThread key={recarga} materialId={material.id} />
           </div>
+                </>
+              ),
+            }}
+          />
         </aside>
       </div>
     </div>,

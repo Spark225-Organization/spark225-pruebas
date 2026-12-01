@@ -19,6 +19,7 @@ import { EsperandoCliente, type UltimoRecordatorio } from "@/components/material
 import { Estrellas } from "@/components/portal/Calificar";
 import { CRITERIOS, type Calificacion } from "@/lib/cliente";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Composicion } from "@/components/Composicion";
 import { cn } from "@/lib/utils";
 
 const DIA = 86400000;
@@ -123,7 +124,12 @@ export default function PorEntregar() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] [&>*]:min-w-0">
-        <div className="space-y-6">
+        <Composicion
+          pagina="interno.porEntregar"
+          className="space-y-6"
+          secciones={{
+            lista: (
+              <>
           {meToca.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No tienes materiales esperando trabajo tuyo.</p>
           ) : (
@@ -162,12 +168,20 @@ export default function PorEntregar() {
               </section>
             ))
           )}
+              </>
+            ),
+            esperando: (
           <EsperandoCliente materiales={mios} recordatorios={recordatorios} abrir={(id) => navigate(`/materials/${id}`)} mostrarCliente />
-        </div>
+            ),
+          }}
+        />
 
-        <aside className="space-y-6">
-          <Correcciones abiertas={abiertas} />
-          <MisCalificaciones califs={califs} materiales={mios} />
+        <aside>
+          <Composicion
+            pagina="interno.porEntregar.lateral"
+            className="space-y-6"
+            secciones={{ correcciones: <Correcciones abiertas={abiertas} />, calificaciones: <MisCalificaciones califs={califs} materiales={mios} /> }}
+          />
         </aside>
       </div>
 

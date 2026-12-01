@@ -5,9 +5,10 @@
 // como un cliente (en la demo). Menú, tema y bloques llegan en los Bloques 8 y 9.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { SlidersHorizontal, Type, History, RotateCcw, Eye, X, Search, Upload, PanelsTopLeft } from "lucide-react";
+import { SlidersHorizontal, Type, History, RotateCcw, Eye, X, Search, Upload, PanelsTopLeft, LayoutGrid } from "lucide-react";
 import { EditorMenuTema } from "./EditorMenuTema";
-import { esHex, esUrlSegura } from "@/lib/configBase";
+import { EditorBloques } from "./EditorBloques";
+import { esHex, esUrlSegura, embebidoPermitido } from "@/lib/configBase";
 import {
   useConfig, normalizar, validarReglas, variablesInvalidas, REGLAS_BASE, REGLAS_INFO, DICCIONARIO,
   type DatosConfig, type Reglas, type FilaConfig,
@@ -16,11 +17,12 @@ import { DEMO, DEMO_INTERNOS, DEMO_LABORATORIOS } from "@/lib/demo/demoState";
 import { DialogoMotivo } from "@/components/poderes/Dialogo";
 import { cn } from "@/lib/utils";
 
-type Pestana = "reglas" | "textos" | "menu" | "versiones";
+type Pestana = "reglas" | "textos" | "menu" | "bloques" | "versiones";
 /** Campos a medio escribir (color o dirección inválidos): no se guardan hasta que estén bien. */
 const temaInvalido = (d: DatosConfig) =>
   !esHex(d.tema.acento) || !esHex(d.tema.menuFondo) || (!!d.tema.logo && !esUrlSegura(d.tema.logo)) ||
-  Object.values(d.marcaCliente).some((m) => !!m.logo && !esUrlSegura(m.logo));
+  Object.values(d.marcaCliente).some((m) => !!m.logo && !esUrlSegura(m.logo)) ||
+  Object.values(d.bloques).some((b) => b.tipo === "embebido" && !!b.url && !embebidoPermitido(b.url));
 const fh = (s?: string) => (s ? new Date(s).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
 export default function PanelProgramador() {
@@ -55,7 +57,7 @@ export default function PanelProgramador() {
     const p = normalizar(publicado?.datos);
     const r = (Object.keys(d.reglas) as (keyof Reglas)[]).filter((k) => String(d.reglas[k]) !== String(p.reglas[k])).length;
     const t = Object.keys(DICCIONARIO).filter((k) => (d.textos[k] ?? "") !== (p.textos[k] ?? "")).length;
-    const otros = (["menu", "enlacesCliente", "tema", "marcaCliente"] as const).filter((k) => JSON.stringify(normalizar(d)[k]) !== JSON.stringify(p[k])).length;
+    const otros = (["menu", "enlacesCliente", "tema", "marcaCliente", "composicion", "bloques", "paginas"] as const).filter((k) => JSON.stringify(normalizar(d)[k]) !== JSON.stringify(p[k])).length;
     return r + t + otros;
   }, [d, publicado]);
 
@@ -77,8 +79,8 @@ export default function PanelProgramador() {
 
       <VistaPrevia onAbrir={setVista} />
 
-      <div role="tablist" className="mb-4 mt-5 flex w-fit rounded-xl bg-muted p-1">
-        {([["reglas", SlidersHorizontal, "Reglas"], ["textos", Type, "Textos"], ["menu", PanelsTopLeft, "Menú y tema"], ["versiones", History, "Versiones"]] as const).map(([v, I, t]) => (
+      <div role="tablist" className="mb-4 mt-5 flex w-fit max-w-full overflow-x-auto rounded-xl bg-muted p-1">
+        {([["reglas", SlidersHorizontal, "Reglas"], ["textos", Type, "Textos"], ["menu", PanelsTopLeft, "Menú y tema"], ["bloques", LayoutGrid, "Bloques y páginas"], ["versiones", History, "Versiones"]] as const).map(([v, I, t]) => (
           <button key={v} role="tab" aria-selected={pestana === v} onClick={() => setPestana(v)} className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold", pestana === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             <I className="h-4 w-4" /> {t}
             {v === "versiones" && <span className="text-xs font-normal tabular-nums">{versiones.length}</span>}
@@ -88,6 +90,7 @@ export default function PanelProgramador() {
 
       {pestana === "reglas" && <EditorReglas reglas={d.reglas} errores={errores} onCambio={(r) => cambiar({ ...d, reglas: r })} />}
       {pestana === "menu" && <EditorMenuTema d={d} cambiar={cambiar} />}
+      {pestana === "bloques" && <EditorBloques d={d} cambiar={cambiar} />}
       {pestana === "textos" && <EditorTextos textos={d.textos} onCambio={(t) => cambiar({ ...d, textos: t })} />}
       {pestana === "versiones" && (
         !versiones.length ? (

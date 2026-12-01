@@ -4,7 +4,7 @@
 import { useConfigActiva } from "@/lib/config";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { MoreHorizontal, LogOut, FilePlus2, X, ExternalLink } from "lucide-react";
+import { MoreHorizontal, LogOut, FilePlus2, X, ExternalLink, FileText } from "lucide-react";
 import { GRUPOS, menuPrincipal, type NavItem } from "@/components/Sidebar";
 import { tema } from "@/lib/configBase";
 import { Interruptores } from "@/components/poderes/Poderes";
@@ -23,6 +23,7 @@ export function BarraCelular() {
   const entradas = menuPrincipal(can, user.role);
   const todos = [...entradas.flatMap((e) => (e.tipo === "codigo" ? [{ ...e.item, label: e.etiqueta }] : [])), ...GRUPOS.flatMap((g) => g.items).filter((i) => can(i.permission))];
   const enlaces = entradas.flatMap((e) => (e.tipo === "enlace" ? [e] : []));
+  const paginas = entradas.flatMap((e) => (e.tipo === "pagina" ? [e] : []));
   const barra = todos.slice(0, 4);
   const resto = todos.slice(4);
   const activo = (i: NavItem) => [i.href, ...(i.tambien ?? [])].some((h) => pathname === h || (h !== "/" && pathname.startsWith(h)));
@@ -69,6 +70,17 @@ export function BarraCelular() {
                     <li key={i.href}>
                       <Link to={i.href} onClick={() => setMas(false)} className={cn("flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-medium", activo(i) ? "bg-[#F3F4F6] font-semibold" : "hover:bg-[#F8F9FA]")}>
                         <i.icon className={cn("h-4 w-4", activo(i) ? "text-[#E37439]" : "text-[#4E5964]")} /> {i.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {paginas.length > 0 && (
+                <ul className="border-t border-[#E3E6EA] pt-3">
+                  {paginas.map((e) => (
+                    <li key={e.id}>
+                      <Link to={e.href} onClick={() => setMas(false)} className="flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-medium hover:bg-[#F8F9FA]">
+                        <FileText className="h-4 w-4 text-[#4E5964]" /> {e.etiqueta}
                       </Link>
                     </li>
                   ))}

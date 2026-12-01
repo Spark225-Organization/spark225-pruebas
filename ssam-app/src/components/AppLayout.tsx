@@ -17,7 +17,8 @@ import { startRealtime } from "@/data/operacion";
 import { FranjaModo } from "./poderes/Poderes";
 import { FranjaVerComo } from "./poderes/VerComo";
 import { FranjaAnuncio } from "./poderes/Avisos";
-import { enlacesCliente, marcaDe } from "@/lib/configBase";
+import { enlacesCliente, marcaDe, paginasPropias } from "@/lib/configBase";
+import { Link } from "react-router-dom";
 import { BarraCelular } from "./BarraCelular";
 
 // Mientras se descarga una sección, el menú y la barra se quedan en su lugar.
@@ -58,8 +59,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </span>
               )}
             </div>
-            {enlacesCliente().length > 0 && (
+            {(enlacesCliente().length > 0 || paginasPropias().some((p) => p.enMenu && p.audiencia === "clientes")) && (
               <nav aria-label="Enlaces" className="hidden flex-1 justify-center gap-1 md:flex">
+                <Link to="/portal" className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]">Inicio</Link>
+                {paginasPropias().filter((p) => p.enMenu && p.audiencia === "clientes").map((p) => (
+                  <Link key={p.slug} to={`/p/${p.slug}`} className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]">{p.titulo}</Link>
+                ))}
                 {enlacesCliente().map((e) => (
                   <a key={e.id} href={e.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]">{e.etiqueta}</a>
                 ))}
@@ -77,6 +82,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             </div>
           </div>
         </header>
+        {/* En celular, las páginas y enlaces del portal van en una fila debajo del encabezado. */}
+        {(enlacesCliente().length > 0 || paginasPropias().some((p) => p.enMenu && p.audiencia === "clientes")) && (
+          <nav aria-label="Enlaces del portal" className="flex gap-1 overflow-x-auto border-b border-[#E3E6EA] bg-white px-4 py-2 md:hidden">
+            <Link to="/portal" className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964]">Inicio</Link>
+            {paginasPropias().filter((p) => p.enMenu && p.audiencia === "clientes").map((p) => (
+              <Link key={p.slug} to={`/p/${p.slug}`} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964]">{p.titulo}</Link>
+            ))}
+            {enlacesCliente().map((e) => (
+              <a key={e.id} href={e.url} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964]">{e.etiqueta}</a>
+            ))}
+          </nav>
+        )}
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8"><Suspense fallback={<Cargando />}>{children}</Suspense></main>
         <ContactoFlotante />
       </div>

@@ -374,6 +374,12 @@ button.chip:hover{transform:scale(1.12)}
 .fm-ico.t-desc,.fm-ico.t-pct_desc{color:#3B6EA8}
 .fm-ico.t-date{color:var(--accent-text,#8F4109)}
 .fm-ico.t-clip{width:18px;height:18px;margin-right:4px;background:none}
+/* El ícono ya no se captura: el nombre usa todo el ancho (antes quedaba en la columna angosta del emoji) */
+.namerow{grid-template-columns:1fr}
+/* «No aplica»: gris, sin juicio de color */
+.chip.X,.roll.X,.stripe.X,.dot.X,.trail i.X{background:#D9D4CC;color:#4A443D}
+.roll.X{font-size:10px}
+.fm-na{display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;color:var(--muted,#5E554C)}
 
 </style>
 <script>
@@ -552,7 +558,8 @@ const STATUS = {
   G:{name:"Verde", hint:"en camino"},
   Y:{name:"Amarillo", hint:"en riesgo"},
   R:{name:"Rojo", hint:"fuera de camino"},
-  N:{name:"Sin reporte", hint:"no reportado"}
+  N:{name:"Sin reporte", hint:"no reportado"},
+  X:{name:"No aplica", hint:"sin actividad esa semana"}
 };
 const CRIT = {
   asc:{label:"Numérico — ascendente (cuanto más, mejor)", kind:"num", dir:"up"},
@@ -709,6 +716,7 @@ function toNum(c, x){
 }
 function statusFor(c, v){
   if (v === null || v === undefined || v === "") return "N";
+  if (v === "NA") return "X";
   if (critKind(c)==="bool") return (v === true || v === "true" || v === 1 || v === "1") ? "G" : "R";
   const n=toNum(c,v), sg=toNum(c,c.sg), g=toNum(c,c.g), r=toNum(c,c.r);
   if ([n,sg,g,r].some(Number.isNaN)) return "N";
@@ -752,8 +760,8 @@ function repOf(pid,w){ return S.reports[repKey(pid,w)]; }
 function indStatus(p,w){ const r=repOf(p.id,w); return r? statusFor(p.criteria, r.value) : "N"; }
 /* Estado de la prioridad de empresa = promedio de sus individuales reportadas; un rojo nunca queda tapado por verdes: si hay rojo, el máximo es amarillo. */
 function coStatus(co,w){
-  const st = kidsOf(co.id).map(k=>indStatus(k,w)).filter(s=>s!=="N");
-  if(!st.length) return "N";
+  const st = kidsOf(co.id).map(k=>indStatus(k,w)).filter(s=>s!=="N"&&s!=="X");
+  if(!st.length) return kidsOf(co.id).some(k=>indStatus(k,w)==="X") ? "X" : "N";
   const avg = st.reduce((a,s)=>a+SCORE[s],0)/st.length;
   let res = avg>=3.5?"S":avg>=2.5?"G":avg>=1.5?"Y":"R";
   if(st.includes("R") && (res==="S"||res==="G")) res="Y";
@@ -839,7 +847,7 @@ function legend(q){
   return `<div class="foot">Tu acceso: <b>${esc(S.access||"sin dato")}</b>${q.demo?" · estás viendo el trimestre de ejemplo, que es de solo lectura":""}</div>`+`<div class="legend"><b>Leyenda</b>${["S","G","Y","R","N"].map(k=>`<span><i class="chip sm ${k}">${k==="G"?"V":k==="Y"?"A":k}</i><b>${STATUS[k].name}</b> ${STATUS[k].hint}</span>`).join("")}</div>
   <div class="foot mono">${esc(q.label)} · inicio ${esc(q.start)} · fin ${esc(q.end)} · semana ${wn(q,currentWeek(q))} del año (${currentWeek(q)} de ${weeksOf(q)}) · la prioridad de empresa promedia sus individuales y un rojo la limita a amarillo</div>`;
 }
-const letter = k => k==="G"?"V":k==="Y"?"A":k==="N"?"–":k;
+const letter = k => k==="G"?"V":k==="Y"?"A":k==="N"?"–":k==="X"?"NA":k;
 
 function viewMap(){
   const q=qById(S.qid), rw=reportWeek(q), cw=mapWeek(q), inds=indsOfQ(q.id), cos=coOf(q.id), ed=canEditQ(q), rp=canReportQ(q), full=cos.length>=S.maxCo;
@@ -847,7 +855,7 @@ function viewMap(){
   const mix = {S:0,G:0,Y:0,R:0,N:0}; inds.forEach(p=>mix[indStatus(p,rw)]++);
   const bar = `<section class="panel pad reportbar">
     <div class="meter"><div><b>Carga de la semana ${wn(q,rw)}</b> <span class="mono">· ${done} de ${inds.length} reportadas</span> <span class="foot">· faltan ${inds.length-done} · cierre: ${esc(fmtDeadline(dlr))}${inds.length-done&&dlr<new Date()&&!q.demo?` <b class="overdue">· vencido</b>`:""}</span></div><div class="track"><i style="width:${inds.length?Math.round(done/inds.length*100):0}%"></i></div></div>
-    <div class="mix" aria-label="Estado de la semana">${["S","G","Y","R","N"].filter(k=>mix[k]).map(k=>`<span class="pill muted"><i class="chip sm ${k}">${letter(k)}</i><span class="mono">${mix[k]}</span></span>`).join("")}</div>
+    <div class="mix" aria-label="Estado de la semana">${["S","G","Y","R","X","N"].filter(k=>mix[k]).map(k=>`<span class="pill muted"><i class="chip sm ${k}">${letter(k)}</i><span class="mono">${mix[k]}</span></span>`).join("")}</div>
     ${rp&&inds.length?`<button class="btn primary" data-act="report" data-w="${rw}">Cargar semana ${wn(q,rw)}</button>`:""}
   </section>`;
   const list = cos.length ? cos.map((c,i)=>{
@@ -864,7 +872,7 @@ function viewMap(){
   return demoBanner(q) + (q.demo?"":bar) + qHeader(q) + `<section class="panel pad" style="display:grid;gap:14px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="font-size:18px;font-weight:600">Prioridades de empresa</h3><span class="pill ${cos.length>S.maxCo?"warn":"muted"} mono" title="Tope de prioridades de empresa">${cos.length} / ${S.maxCo}</span><span class="foot">color de la semana ${wn(q,cw)}</span>${infoBtn("pop-map")}<span style="flex:1"></span><button class="btn sm" data-act="export">Exportar a Excel</button></div><div class="plist">${list}</div></section>` + legend(q);
 }
 
-function fmtVal(p,v){ const k=critKind(p.criteria); return k==="bool" ? ((v===true||v==="true")?"Sí":"No") : k==="pct" ? `${v}%` : k==="date" ? fmtDay(v) : String(v); }
+function fmtVal(p,v){ if(v==="NA") return "No aplica"; const k=critKind(p.criteria); return k==="bool" ? ((v===true||v==="true")?"Sí":"No") : k==="pct" ? `${v}%` : k==="date" ? fmtDay(v) : String(v); }
 
 function viewWeeks(){
   const q=qById(S.qid), W=weeksOf(q), cw=currentWeek(q), phase=qPhase(q), cos=coOf(q.id), ed=canEditQ(q), rp=canReportQ(q), full=cos.length>=S.maxCo;
@@ -932,7 +940,7 @@ function openModal({eyebrow,title,body,foot,onMount,extra}){
   if(!dlg.open) dlg.showModal(); onMount && onMount();
   const first = dlg.querySelector(".mbody input, .mbody select"); first && first.focus();
 }
-const val = id => dlg.querySelector("#"+id)?.value?.trim() ?? "";
+const val = id => dlg.querySelector('[data-na="'+id+'"]')?.checked ? "NA" : (dlg.querySelector("#"+id)?.value?.trim() ?? "");
 
 function ownerField(cur){
   return `<div class="field"><label for="f-owner">Responsable</label><input class="input" id="f-owner" list="owners" value="${esc(cur||"")}" placeholder="Nombre de la persona"><datalist id="owners">${owners().map(o=>`<option value="${esc(o)}">`).join("")}</datalist></div>`;
@@ -1270,15 +1278,16 @@ function individualModal(parentId, p){
 
 function valueInput(p, id, cur){
   const k=critKind(p.criteria);
-  if(k==="date") return `<input class="input mono" type="date" id="${id}" value="${esc(isISO(cur)?cur:"")}">`;
-  if(k==="pct") return `<input class="input mono" id="${id}" inputmode="decimal" value="${esc(cur??"")}" placeholder="% de avance">`;
-  if(k==="bool") return `<select class="input" id="${id}"><option value="">—</option><option value="true" ${cur===true||cur==="true"?"selected":""}>Sí</option><option value="false" ${cur===false||cur==="false"?"selected":""}>No</option></select>`;
-  return `<input class="input mono" id="${id}" inputmode="decimal" value="${esc(cur??"")}" placeholder="—">`;
+  if(k==="date") return `<input class="input mono" type="date" id="${id}" value="${esc(isISO(cur)?cur:"")}"><label class="fm-na"><input type="checkbox" data-na="${id}" ${cur==="NA"?"checked":""}> No aplica</label>`;
+  if(k==="pct") return `<input class="input mono" id="${id}" inputmode="decimal" value="${esc(cur??"")}" placeholder="% o NA">`;
+  if(k==="bool") return `<select class="input" id="${id}"><option value="">—</option><option value="true" ${cur===true||cur==="true"?"selected":""}>Sí</option><option value="false" ${cur===false||cur==="false"?"selected":""}>No</option><option value="NA" ${cur==="NA"?"selected":""}>No aplica</option></select>`;
+  return `<input class="input mono" id="${id}" inputmode="decimal" value="${esc(cur??"")}" placeholder="— o NA">`;
 }
 function parseValue(p, raw){
   if(raw==="") return null;
+  if(/^(na|n\/a|no aplica)$/i.test(raw)) return "NA";
   const k=critKind(p.criteria);
-  if(k==="bool") return raw==="true";
+  if(k==="bool") return raw==="NA" ? "NA" : raw==="true";
   if(k==="date") return isISO(raw) ? raw : undefined;
   const n=Number(raw.replace("%","").replace(",",".")); if(Number.isNaN(n)) return undefined;
   if(k==="pct" && (n<0||n>100)) return undefined;
@@ -1311,7 +1320,7 @@ function reportModal(w){
         <div id="nw-${k.id}" style="grid-column:1/-1" ${S.reqNotes&&["Y","R"].includes(st)?"":"hidden"}>${noteFields("n-"+k.id, r?.note, st)}</div></div>`}).join("")}</div>`;
   }).join("");
   openModal({eyebrow:`${q.label} · semana ${wn(q,w)} del año · cierre ${fmtDeadline(dl)}`, title:"Reporte semanal",
-    body: body + `<p class="help">Cada quien carga lo suyo antes del cierre. ${S.reqNotes?"Lo que salga en amarillo o rojo pide causa, acción y fecha. ":""}Dejar vacío un valor borra su reporte.</p><p class="err" id="f-err"></p>`,
+    body: body + `<p class="help">Cada quien carga lo suyo antes del cierre. ${S.reqNotes?"Lo que salga en amarillo o rojo pide causa, acción y fecha. ":""}Dejar vacío un valor borra su reporte. Si un KPI no tuvo actividad esa semana, escribe NA (no aplica).</p><p class="err" id="f-err"></p>`,
     foot:`<button class="btn" data-close>Cancelar</button><button class="btn primary" id="f-save">Guardar reporte</button>`,
     onMount(){
       const inds=indsOfQ(q.id);

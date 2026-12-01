@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612021300';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612021400';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612021300';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612021400';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -616,6 +616,18 @@ export function ponerCorreos(lista) {
 export function minutaDeCorreo(correo, { resumen, acuerdos, organizador, asistentes, encontrado }, uId) {
   const ya = estado.minutas.find((m) => m.correo === correo.id);
   if (ya) return ya;
+  // La misma junta llega en varios correos (a cada asistente, y en español e inglés: «Daily Standup Meeting» y
+  // «Daily Standup Meeting Nov 25, 2026»). Si ya hay una minuta con el mismo título, del mismo día y con los mismos
+  // acuerdos, se usa esa y solo se suman los asistentes.
+  const huella = huellaMinuta(correo.asunto, correo.cuando, acuerdos);
+  const igual = estado.minutas.find((m) => !m.fuente && m.correo && huellaMinuta(m.titulo, m.fecha, m.acuerdos) === huella);
+  if (igual) {
+    const todos = [...new Set([...(igual.asistentes || []), organizador, ...(asistentes || []), uId].filter(Boolean))];
+    if (todos.length !== (igual.asistentes || []).length) { igual.asistentes = todos; estado.minutas = [...estado.minutas]; }
+    estado.correos = estado.correos.map((c) => (c.id === correo.id ? { ...c, minuta: igual.id } : c));
+    guardar();
+    return igual;
+  }
   const H = hoyISO();
   const m = {
     id: 'mi-' + correo.gmail, cliente: correo.cliente, titulo: limpiarTitulo(correo.asunto),
@@ -633,7 +645,18 @@ export function minutaDeCorreo(correo, { resumen, acuerdos, organizador, asisten
 
 // «Notas: “Daily Standup Meeting”, 25 nov 2026» → «Daily Standup Meeting»
 function limpiarTitulo(asunto) {
-  return asunto.replace(/^(notas|transcripci[oó]n|notes|meeting notes)\s*[:·-]\s*/i, '').replace(/[“”"«»]/g, '').replace(/,\s*\d{1,2}\s+\w{3,10}\.?\s+\d{4}\s*$/, '').trim().slice(0, 90) || asunto;
+  return asunto.replace(/^(notas|transcripci[oó]n|notes|meeting notes)\s*[:·-]\s*/i, '').replace(/[“”"«»]/g, '')
+    .replace(/,\s*\d{1,2}\s+\w{3,10}\.?\s+\d{4}\s*$/, '') // «…, 25 nov 2026»
+    .replace(/\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},\s*\d{4}\s*$/i, '') // «… Nov 25, 2026»
+    .replace(/\s*·\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\s*$/i, '') // «… · Dec 1»
+    .trim().slice(0, 90) || asunto;
+}
+// Misma junta = mismo título limpio, mismo día (hora de México) y mismos acuerdos.
+function huellaMinuta(titulo, fecha, acuerdos) {
+  const t = limpiarTitulo(titulo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const dia = fecha ? new Date(fecha).toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }) : '';
+  const k = acuerdos || [];
+  return [t, dia, k.length, (k[0]?.texto || '').trim().toLowerCase()].join('|');
 }
 export function quitarMinuta(id) { estado.minutas = estado.minutas.filter((m) => m.id !== id); guardar(); }
 
@@ -1203,4 +1226,33 @@ export function reglas() {
 export function tx(clave, vars) {
   const t = uiActiva(modoUI).textos?.[clave] || DICCIONARIO[clave]?.base || clave;
   return vars ? t.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : t;
+}
+
+// Textos de ayuda que repiten las reglas: siempre con los valores vigentes (modo programador › Reglas).
+export function txtSemaforo() { const r = reglas(); return `Verde: ${r.metaATiempo} % o más · amarillo: ${r.umbralAtencion} a ${r.metaATiempo - 1} % · rojo: menos de ${r.umbralAtencion} %`; }
+export function txtSaludProyecto() {
+  const r = reglas();
+  return `Rojo: ${r.rojoVencidas} o más tareas vencidas o más de ${r.diasRojo} días sin actualización ejecutiva. Amarillo: ${r.amarilloVencidas} a ${r.rojoVencidas - 1} vencidas, más de ${r.diasAmarillo} días sin actualización, sin responsable, con una decisión requerida o sin tareas vivas.`;
+}
+
+// ---------- Fecha por Día del plan (Fase 1 del rediseño) ----------
+// Con el proyecto en curso (activo) y su Fecha de arranque, cada tarea con «Día del plan» (D+N) y sin fecha toma
+// arranque + N días naturales. No se pisa ninguna fecha que ya exista. La fecha llega a Notion por la cola de salida.
+// Solo la aplican el Administrador o el responsable del proyecto (el dueño comercial).
+export function tareasPorFechar(p) {
+  if (!p?.fechaArranque || (p.fase || 'en_curso') !== 'en_curso' || p.esperaOC) return [];
+  return vigentes().filter((a) => a.proyecto === p.id && a.estatus !== 'hecho' && Number.isFinite(Number(a.diaPlan)) && a.diaPlan !== null && (a.sinFecha || !a.fecha));
+}
+export const puedeFecharPlan = (p, uId) => esAdmin(uId) || mismaPersona(p?.responsable, uId);
+export function fecharPorPlan(pid, uId) {
+  const p = estado.proyectos.find((x) => x.id === pid);
+  if (!p || !puedeFecharPlan(p, uId)) return { ok: false, motivo: 'Solo el Administrador o el responsable del proyecto.' };
+  const l = tareasPorFechar(p);
+  l.forEach((a) => {
+    const f = sumarDias(p.fechaArranque, Number(a.diaPlan));
+    a.fecha = f; delete a.sinFecha;
+    log(a, uId, `puso la fecha ${f} por Día del plan (D+${a.diaPlan} desde el arranque ${p.fechaArranque})`);
+  });
+  if (l.length) { estado.actividades = [...estado.actividades]; guardar(); }
+  return { ok: true, n: l.length };
 }

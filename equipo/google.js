@@ -1,10 +1,12 @@
 // Google: correo (solo lectura) y agenda de hoy, con el permiso que da Google al entrar.
 // Las transcripciones de juntas (notas de Gemini, Plaud, etc.) se vuelven minuta para todo el equipo.
-import { obtenerTokenGoogle } from './nube.js?v=202612021300';
+import { obtenerTokenGoogle } from './nube.js?v=202612021400';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const ES_TRANSCRIPCION = /(notas?\b.*(reuni|junta|meeting)|transcrip|minuta|meeting notes|notes by gemini|resumen de la reuni)/i;
 const REMITENTES_NOTAS = /(gemini-notes@google\.com|plaud|otter|fireflies|fathom|tldv|read\.ai)/i;
+// Los mismos servicios mandan publicidad y cobros: eso no es una junta (caso «50% off Otter annual plans»).
+const PROMOCION = /(%\s*off|\boff\b.*plan|descuento|black friday|cyber monday|oferta|promo|upgrade|annual plan|plan(es)? anual|free trial|prueba gratis|webinar|newsletter|invoice|receipt|factura|recibo|your plan|tu plan|subscription|suscripci)/i;
 
 async function pedir(url) {
   const t = await obtenerTokenGoogle();
@@ -40,7 +42,7 @@ export async function correosRecientes(clientes, max = 8) {
       id: 'g-' + m.id, gmail: m.id, de: nombreDe(de), asunto, cliente,
       cuando: new Date(Number(m.internalDate)).toISOString(),
       leido: !(m.labelIds || []).includes('UNREAD'),
-      tipo: REMITENTES_NOTAS.test(de) || ES_TRANSCRIPCION.test(asunto) ? 'transcripcion' : 'correo',
+      tipo: !PROMOCION.test(asunto) && (REMITENTES_NOTAS.test(de) || ES_TRANSCRIPCION.test(asunto)) ? 'transcripcion' : 'correo',
       url: `https://mail.google.com/mail/u/0/#inbox/${m.threadId}`,
     };
   }).sort((a, b) => b.cuando.localeCompare(a.cuando));

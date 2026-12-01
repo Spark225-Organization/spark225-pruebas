@@ -1,11 +1,12 @@
 // Clientes: cada cliente con su logo y su semáforo de entrega a tiempo.
 // Al abrirlo ves todo lo suyo: datos, materiales, proyectos, tareas, minutas y quién lleva qué.
-import { reglas } from './store.js?v=202612021300';
+import { txtSemaforo } from './store.js?v=202612021400';
+import { reglas } from './store.js?v=202612021400';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, CARITAS, ETAPAS_CLIENTE, PRIORIDADES, SALUD_PROYECTO, FASES_PROYECTO } from './datos.js?v=202612021300';
-import { vigentes, visiblePara, participa, estatusVisible, actualizarCliente, calificar, avanceProyecto, guardarPrefs, prefsDe, cumplimientoCliente, VENTANA_DIAS, saludProyecto, personasUnicas } from './store.js?v=202612021300';
-import { I, Anillo, Avatar, LogoCliente, Info, Carita, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021300';
-import { NavClientes, ChipSalud } from './proyectos.js?v=202612021300';
+import { hoyISO, CARITAS, ETAPAS_CLIENTE, PRIORIDADES, SALUD_PROYECTO, FASES_PROYECTO } from './datos.js?v=202612021400';
+import { vigentes, visiblePara, participa, estatusVisible, actualizarCliente, calificar, avanceProyecto, guardarPrefs, prefsDe, cumplimientoCliente, VENTANA_DIAS, saludProyecto, personasUnicas } from './store.js?v=202612021400';
+import { I, Anillo, Avatar, LogoCliente, Info, Carita, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021400';
+import { NavClientes, ChipSalud } from './proyectos.js?v=202612021400';
 const FASE_NOMBRE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
 
 const ORDEN_SALUD = { riesgo: 0, atencion: 1, bien: 2 };
@@ -148,7 +149,7 @@ export function DetalleCliente({ id, ctx }) {
     ${pest === 'resumen' && html`
     <div class="ca-resumen">
       <section class=${'ca-panel fc-entrega s-' + (cu.salud || 'nada')}>
-        <h3>Entrega a tiempo<small>últimos ${reglas().ventanaDias} días</small> <${Info} t="De las tareas de este cliente que vencieron en los últimos 30 días, cuántas se cerraron a tiempo. Alta pesa 3, Media 2, Baja 1. Si la fecha la movió el cliente, cuenta la nueva. Verde: 95 % o más · amarillo: 85 a 94 % · rojo: menos de 85 %." /></h3>
+        <h3>Entrega a tiempo<small>últimos ${reglas().ventanaDias} días</small> <${Info} t=${`De las tareas de este cliente que vencieron en los últimos ${reglas().ventanaDias} días, cuántas se cerraron a tiempo. Alta pesa 3, Media 2, Baja 1. Si la fecha la movió el cliente, cuenta la nueva. ${txtSemaforo()}.`} /></h3>
         <div class="fc-pct">
           <b class="num">${cu.pct === null ? '—' : cu.pct + ' %'}</b>
           ${cu.salud && html`<span class=${'sema s-' + cu.salud}><i></i>${NOMBRE_SALUD[cu.salud]}</span>`}

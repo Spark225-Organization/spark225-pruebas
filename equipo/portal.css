@@ -582,3 +582,9 @@
 .pd-rev-ok { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta-3); margin: 0 0 12px; }
 .pd-rev-ok svg { width: 14px; height: 14px; }
 .dock-it span { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Fecha por Día del plan (detalle de proyecto) */
+.pp-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--naranja) 35%, transparent); background: color-mix(in srgb, var(--naranja) 7%, var(--papel)); font-size: 13px; }
+.pp-plan > svg { width: 18px; height: 18px; flex: none; color: var(--naranja); }
+.pp-plan > div { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
+.pp-plan span { color: var(--tinta-3); }

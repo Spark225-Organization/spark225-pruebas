@@ -1,12 +1,13 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612021400';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612021300';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612021300';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021300';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612021300';
-const T_SALUD = 'Regla de Notion. Rojo: 6 o más tareas vencidas o más de 35 días sin actualización ejecutiva. Amarillo: 3 a 5 vencidas, más de 21 días sin actualización, sin responsable, con una decisión requerida o sin tareas vivas. Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612021400';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612021400';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021400';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612021400';
+const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
@@ -110,12 +111,12 @@ export function Portafolio({ ctx }) {
 
   return html`
     <header class="cab-inicio">
-      <div class="cab-dia"><h1>Master Proyectos <${Info} t=${T_SALUD} /></h1><span class="sub num">${vista.id === 'portafolio' ? lista.length : deNotion.length} proyectos</span></div>
+      <div class="cab-dia"><h1>Master Proyectos <${Info} t=${T_SALUD()} /></h1><span class="sub num">${vista.id === 'portafolio' ? lista.length : deNotion.length} proyectos</span></div>
       <${NavClientes} actual="proyectos" />
     </header>
     <${BarraVistas} vistas=${VISTAS_PROYECTOS} actual=${vista} elegir=${elegirVista} />
     <p class="cli-regla"><${ChipSalud} s="en_riesgo" /> ${cuenta.en_riesgo} <${ChipSalud} s="atencion" /> ${cuenta.atencion} <${ChipSalud} s="en_control" /> ${cuenta.en_control}
-      <span class="tenue">Rojo: 6+ vencidas o más de 35 días sin actualización ejecutiva · Amarillo: 3–5 vencidas, más de 21 días, sin responsable, decisión requerida o sin tareas vivas (regla de Notion).</span></p>
+      <span class="tenue">${txtSaludProyecto()}</span></p>
     ${cuerpo}`;
 }
 
@@ -159,9 +160,15 @@ export function DetalleProyecto({ id, ctx }) {
       </div>
     </header>
 
+    ${(() => { const pf = tareasPorFechar(p); if (!pf.length) return null;
+      const puede = puedeFecharPlan(p, yo), fd = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+      return html`<section class="pp-plan" role="status">${I('calendario')}<div><b>${pf.length} ${pf.length === 1 ? 'tarea del plan no tiene' : 'tareas del plan no tienen'} fecha</b>
+        <span>El proyecto arrancó el ${fd(p.fechaArranque)}: cada una toma su Día del plan desde esa fecha (${pf.slice(0, 3).map((a) => `D+${a.diaPlan} → ${fd(sumarDias(p.fechaArranque, Number(a.diaPlan)))}`).join(' · ')}${pf.length > 3 ? '…' : ''}).</span></div>
+        ${puede ? html`<button class="btn prim chico" onClick=${() => { if (!confirm(`¿Poner fecha a ${pf.length} ${pf.length === 1 ? 'tarea' : 'tareas'}? También se actualiza en Notion.`)) return; const r = fecharPorPlan(p.id, yo); ctx.toast(r.ok ? `Listo: ${r.n} ${r.n === 1 ? 'tarea con fecha' : 'tareas con fecha'}` : r.motivo); }}>Poner fechas del plan</button>`
+          : html`<small class="tenue">Las pone el Administrador o el responsable del proyecto.</small>`}</section>`; })()}
     <div class="pp-resumen">
       <section class=${'ca-panel pp-salud sp-' + s.salud}>
-        <h3>Salud <${Info} t=${T_SALUD} /></h3>
+        <h3>Salud <${Info} t=${T_SALUD()} /></h3>
         <p class="pp-salud-t"><${ChipSalud} s=${s.salud} /></p>
         <ul>${s.razones.map((x) => html`<li key=${x}>${x}</li>`)}</ul>
         <dl class="num"><div><dt>Vivas</dt><dd>${s.vivas}</dd></div><div><dt>Vencidas</dt><dd class=${s.vencidas ? 'rojo' : ''}>${s.vencidas}</dd></div><div><dt>Días sin señal</dt><dd>${s.dias ?? '—'}</dd></div></dl>

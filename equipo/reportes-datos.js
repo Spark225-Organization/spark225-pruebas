@@ -1,7 +1,8 @@
 // Reportes: de dónde sale cada número. Cada «fuente» lee los datos del Portal para un área y un periodo
 // y devuelve indicadores, una serie para graficar, una tabla y un resumen escrito. Nada de aquí modifica datos.
-import { hoyISO, sumarDias } from './datos.js?v=202612021300';
-import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202612021300';
+import { reglas } from './store.js?v=202612021400';
+import { hoyISO, sumarDias } from './datos.js?v=202612021400';
+import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202612021400';
 
 // ---------- Periodos ----------
 const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -72,7 +73,7 @@ function evaluarEn(tareas, r, hoy) {
   const total = ev.reduce((s, x) => s + x.peso, 0), bien = ev.filter((x) => x.aTiempo).reduce((s, x) => s + x.peso, 0);
   return { ev, pct: pct(bien, total), aTiempo: ev.filter((x) => x.aTiempo).length, tarde: ev.filter((x) => !x.aTiempo) };
 }
-const tonoPct = (p) => (p === null ? 'neutro' : p >= 95 ? 'bien' : p >= 85 ? 'atencion' : 'riesgo');
+const tonoPct = (p) => (p === null ? 'neutro' : p >= reglas().metaATiempo ? 'bien' : p >= reglas().umbralAtencion ? 'atencion' : 'riesgo');
 const nombreCliente = (id) => store.get().clientes.find((c) => c.id === id)?.nombre || 'Sin cliente';
 const nombrePersona = (id) => store.get().personas.find((p) => p.id === id)?.corto || '—';
 
@@ -151,7 +152,7 @@ export const FUENTES = {
         ],
         tabla: { cols: ['Tarea', 'Cliente', 'Responsable', 'Fecha compromiso', 'Entrega'], filas: e.tarde.slice(0, 12).map((x) => [x.a.titulo, nombreCliente(x.a.cliente), nombrePersona(x.a.responsable), fechaCorta(x.limite), x.cerrada ? fechaCorta(x.cerrada) : 'Pendiente']) },
         resumen: e.ev.length
-          ? `En el periodo ${seEntrego(entregadas.length)}. De ${plural(e.ev.length, 'tarea que vencía', 'tareas que vencían')}, ${e.aTiempo} ${e.aTiempo === 1 ? 'llegó' : 'llegaron'} a tiempo: ${e.pct} % ponderado por prioridad${e.pct >= 95 ? ', dentro de la meta de 95 %.' : e.pct >= 85 ? '; está en atención (meta: 95 %).' : '; está por debajo de 85 % y requiere un plan.'} Hoy hay ${plural(vencidas.length, 'tarea vencida', 'tareas vencidas')}.`
+          ? `En el periodo ${seEntrego(entregadas.length)}. De ${plural(e.ev.length, 'tarea que vencía', 'tareas que vencían')}, ${e.aTiempo} ${e.aTiempo === 1 ? 'llegó' : 'llegaron'} a tiempo: ${e.pct} % ponderado por prioridad${e.pct >= reglas().metaATiempo ? `, dentro de la meta de ${reglas().metaATiempo} %.` : e.pct >= reglas().umbralAtencion ? `; está en atención (meta: ${reglas().metaATiempo} %).` : `; está por debajo de ${reglas().umbralAtencion} % y requiere un plan.`} Hoy hay ${plural(vencidas.length, 'tarea vencida', 'tareas vencidas')}.`
           : `En el periodo ${seEntrego(entregadas.length)}. No hubo tareas con fecha compromiso que medir.`,
       };
     },
@@ -169,9 +170,9 @@ export const FUENTES = {
       const con = puntos.filter((p) => p.valor !== null);
       const ult = con[con.length - 1], prev = con[con.length - 2];
       return {
-        serie: { unidad: '%', max: 100, meta: 95, puntos: puntos.map((p) => ({ etq: p.etq, valor: p.valor })) },
+        serie: { unidad: '%', max: 100, meta: reglas().metaATiempo, puntos: puntos.map((p) => ({ etq: p.etq, valor: p.valor })) },
         tabla: { cols: ['Semana del', 'Tareas que vencían', 'A tiempo', '% ponderado'], filas: puntos.map((p) => [p.etq, p.n, p.ok, p.valor === null ? '—' : `${p.valor} %`]) },
-        resumen: ult ? `La semana más reciente cerró en ${ult.valor} % a tiempo${prev ? (ult.valor === prev.valor ? ' (igual que la semana anterior)' : ` (${ult.valor > prev.valor ? 'sube' : 'baja'} desde ${prev.valor} %)`) : ''}. La meta es 95 %.` : 'Aún no hay semanas con tareas que medir.',
+        resumen: ult ? `La semana más reciente cerró en ${ult.valor} % a tiempo${prev ? (ult.valor === prev.valor ? ' (igual que la semana anterior)' : ` (${ult.valor > prev.valor ? 'sube' : 'baja'} desde ${prev.valor} %)`) : ''}. La meta es ${reglas().metaATiempo} %.` : 'Aún no hay semanas con tareas que medir.',
       };
     },
   },
@@ -233,11 +234,11 @@ export const FUENTES = {
       const t = tareasDe(area);
       const filas = store.get().clientes.filter((c) => !c.privado && c.id !== 'interno' && (c.etapa || 'activo') === 'activo').map((c) => ({ c, e: evaluarEn(t.filter((a) => a.cliente === c.id), r, hoy) }))
         .filter((x) => x.e.ev.length).sort((a, b) => a.e.pct - b.e.pct);
-      const riesgo = filas.filter((x) => x.e.pct < 85);
+      const riesgo = filas.filter((x) => x.e.pct < reglas().umbralAtencion);
       return {
-        serie: { unidad: '%', max: 100, meta: 95, estados: true, puntos: filas.map((x) => ({ etq: x.c.nombre, valor: x.e.pct, tono: tonoPct(x.e.pct) })) },
+        serie: { unidad: '%', max: 100, meta: reglas().metaATiempo, estados: true, puntos: filas.map((x) => ({ etq: x.c.nombre, valor: x.e.pct, tono: tonoPct(x.e.pct) })) },
         tabla: { cols: ['Cliente', 'Tareas medidas', 'A tiempo', 'Semáforo'], filas: filas.map((x) => [x.c.nombre, x.e.ev.length, `${x.e.pct} %`, { bien: 'Va bien', atencion: 'Atención', riesgo: 'En riesgo' }[tonoPct(x.e.pct)]]) },
-        resumen: filas.length ? (riesgo.length ? `${plural(riesgo.length, 'cliente está', 'clientes están')} por debajo de 85 % a tiempo: ${riesgo.map((x) => x.c.nombre).join(', ')}.` : `Los ${filas.length} clientes medidos están en 85 % o más a tiempo.`) + ' Va bien con 95 % o más; atención de 85 a 94 %.' : 'No hubo tareas de clientes que medir en el periodo.',
+        resumen: filas.length ? (riesgo.length ? `${plural(riesgo.length, 'cliente está', 'clientes están')} por debajo de ${reglas().umbralAtencion} % a tiempo: ${riesgo.map((x) => x.c.nombre).join(', ')}.` : `Los ${filas.length} clientes medidos están en ${reglas().umbralAtencion} % o más a tiempo.`) + ` Va bien con ${reglas().metaATiempo} % o más; atención de ${reglas().umbralAtencion} a ${reglas().metaATiempo - 1} %.` : 'No hubo tareas de clientes que medir en el periodo.',
       };
     },
   },

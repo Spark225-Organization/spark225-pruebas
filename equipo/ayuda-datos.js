@@ -2,6 +2,7 @@
 // y un recorrido guiado. Escrito como lo explicaría alguien del equipo. Para agregar un tema, copia uno y cambia sus campos:
 // claves = palabras con las que la gente lo pregunta; frases = preguntas de ejemplo; r = la respuesta; pasos = cómo se hace;
 // ojo = la advertencia; ir = a dónde te lleva; demo = animación (ESCENAS); recorrido = guía en pantalla (RECORRIDOS); ver = temas relacionados.
+import { reglas, txtSaludProyecto } from './store.js?v=202612021400';
 
 export const CATEGORIAS = ['Empezar', 'Tareas', 'Inicio y vistas', 'Pipeline y minutas', 'Clients y proyectos', 'Bases Master y Notion', 'Tablero y Focus Map', 'Reportes', 'Chat, avisos y búsqueda', 'Perfil y app', 'RH', 'Reglas'];
 
@@ -182,7 +183,7 @@ export const TEMAS = [
     ir: { ruta: '#/clientes', texto: 'Abrir Clients' }, recorrido: 'clientes', ver: ['semaforo-cliente', 'calificar-satisfaccion', 'crear-proyecto'] },
   { id: 'semaforo-cliente', cat: 'Clients y proyectos', titulo: 'Semáforo de un cliente', claves: 'semaforo cliente verde amarillo rojo riesgo atencion',
     frases: ['¿Por qué un cliente sale en rojo?', '¿Cómo se calcula el semáforo del cliente?'],
-    r: 'Mide la entrega a tiempo de sus tareas en los últimos 30 días, ponderada por prioridad: 95 % o más va bien, de 85 a 94 % atención y menos de 85 % en riesgo.', ver: ['regla-entrega', 'ficha-cliente'] },
+    get r() { const g = reglas(); return `Mide la entrega a tiempo de sus tareas en los últimos ${g.ventanaDias} días, ponderada por prioridad: ${g.metaATiempo} % o más va bien, de ${g.umbralAtencion} a ${g.metaATiempo - 1} % atención y menos de ${g.umbralAtencion} % en riesgo.`; }, ver: ['regla-entrega', 'ficha-cliente'] },
   { id: 'calificar-satisfaccion', cat: 'Clients y proyectos', titulo: 'Calificar la satisfacción de un cliente', claves: 'satisfaccion calificar carita contento cliente',
     frases: ['¿Cómo califico a un cliente?'],
     r: 'En la ficha del cliente, panel «Satisfacción», toca una carita. Se guarda una calificación por día y sale en los reportes de Cuentas.', ver: ['ficha-cliente'] },
@@ -326,7 +327,7 @@ export const TEMAS = [
   { id: 'regla-entrega', cat: 'Reglas', titulo: 'Cómo se mide la entrega a tiempo', claves: 'regla entrega tiempo calcula porcentaje ponderado meta 95 85',
     frases: ['¿Cómo se calcula la entrega a tiempo?', '¿Qué cuenta como tarde?'],
     r: 'Cuentan las tareas que vencieron en los últimos 30 días (sin hoy), ponderadas por prioridad (Alta 3, Media 2, Baja 1). A tiempo = se entregó en su fecha o antes; manda la «Entrega real».',
-    pasos: ['95 % o más: va bien.', '85 a 94 %: atención.', 'Menos de 85 %: en riesgo.'],
+    get pasos() { const g = reglas(); return [`${g.metaATiempo} % o más: va bien.`, `${g.umbralAtencion} a ${g.metaATiempo - 1} %: atención.`, `Menos de ${g.umbralAtencion} %: en riesgo.`]; },
     ojo: 'Si la fecha se movió porque lo pidió el cliente o por algo externo, cuenta la nueva; si fue interno, la original. Sin fecha compromiso no se mide.', ir: { ruta: '#/tablero/entregas', texto: 'Ver Entregas a tiempo' }, ver: ['mover-tarea', 'entrega-real', 'semaforo-cliente'] },
 ];
 
@@ -587,7 +588,7 @@ export const RECORRIDOS = {
   ] },
   proyectos: { titulo: 'Master Proyectos', pasos: [
     { ruta: '#/proyectos', sel: '.vistas-notion', t: 'Vistas', d: 'Portafolio (por cliente y con salud) y las vistas de Notion: Tabla, Board y Todos los proyectos.', demo: 'vistas-notion' },
-    { ruta: '#/proyectos', sel: '.cli-regla', t: 'Salud', d: 'Rojo: 6+ vencidas o más de 35 días sin actualización ejecutiva. Amarillo: 3–5 vencidas, más de 21 días, sin responsable, decisión requerida o sin tareas vivas.' },
+    { ruta: '#/proyectos', sel: '.cli-regla', t: 'Salud', get d() { return txtSaludProyecto(); } },
     { ruta: '#/proyectos', sel: '.ls-marco, .pipe-cols', t: 'Los proyectos', d: 'Toca uno para ver sus tareas, hitos, riesgos y minutas.' },
   ] },
   focus: { titulo: 'El Focus Map', pasos: [

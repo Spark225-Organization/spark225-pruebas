@@ -185,7 +185,9 @@ function leer(tabla: string): Fila[] {
   // Como RLS: sin poderes, la bitácora sale vacía (no da error).
   if (tabla === "auditoria" && !conPoderes()) return [];
   // Configuración (SQL 14): lo publicado lo leen todos; borrador y versiones, solo el programador.
-  if (tabla === "ssam_config") return (db.ssam_config ?? []).filter((f) => f.id === "publicado" || tienePoder("programador"));
+  // La marca de cada laboratorio («marca-<id>») la lee ese laboratorio y el equipo; nunca otro cliente.
+  if (tabla === "ssam_config")
+    return (db.ssam_config ?? []).filter((f) => f.id === "publicado" || tienePoder("programador") || (String(f.id).startsWith("marca-") && (soyCliente() ? f.id === `marca-${miEmpresa()}` : !!miPerfil()?.rol)));
   const vis = baseVisible();
   const vista = calcularVista(tabla, vis);
   if (vista) return vista;

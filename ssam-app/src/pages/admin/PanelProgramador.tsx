@@ -24,7 +24,9 @@ const temaInvalido = (d: DatosConfig) =>
 const fh = (s?: string) => (s ? new Date(s).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
 export default function PanelProgramador() {
-  const { borrador, publicado, versiones, pendiente, guardarBorrador, publicar, descartar, llevarAlBorrador } = useConfig();
+  const { borrador, publicado: publicadoFila, versiones, pendiente, guardarBorrador, publicar, descartar, llevarAlBorrador, marcas } = useConfig();
+  // Lo publicado completo incluye las marcas de cada laboratorio, que se guardan aparte.
+  const publicado = publicadoFila ? { ...publicadoFila, datos: { ...publicadoFila.datos, marcaCliente: marcas } } : null;
   const [pestana, setPestana] = useState<Pestana>("reglas");
   const [d, setD] = useState<DatosConfig>(() => normalizar(borrador?.datos ?? publicado?.datos));
   const [dlg, setDlg] = useState<"publicar" | "descartar" | { version: FilaConfig } | null>(null);

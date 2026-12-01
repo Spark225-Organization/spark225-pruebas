@@ -1,35 +1,36 @@
 import { html, render, useState, useEffect, useRef, useCallback, useErrorBoundary } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612012000';
+import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612012100';
 import {
   store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas } from './store.js?v=202612012000';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612012000';
-import { CajonActividad, HojaMotivo } from './actividad.js?v=202612012000';
-import { AltaRapida } from './mecha.js?v=202612012000';
-import { Inicio } from './vistas.js?v=202612012000';
-import { Pipeline, HojaMinuta } from './pipeline.js?v=202612012000';
-import { Archivero, DetalleCliente } from './archivero.js?v=202612012000';
-import { Tablero } from './tablero.js?v=202612012000';
-import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612012000';
-import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612012000';
-import { RecursosHumanos, areaDe } from './rh.js?v=202612012000';
-import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612012000';
-import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612012000';
-import { Chat } from './chat.js?v=202612012000';
-import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612012000';
-import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle } from './nube.js?v=202612012000';
-import { Bienvenida as Conexiones } from './bienvenida.js?v=202612012000';
-import { Instalar } from './instalar.js?v=202612012000';
-import { notificar, activarPush } from './avisos.js?v=202612012000';
-import { Bienvenida, Recorrido } from './tour.js?v=202612012000';
-import { useArrastre } from './arrastre.js?v=202612012000';
-import { Galeria } from './widgets.js?v=202612012000';
-import { ListaReportes, EditorReporte } from './reportes.js?v=202612012000';
-import { Ayuda } from './ayuda.js?v=202612012000';
-import { InicioPortal } from './inicio-portal.js?v=202612012000';
-import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612012000';
-import { MiTrabajo } from './mi-trabajo.js?v=202612012000';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas } from './store.js?v=202612012100';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612012100';
+import { CajonActividad, HojaMotivo } from './actividad.js?v=202612012100';
+import { AltaRapida } from './mecha.js?v=202612012100';
+import { Inicio } from './vistas.js?v=202612012100';
+import { Pipeline, HojaMinuta } from './pipeline.js?v=202612012100';
+import { Archivero, DetalleCliente } from './archivero.js?v=202612012100';
+import { Tablero } from './tablero.js?v=202612012100';
+import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612012100';
+import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612012100';
+import { RecursosHumanos, areaDe } from './rh.js?v=202612012100';
+import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612012100';
+import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612012100';
+import { Chat } from './chat.js?v=202612012100';
+import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612012100';
+import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle } from './nube.js?v=202612012100';
+import { Bienvenida as Conexiones } from './bienvenida.js?v=202612012100';
+import { Instalar } from './instalar.js?v=202612012100';
+import { notificar, activarPush } from './avisos.js?v=202612012100';
+import { Bienvenida, Recorrido } from './tour.js?v=202612012100';
+import { useArrastre } from './arrastre.js?v=202612012100';
+import { Galeria } from './widgets.js?v=202612012100';
+import { ListaReportes, EditorReporte } from './reportes.js?v=202612012100';
+import { Ayuda } from './ayuda.js?v=202612012100';
+import { InicioPortal } from './inicio-portal.js?v=202612012100';
+import { MenuLateral, TableroArea, BaseConocimiento, MiPagina } from './portal-nav.js?v=202612012100';
+import { MiTrabajo } from './mi-trabajo.js?v=202612012100';
+import { ClientesLista, ClienteDetalle, ProyectosInternos, PipelinePreventa } from './clientes-portal.js?v=202612012100';
 
 function useStore() {
   const [, set] = useState(0);
@@ -279,10 +280,10 @@ function App() {
           ${vista === 'mi' && html`<${MiPagina} ctx=${ctx} MiTrabajo=${MiTrabajo} />`}
           ${vista === 'base' && html`<${BaseConocimiento} />`}
           ${vista === 'area' && html`<${TableroArea} id=${ruta.split('/')[2]} ctx=${ctx} />`}
-          ${vista === 'pipeline' && html`<${Pipeline} ctx=${ctx} />`}
-          ${vista === 'clientes' && html`<${Archivero} ctx=${ctx} />`}
-          ${vista === 'cliente' && html`<${DetalleCliente} id=${clienteRuta} ctx=${ctx} />`}
-          ${vista === 'proyectos' && html`<${Portafolio} ctx=${ctx} />`}
+          ${vista === 'pipeline' && html`<${PipelinePreventa} ctx=${ctx} />`}
+          ${vista === 'clientes' && html`<${ClientesLista} ctx=${ctx} />`}
+          ${vista === 'cliente' && html`<${ClienteDetalle} id=${clienteRuta} ctx=${ctx} />`}
+          ${vista === 'proyectos' && html`<${ProyectosInternos} ctx=${ctx} />`}
           ${vista === 'tareas' && html`<${MaestroTareas} ctx=${ctx} />`}
           ${vista === 'riesgos' && html`<${MaestroRiesgos} ctx=${ctx} />`}
           ${vista === 'minutas' && html`<${MaestroMinutas} ctx=${ctx} />`}

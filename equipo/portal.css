@@ -284,3 +284,69 @@
 .mt-hoja-aviso, .aviso-repro { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ambar) 12%, transparent); color: #8A5F00; font-size: 12.5px; }
 .aviso-repro svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
 .motivo-espera { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 12.5px; color: var(--tinta-3); }
+
+/* ---------- Clientes, Proyectos y Pipeline (Fase 4) ---------- */
+.cp-solo { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta-2); }
+.cp-etapas { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; border-bottom: 1px solid var(--trazo); }
+.cp-etapas button { display: inline-flex; gap: 6px; align-items: center; padding: 8px 12px; border: 0; background: none; color: var(--tinta-2); font: 500 14px Inter, sans-serif; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.cp-etapas button[aria-selected="true"] { color: var(--tinta); border-bottom-color: var(--naranja); }
+.cp-etapas .num { font-size: 12px; color: var(--tinta-3); }
+.cp-regla { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; font-size: 12.5px; color: var(--tinta-3); }
+.cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.cp-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--carbon); border: 1px solid var(--trazo); color: var(--tinta); text-decoration: none; }
+.cp-card:hover { border-color: var(--trazo-fuerte); }
+.cp-card-cab { display: flex; align-items: center; gap: 8px; }
+.cp-card-cab b { flex: 1; font: 600 15px Inter, sans-serif; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-sema { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.cp-sema span { font: 500 12px Inter, sans-serif; }
+.cp-cifras { display: flex; gap: 16px; }
+.cp-cifras span { display: flex; flex-direction: column; }
+.cp-cifras b { font: 600 18px Sora, Inter, sans-serif; }
+.cp-cifras b.rojo { color: var(--rojo); }
+.cp-cifras small { font-size: 11.5px; color: var(--tinta-3); }
+.cp-oc b, .cp-oc small { color: var(--tinta-3); }
+.cp-dato { margin: 0; font-size: 12.5px; color: var(--tinta-2); }
+.cp-pie { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--trazo); font-size: 12px; color: var(--tinta-3); }
+.cp-pie em { font-style: normal; font-weight: 600; color: var(--naranja); }
+.cp-detalle .migas { margin-bottom: 8px; }
+.cp-dcab { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; }
+.cp-dtit { flex: 1; min-width: 240px; }
+.cp-dtit h1 { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 24px Sora, Inter, sans-serif; }
+.cp-dtit p { margin: 4px 0 0; font-size: 13px; color: var(--tinta-3); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cp-dtit a { color: var(--naranja); }
+.cp-dacc { display: flex; gap: 8px; }
+.cp-pest { margin-bottom: 14px; }
+.cp-motivos, .cp-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-motivos li { display: flex; gap: 8px; font-size: 13.5px; }
+.cp-motivos small { display: block; color: var(--tinta-3); font-size: 12px; margin-top: 2px; }
+.cp-lista li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.cp-lista li > span:first-of-type, .cp-lista .mt-t { flex: 1; min-width: 0; }
+.cp-lista .rojo, .cp-lista .num.rojo { color: var(--rojo); }
+.cp-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .cp-dos { grid-template-columns: 1fr; } }
+.cp-arbol { list-style: none; margin: 0; padding: 0; }
+.cp-nodo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--trazo); font-size: 13.5px; }
+.cp-nodo a { color: var(--tinta); text-decoration: none; font-weight: 500; }
+.cp-nodo.n1 { padding-left: 24px; } .cp-nodo.n1 a { font-weight: 400; }
+.cp-nodo .num { margin-left: auto; color: var(--tinta-3); font-size: 12px; }
+.cp-fase { padding: 1px 6px; border-radius: 8px; background: color-mix(in srgb, #8B5CF6 14%, transparent); color: #6D45C9; font-size: 11px; }
+.cp-nps { color: var(--tinta-3); font-size: 11.5px; }
+.tenue { color: var(--tinta-3); }
+.cp-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.cp-prog .pt-h a { color: var(--tinta); text-decoration: none; flex: 1; }
+.cp-unidad { margin: 10px 0 0 18px; padding-top: 8px; border-top: 1px dashed var(--trazo); }
+.cp-unidad h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font: 500 14px Inter, sans-serif; }
+.cp-unidad h3 a { flex: 1; color: var(--tinta); text-decoration: none; }
+.cp-u-datos { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 6px; font-size: 12px; color: var(--tinta-3); }
+.pp-minutas { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 4px; }
+.pp-min { flex: none; width: 220px; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--carbon); border: 1px solid var(--trazo); text-align: left; cursor: pointer; font: 400 13px Inter, sans-serif; color: var(--tinta); }
+.pp-min small { color: var(--tinta-3); font-size: 11.5px; }
+.pp-min b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-min .ambar { color: #9A6A00; font-size: 12px; } .pp-min .verde { color: var(--verde); font-size: 12px; }
+.pp-cli { margin-bottom: 14px; }
+.pp-etq { padding: 1px 8px; border-radius: 10px; background: var(--grafito); color: var(--tinta-2); font: 500 11.5px Inter, sans-serif; }
+.pp-proy { margin-top: 8px; }
+.pp-sig { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, #3B82C4 12%, transparent); color: #24598C; font-size: 13px; }
+.pp-sig svg { width: 14px; height: 14px; }
+.pp-alerta { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #9A6A00; font-size: 13px; }
+.pp-alerta svg { width: 14px; height: 14px; }

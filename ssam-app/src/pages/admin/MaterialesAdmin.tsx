@@ -45,6 +45,7 @@ function Activos() {
   const [q, setQ] = useState("");
   const [cli, setCli] = useState("");
   const [resp, setResp] = useState("");
+  const [soloAtorados, setSoloAtorados] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [accion, setAccion] = useState<Masiva | null>(null);
   const [verDecisiones, setVerDecisiones] = useState<MaterialFila | null>(null);
@@ -62,7 +63,7 @@ function Activos() {
   const activos = d.materiales.filter((m) => m.activo);
   const atorados = activos.filter((m) => m.diasEtapa >= DIAS_ATORADO).sort((a, b) => b.diasEtapa - a.diasEtapa);
   const lista = activos.filter(
-    (m) => (!cli || m.cliente_id === cli) && (!resp || m.responsable_principal_id === resp) && (!q || `${m.folio} ${m.titulo}`.toLowerCase().includes(q.toLowerCase())),
+    (m) => (!soloAtorados || m.diasEtapa >= DIAS_ATORADO) && (!cli || m.cliente_id === cli) && (!resp || m.responsable_principal_id === resp) && (!q || `${m.folio} ${m.titulo}`.toLowerCase().includes(q.toLowerCase())),
   );
   const elegidos = lista.filter((m) => sel.has(m.id));
   const todos = lista.length > 0 && elegidos.length === lista.length;
@@ -87,7 +88,7 @@ function Activos() {
           <span className="text-sm font-normal text-muted-foreground">{atorados.length ? `${atorados.length} con ${DIAS_ATORADO}+ días en la misma etapa` : `nada lleva ${DIAS_ATORADO}+ días en su etapa`}</span>
         </h2>
         {atorados.length > 0 && (
-          <ol className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+          <ol className="grid gap-px overflow-hidden rounded-xl border border-border bg-border 2xl:grid-cols-2">
             {atorados.slice(0, 6).map((m) => {
               const dep = DEPENDE_DE_META[m.depende];
               return (
@@ -106,6 +107,11 @@ function Activos() {
             })}
           </ol>
         )}
+        {atorados.length > 6 && (
+          <button type="button" onClick={() => setSoloAtorados(true)} className="mt-2 text-sm font-semibold text-[#E37439] hover:underline">
+            Ver los {atorados.length} en la tabla
+          </button>
+        )}
       </div>
 
       {/* Filtros */}
@@ -119,6 +125,9 @@ function Activos() {
           <option value="">Todos los clientes</option>
           {d.clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
         </select>
+        <button type="button" aria-pressed={soloAtorados} onClick={() => setSoloAtorados((v) => !v)} className={cn("h-9 rounded-lg border px-3 text-sm font-semibold", soloAtorados ? "border-[#E37439] bg-[#E37439]/10 text-[#C45B24]" : "border-border text-muted-foreground hover:text-foreground")}>
+          Solo atorados
+        </button>
         <select value={resp} onChange={(e) => setResp(e.target.value)} aria-label="Responsable" className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm">
           <option value="">Todos los responsables</option>
           {internos.map((p) => <option key={p.id} value={p.id}>{corto(p.nombre)}</option>)}
@@ -260,7 +269,7 @@ function DialogoDecisiones({ m, onCerrar }: { m: MaterialFila; onCerrar: () => v
         <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">El cliente aún no ha decidido sobre este material.</p>
       ) : (
         <ol className="max-h-72 space-y-2 overflow-y-auto">
-          {d.decisiones.map((x) => {
+          {d.decisiones.map((x, i) => {
             const corr = d.correcciones.filter((c) => c.approval_id === x.id);
             const aprobado = x.decision === "aprobado";
             return (
@@ -268,7 +277,8 @@ function DialogoDecisiones({ m, onCerrar }: { m: MaterialFila; onCerrar: () => v
                 <div className="flex items-center gap-2">
                   <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", aprobado ? "bg-[#2E9E5B]/12 text-[#1E7D47]" : "bg-[#E37439]/12 text-[#C45B24]")}>{aprobado ? "Aprobó" : "Pidió cambios"}</span>
                   <span className="text-xs text-muted-foreground">{etapa(x.stage)} · {new Date(x.created_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}</span>
-                  <button type="button" onClick={() => setReabrir(x)} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#E37439] hover:bg-[#E37439]/10"><RotateCcw className="h-3.5 w-3.5" /> Reabrir</button>
+                  {/* Solo la decisión más reciente se puede reabrir: las anteriores ya fueron superadas. */}
+                  {i === 0 && <button type="button" onClick={() => setReabrir(x)} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#E37439] hover:bg-[#E37439]/10"><RotateCcw className="h-3.5 w-3.5" /> Reabrir</button>}
                 </div>
                 {x.comentario && <p className="mt-1 text-xs text-foreground/80">{x.comentario}</p>}
                 {corr.map((c, i) => <p key={i} className="mt-1 text-[11px] text-muted-foreground">Reabierta: {c.motivo}</p>)}
@@ -297,7 +307,7 @@ function Papelera() {
           {d.lista.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Trash2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[14rem] flex-1">
                 <p className="truncate text-sm font-semibold">{x.nombre}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {x.tipo === "material" ? "Material" : "Versión"}{x.cliente ? ` · ${x.cliente}` : ""} · {corto(x.eliminado_por)} · {new Date(x.eliminado_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}

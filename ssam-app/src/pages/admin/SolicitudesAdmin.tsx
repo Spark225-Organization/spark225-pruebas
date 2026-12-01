@@ -61,7 +61,7 @@ export default function SolicitudesAdmin() {
           <Inbox className="h-6 w-6" /> {abiertas ? "No hay solicitudes por atender." : "Aún no se ha atendido ninguna."}
         </p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <ul className="divide-y divide-border self-start rounded-xl border border-border bg-card">
             {lista.map((s) => (
               <li key={s.id}>
@@ -80,7 +80,7 @@ export default function SolicitudesAdmin() {
             <article className="rounded-xl border border-border bg-card p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{lab.get(sel.cliente_id)} · {corto(gente.get(sel.solicitado_por ?? ""))}</p>
               <h3 className="mt-1 text-xl font-bold leading-tight tracking-tight">{sel.titulo}</h3>
-              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
                 <Dato t="Pieza" v={sel.tipo_pieza} />
                 <Dato t="Producto" v={d.productos.find((p) => p.id === sel.producto_id)?.nombre ?? "—"} />
                 <Dato t="Indicación" v={d.indicaciones.find((i) => i.id === sel.indicacion_id)?.nombre ?? "—"} />

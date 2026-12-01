@@ -350,9 +350,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // (SQL 09 sin correr), simplemente nadie tiene poderes.
       const pod = (profile as any)?.poderes;
       u.poderes = Array.isArray(pod) && u.role !== "client" ? pod.filter((x: string) => x === "administrador" || x === "programador") : [];
-catch {
-        u.poderes = [];
-      }
       setUser(u);
       return u;
     },

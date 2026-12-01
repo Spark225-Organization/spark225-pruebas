@@ -212,7 +212,8 @@ const ClientPortal = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setPidiendo(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#E37439] px-4 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] transition-transform hover:bg-[#C45B24] active:scale-[0.97]">
+        {/* Si hay algo por revisar, eso manda: «Pedir» queda en segundo plano. */}
+        <button type="button" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
           <Plus className="h-4 w-4" /> Pedir un material
         </button>
         <div className="inline-flex rounded-xl border border-[#E3E6EA] bg-white p-1" role="tablist" aria-label="Vista">

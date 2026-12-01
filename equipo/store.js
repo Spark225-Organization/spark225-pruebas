@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612012300';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612020100';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -38,7 +38,7 @@ function migrar(e) {
 function reparar(e) {
   const base = semilla();
   ['personas', 'clientes', 'proyectos', 'actividades', 'avisos', 'correos', 'minutas', 'eventos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = base[k]; });
-  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
+  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
   ['personal', 'layouts', 'prefs'].forEach((k) => { if (!e[k] || typeof e[k] !== 'object') e[k] = {}; });
   if (!e.chat || !Array.isArray(e.chat.mensajes)) e.chat = base.chat;
   if (!e.personas.length) e.personas = base.personas;
@@ -446,11 +446,11 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612012300';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612020100';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
-const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos']);
-const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos'];
+const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
+const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo'];
 const SIN_BORRADO = new Set(['avisos', 'eventos']); // se recortan en memoria; no se borran en la nube
 export const nube = { activa: false, yo: null, estado: 'listo', pendientes: 0, ultimoError: '' };
 const oyentesNube = new Set();
@@ -500,7 +500,7 @@ export async function conectarNube(perfil) {
     pendientes: perfiles.filter((p) => p.permiso === 'pendiente'),
     clientes: por('clientes'), proyectos: por('proyectos'), actividades: por('actividades'), minutas: por('minutas').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')),
     avisos: por('avisos').sort((a, b) => b.cuando.localeCompare(a.cuando)), eventos: por('eventos').sort((a, b) => b.cuando.localeCompare(a.cuando)),
-    correos: [], areas: por('areas'), documentos: por('documentos'), hitos: por('hitos'), riesgos: por('riesgos'), reportes: por('reportes'), objetivos: por('objetivos'),
+    correos: [], areas: por('areas'), documentos: por('documentos'), hitos: por('hitos'), riesgos: por('riesgos'), reportes: por('reportes'), objetivos: por('objetivos'), equipo: por('equipo'),
     // Focus Map: solo lectura, para los reportes (se edita en su propia app).
     // (sus documentos guardan el id fuera de «datos», igual que la app original)
     focusmap: { trimestres: conId('fm_trimestres'), prioridades: conId('fm_prioridades'), reportes: conId('fm_reportes'), ajustes: conId('fm_ajustes')[0] || null },
@@ -826,6 +826,9 @@ export const DIAS_DECIDIR = 21;
 // Quien es dueño (Founder/CEO) no tiene manager y no necesita aprobación.
 export function managerDe(uId) {
   const p = persona(uId); if (!p) return null;
+  // Primero la base Team (Manager); si no hay dato, la regla provisional de la spec: el perfil dueño.
+  const t = equipoDe(uId);
+  if (t) return t.manager && !mismaPersona(t.manager, uId) ? t.manager : null;
   const yo = p.espejoDe || p.id;
   if (p.permiso === 'dueno' || persona(yo)?.permiso === 'dueno') return null;
   return estado.personas.find((x) => x.permiso === 'dueno' && !x.espejoDe && x.id !== yo)?.id || null;
@@ -956,3 +959,28 @@ export function completarAsistentes(mid, { organizador, asistentes, encontrado }
   }
   estado.minutas = [...estado.minutas]; guardar();
 }
+
+// ---------- Equipo (base Team de Notion) y configuración de scorecards (Fase 7) ----------
+export const configEquipo = () => (estado.equipo || []).find((d) => d.id === 'config') || null;
+export function equipoDe(uId) {
+  const p = persona(uId); if (!p) return null;
+  const ids = conEspejos([uId]);
+  return (estado.equipo || []).find((d) => d.id !== 'config' && d.perfil && ids.includes(d.perfil)) || null;
+}
+export function posicionesDe(uId) { return equipoDe(uId)?.posicion || []; }
+export function areasDePersona(uId) {
+  const cfg = configEquipo(); if (!cfg) return [];
+  return [...new Set(posicionesDe(uId).map((x) => cfg.posiciones?.[x]?.area).filter(Boolean))];
+}
+export function scorecardDe(uId) {
+  const cfg = configEquipo(); if (!cfg) return null;
+  const k = posicionesDe(uId).map((x) => cfg.posiciones?.[x]?.scorecard).find(Boolean);
+  return k ? { id: k, ...cfg.scorecards[k] } : null;
+}
+// Personas del área: quienes tienen esa Posición en Team (activas) y, aparte, el histórico (inactivas).
+export function miembrosArea(area) {
+  const cfg = configEquipo(); if (!cfg) return { hoy: [], historico: [] };
+  const del = (estado.equipo || []).filter((d) => d.id !== 'config' && (d.posicion || []).some((x) => cfg.posiciones?.[x]?.area === area));
+  return { hoy: del.filter((d) => d.activo !== false && d.perfil).map((d) => d.perfil), historico: del.filter((d) => d.activo === false) };
+}
+export const reportesDirectos = (uId) => estado.personas.filter((p) => !p.espejoDe && p.id !== uId && mismaPersona(managerDe(p.id), uId)).map((p) => p.id);

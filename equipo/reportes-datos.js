@@ -1,7 +1,7 @@
 // Reportes: de dónde sale cada número. Cada «fuente» lee los datos del Portal para un área y un periodo
 // y devuelve indicadores, una serie para graficar, una tabla y un resumen escrito. Nada de aquí modifica datos.
-import { hoyISO, sumarDias } from './datos.js?v=202612012300';
-import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202612012300';
+import { hoyISO, sumarDias } from './datos.js?v=202612020100';
+import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202612020100';
 
 // ---------- Periodos ----------
 const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -388,3 +388,20 @@ export function calcularBloque(reporte, bloque, hoy = hoyISO()) {
 }
 export const tituloBloque = (b) => b.titulo || FUENTES[b.fuente]?.nombre || 'Bloque';
 export const graficaBloque = (b) => b.grafica || FUENTES[b.fuente]?.graficas[0] || 'tabla';
+
+// Fase 7 (Mi página): prioridades del trimestre de una persona, con el semáforo de sus últimas 4 semanas. Solo lectura del Focus Map.
+export function prioridadesDe(nombre) {
+  const fm = datosFocusMap();
+  const q = fm.trimestres.find((x) => x.active) || [...fm.trimestres].sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+  if (!q || !nombre) return { semanas: [], kpis: [] };
+  const semanaDe = (iso) => Math.floor((new Date(iso + 'T12:00:00Z') - new Date(q.start + 'T12:00:00Z')) / 864e5 / 7) + 1;
+  const hoyW = Math.max(1, semanaDe(hoyISO()));
+  const primer = sinAcento(nombre).split(' ')[0];
+  const propios = fm.prioridades.filter((p) => p.quarterId === q.id && p.kind === 'individual' && sinAcento(p.owner || '').split(' ')[0] === primer)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const rep = (pid, w) => fm.reportes.find((x) => x.id === `${pid}_w${w}`);
+  let w = hoyW; while (w > 1 && !propios.some((k) => rep(k.id, w))) w--;
+  const semanas = [w - 3, w - 2, w - 1, w].filter((x) => x >= 1);
+  const kpis = propios.map((k) => ({ id: k.id, nombre: limpiar(k.name), semanas: semanas.map((s) => { const x = rep(k.id, s); return { w: s, estado: x ? estadoFM(k.criteria, x.value) : 'N', valor: x ? valorFM(k.criteria, x.value) : '—' }; }) }));
+  return { semanas, kpis, trimestre: q.name || q.id };
+}

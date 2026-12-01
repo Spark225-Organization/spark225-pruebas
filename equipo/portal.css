@@ -385,3 +385,67 @@
 .rm-pie a svg { width: 14px; height: 14px; }
 .rm-esp { flex: 1; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Mi desempeño y tableros de área (Fase 7) ---------- */
+.md { display: flex; flex-direction: column; gap: 16px; }
+.md-capa { border-radius: 14px; padding: 14px 16px 6px; background: var(--humo); border: 1px solid var(--trazo); }
+.md-capa.privada { background: color-mix(in srgb, var(--naranja) 5%, var(--humo)); border-color: color-mix(in srgb, var(--naranja) 30%, transparent); }
+.md-franja { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 3px 10px; border-radius: 12px; background: var(--grafito); color: var(--tinta-2); font: 500 12px Inter, sans-serif; }
+.privada > .md-franja { background: var(--naranja); color: #fff; }
+.md-franja svg { width: 13px; height: 13px; }
+.md-perfil { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.md-perfil h2 { margin: 0; font: 600 18px Sora, Inter, sans-serif; }
+.md-perfil p { margin: 2px 0 0; font-size: 13px; color: var(--tinta-2); }
+.md-cuentas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 10px; font-size: 13px; }
+.md-cuentas small, .md-sobre small, .ta-equipo small { color: var(--tinta-3); font-size: 12px; }
+.md-cuentas a { display: inline-flex; gap: 4px; color: var(--tinta); text-decoration: none; }
+.md-sobre { margin-bottom: 10px; }
+.md-sobre p { margin: 4px 0 0; font-size: 13.5px; white-space: pre-line; }
+.md-completar { color: var(--naranja); font-weight: 500; }
+.md-completar a { color: var(--tinta-2); font-weight: 400; }
+.md-ir { cursor: pointer; text-align: left; font: inherit; color: inherit; text-decoration: none; }
+.md-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .md-dos { grid-template-columns: 1fr; } }
+.md-critico { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--marino); color: #E6ECF3; margin-bottom: 10px; }
+.md-critico small { font-size: 11.5px; color: #9FB0C6; }
+.md-critico b { font: 600 15px Sora, Inter, sans-serif; color: #fff; }
+.md-critico span { font-size: 12px; color: #9FB0C6; }
+.md-kpis { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.md-kpis li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 6px 0; border-bottom: 1px solid var(--trazo); }
+.md-kpis li > span:first-child { flex: 1; }
+.md-kpis small { color: var(--tinta-3); }
+.md-kpis em { font-style: normal; color: var(--tinta-3); font-size: 12px; }
+.md-est { font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: var(--grafito); color: var(--tinta-3); }
+.md-fm { width: 100%; border-collapse: collapse; font-size: 13px; }
+.md-fm th, .md-fm td { padding: 6px; border-bottom: 1px solid var(--trazo); text-align: left; }
+.md-fm th { color: var(--tinta-3); font-weight: 500; font-size: 12px; }
+.md-fm-p { display: inline-block; min-width: 44px; padding: 2px 6px; border-radius: 6px; text-align: center; font-size: 12px; }
+.fm-s { background: var(--fm-s); color: #fff; } .fm-v { background: var(--fm-v); color: #fff; } .fm-a { background: var(--fm-a); color: #3A2A00; } .fm-r { background: var(--fm-r); color: #fff; } .fm-n { background: var(--grafito); color: var(--tinta-3); }
+.md-barras { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; height: 170px; align-items: end; padding-top: 10px; }
+.md-meta { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--tinta-4); }
+.md-meta span { position: absolute; right: 0; top: -16px; font-size: 11px; color: var(--tinta-3); font-style: normal; }
+.md-barra { position: relative; height: 140px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.md-barra b { width: 70%; border-radius: 4px 4px 0 0; min-height: 2px; }
+.md-barra span { font-size: 11.5px; } .md-barra small { font-size: 10.5px; color: var(--tinta-3); }
+.c-super { background: var(--fm-s); } .c-verde { background: var(--fm-v); } .c-ambar { background: var(--fm-a); } .c-rojo { background: var(--fm-r); } .c-nada { background: var(--grafito); }
+.md-onb { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.md-onb i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--naranja) var(--p), var(--grafito) var(--p)); }
+.md-comp { margin: 0 0 8px; font-size: 13px; color: var(--tinta-2); }
+.md-directos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.md-dir { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--carbon); border: 1px solid var(--trazo); color: var(--tinta); text-decoration: none; font-size: 13px; }
+.md-dir-cab { display: flex; align-items: center; gap: 8px; } .md-dir-cab b { flex: 1; }
+.md-dir p { margin: 0; } .md-dir small { display: block; color: var(--tinta-3); font-size: 11.5px; }
+.md-dir .rojo, .ta-tabla .rojo { color: var(--rojo); font-style: normal; }
+.md-alerta { display: flex; gap: 6px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--rojo) 10%, transparent); color: var(--rojo); font-size: 12px; }
+.md-alerta svg { width: 14px; height: 14px; flex: none; }
+.ta-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ta-equipo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ta-filtros { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.ta-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ta-tabla th, .ta-tabla td { padding: 7px 8px; border-bottom: 1px solid var(--trazo); text-align: left; }
+.ta-tabla th { color: var(--tinta-3); font-weight: 500; font-size: 12px; }
+.ta-tabla a { color: var(--tinta); }
+.ta-acciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.ta-acciones .ind { cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.ta-acciones .i-atencion .ind-v { color: var(--ambar); }
+.ta-lista { margin-top: 12px; }

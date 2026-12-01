@@ -4,12 +4,12 @@
 // Tablero de área: equipo, KPIs del área y por persona, desempeño por cuenta, orgánico, tareas, acciones por cerrar y recursos.
 // Un bloque sin datos dice «no aplica» o «sin datos»; nunca un 0 % engañoso.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020100';
-import { hoyISO, sumarDias } from './datos.js?v=202612020100';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020110';
+import { hoyISO, sumarDias } from './datos.js?v=202612020110';
 import { vigentes, visiblePara, participa, esAdmin, mismaPersona, evaluarEntrega, guardarPrefs, equipoDe, scorecardDe, areasDePersona, configEquipo,
-  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde } from './store.js?v=202612020100';
-import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612020100';
-import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612020100';
+  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde } from './store.js?v=202612020110';
+import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612020110';
+import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612020110';
 
 const fmtFecha = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : null);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -84,7 +84,7 @@ export function MiDesempeno({ ctx, persona }) {
           <p>${(t?.posicion || []).join(' · ') || p?.puesto || ''}${areas.length ? ' · área ' + areas.map(nombreArea).join(', ') : ''}</p>
           <p class="tenue">${jefe ? `Reporta a ${jefe.corto}` : 'Sin manager en Team'}${t?.ingreso ? ` · desde el ${fmtFecha(t.ingreso)}` : ''}${t?.ciudad ? ` · ${t.ciudad}` : ''}</p></div></div>
       ${cuentas.length > 0 && html`<div class="md-cuentas"><small>Cuentas a cargo</small>${cuentas.map(({ c, s }) => html`<a key=${c.id} href=${'#/cliente/' + c.id}><span class=${'s-' + s}>${SEMAFORO[s].simbolo}</span>${c.nombre}</a>`)}</div>`}
-      <div class="md-sobre"><small>Sobre mí</small>${t?.sobreMi ? html`<p>${t.sobreMi}</p>` : html`<p class="md-completar">por completar${t?.notion ? html` · <a href=${t.notion} target="_blank" rel="noopener">«Who Am I?» en Notion</a>` : ''}</p>`}</div>
+      <div class="md-sobre"><small>Sobre mí</small>${t?.sobreMi && !/^\(?\s*cu[eé]ntanos/i.test(t.sobreMi) ? html`<p>${t.sobreMi}</p>` : html`<p class="md-completar">por completar${t?.notion ? html` · <a href=${t.notion} target="_blank" rel="noopener">«Who Am I?» en Notion</a>` : ''}</p>`}</div>
     </section>
 
     ${privada ? html`<section class="md-capa privada">

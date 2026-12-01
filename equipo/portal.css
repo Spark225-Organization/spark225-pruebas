@@ -190,6 +190,7 @@
 
 /* Hoy (60 %) y columna derecha (40 %) */
 .ip-cols { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
+.ip-cols > * { min-width: 0; }
 .ip-der { display: flex; flex-direction: column; gap: 12px; }
 .ip-der .w-suelto { width: auto; }
 .ip-der .w { background: var(--carbon); border: 1px solid var(--trazo); border-radius: 12px; }

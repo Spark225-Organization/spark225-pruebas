@@ -1,9 +1,9 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612011800';
-import { vigentes, visiblePara, esAdmin, mismaPersona } from './store.js?v=202612011800';
-import { hoyISO } from './datos.js?v=202612011800';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612011810';
+import { vigentes, visiblePara, esAdmin, mismaPersona } from './store.js?v=202612011810';
+import { hoyISO } from './datos.js?v=202612011810';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [

@@ -546,3 +546,6 @@ export const fakeSupabase: any = {
 
 // Útil para depurar desde la consola del navegador.
 export const _demo = { get db() { return db; }, fecha, hoy0 };
+// Solo en la demo: permite probar desde la consola que las reglas de la base
+// (poderes y bitácora) bloquean a quien no tiene poder, igual que haría RLS.
+if (typeof window !== "undefined") (window as any).ssamDemo = { supabase: fakeSupabase };

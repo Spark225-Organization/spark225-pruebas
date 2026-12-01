@@ -1,9 +1,10 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612020200';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612020200';
-import { hoyISO } from './datos.js?v=202612020200';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612020300';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612020300';
+import { hoyISO } from './datos.js?v=202612020300';
+import { Interruptores, MODOS } from './admin.js?v=202612020300';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -50,6 +51,8 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
         <a href=${NOTION.wiki} target="_blank" rel="noopener" class="ml-it">Wiki${I('externo')}</a>
       </div>`}
     </div>
+    ${ctx.modo && html`<a class="ml-it ml-panel" href=${MODOS[ctx.modo].ruta} aria-current=${vista === (ctx.modo === 'administrador' ? 'admin' : 'programador') ? 'page' : null}>${I(MODOS[ctx.modo].ico)}<span>${ctx.modo === 'administrador' ? 'Panel de administrador' : 'Panel de programador'}</span></a>`}
+    <${Interruptores} ctx=${ctx} />
     <button class="ml-yo" onClick=${abrirPerfil}><${Avatar} p=${yoP} /><span><b>${yoP?.nombre || ''}</b><small>${esAdmin(ctx.yo) ? 'Administrador' : 'Colaborador'}${yoP?.puesto ? ' · ' + yoP.puesto : ''}</small></span></button>
   </nav>`;
 }
@@ -78,9 +81,10 @@ export function TableroArea({ id, ctx }) {
 }
 
 // Base de conocimiento como página (la misma lista del menú, para el celular).
-export function BaseConocimiento() {
+export function BaseConocimiento({ ctx }) {
   const fila = (href, t, s, ext) => html`<a class="pt-fila" href=${href} target=${ext ? '_blank' : null} rel=${ext ? 'noopener' : null}><b>${t}</b><small>${s}</small>${I(ext ? 'externo' : 'adelante')}</a>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Más</h1></div></header>
+    ${ctx && html`<div class="solo-celular pd-mas"><${Interruptores} ctx=${ctx} /></div>`}
     <section class="pt-panel pt-lista solo-celular">
       ${fila('#/tablero/enfoque', 'Focus Map', 'Prioridades del trimestre')}
       ${fila('#/proyectos', 'Proyectos', 'Proyectos internos')}

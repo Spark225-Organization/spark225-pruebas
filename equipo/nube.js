@@ -1,7 +1,7 @@
 // Conexión con Supabase: sesión, carga inicial, guardado con reintentos y cambios en vivo.
 // La app trabaja en memoria (rápida) y esta capa sube cada cambio en segundo plano.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612020200';
+import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612020300';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'ssam-equipo-auth' },
@@ -193,4 +193,19 @@ export async function avisoDePrueba() {
     method: 'POST', headers: { Authorization: 'Bearer ' + jwt, apikey: SUPABASE_ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ prueba: true }),
   });
   return r.json().catch(() => ({ ok: false }));
+}
+
+// ---------- Bitácora de poderes (Panel de administrador / Modo programador) ----------
+// La base solo acepta registros de quien tiene poderes y solo se los deja leer a ellos. Nadie la edita ni la borra.
+export async function registrarAuditoria(quien, { accion, objeto = null, antes = null, despues = null, motivo = null }) {
+  const { error } = await sb.from('auditoria').insert({ quien, accion, objeto, antes, despues, motivo });
+  if (error) throw error;
+}
+export async function leerAuditoria({ limite = 100, quien = null, accion = null } = {}) {
+  let q = sb.from('auditoria').select('*').order('cuando', { ascending: false }).limit(limite);
+  if (quien) q = q.eq('quien', quien);
+  if (accion) q = q.ilike('accion', accion + '%');
+  const { data, error } = await q;
+  if (error) throw error;
+  return data || [];
 }

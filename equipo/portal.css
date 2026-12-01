@@ -463,3 +463,28 @@
 .md-est.n-verde { background: color-mix(in srgb, var(--verde) 15%, transparent); color: var(--verde); }
 .md-est.n-super { background: var(--fm-s); color: #fff; }
 .md-alerta.ambar { background: color-mix(in srgb, var(--ambar) 14%, transparent); color: #9A6A00; }
+
+/* ---------- Poderes: interruptores, franja y paneles (Fase A0) ---------- */
+.pd-inter { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--marino-3); }
+.pd-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px dashed #34465F; background: none; color: #C9D2DE; font: 500 12.5px Inter, sans-serif; cursor: pointer; text-align: left; }
+.pd-btn svg { width: 15px; height: 15px; }
+.pd-btn:hover { background: var(--marino-2); color: #fff; }
+.pd-btn.on { border-style: solid; border-color: var(--naranja); color: #fff; background: color-mix(in srgb, var(--naranja) 18%, transparent); }
+.ml-panel { margin-top: 8px; color: #fff; background: color-mix(in srgb, var(--naranja) 22%, transparent); }
+.pd-mas .pd-inter { border-top: 0; margin: 0 0 12px; padding: 0; }
+.pd-mas .pd-btn { background: var(--marino); color: #fff; }
+.pd-franja { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; color: #fff; font-size: 13px; }
+.pd-franja.f-administrador { background: linear-gradient(90deg, #B4471A, var(--naranja)); }
+.pd-franja.f-programador { background: linear-gradient(90deg, #3B2A8C, #6B4FD6); }
+.pd-franja svg { width: 16px; height: 16px; }
+.pd-franja span { opacity: .9; flex: 1; min-width: 200px; }
+.pd-franja a { color: #fff; font-weight: 600; }
+.pd-franja button { border: 1px solid rgba(255,255,255,.6); background: none; color: #fff; border-radius: 8px; padding: 3px 12px; font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+@media (min-width: 900px) { .con-modo .pd-franja { margin-left: var(--ml-ancho); } }
+.pd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pd-sec { display: flex; gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--carbon); border: 1px solid var(--trazo); }
+.pd-sec-ico { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--naranja) 14%, transparent); color: var(--naranja); }
+.pd-sec-ico svg { width: 18px; height: 18px; }
+.pd-sec b { font-size: 14px; } .pd-sec p { margin: 4px 0 0; font-size: 12.5px; color: var(--tinta-3); }
+.pd-sec em { margin-left: auto; align-self: flex-start; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--grafito); color: var(--tinta-3); white-space: nowrap; }
+.pd-filtro { margin-left: auto; }

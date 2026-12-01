@@ -14,6 +14,7 @@ import {
 } from "@/lib/personas";
 import { DialogoMotivo, Campo, campoClase } from "@/components/poderes/Dialogo";
 import { iniciarVerComo, verComoDisponible } from "@/components/poderes/VerComo";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 type Datos = Awaited<ReturnType<typeof cargarPersonas>>;
@@ -79,14 +80,14 @@ export default function PersonasAccesos() {
   return (
     <section aria-label="Personas y accesos">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Grupo" className="flex rounded-xl bg-muted p-1">
+        <div role="tablist" aria-label="Grupo" className="flex max-w-full overflow-x-auto rounded-xl bg-muted p-1">
           {GRUPOS.map((g) => (
             <button
               key={g.id}
               role="tab"
               aria-selected={grupo === g.id}
               onClick={() => setGrupo(g.id)}
-              className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors", grupo === g.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+              className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors", grupo === g.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               {g.nombre}
               <span className={cn("tabular-nums text-xs", g.id === "pendientes" && cuenta.pendientes ? "rounded-full bg-[#E37439] px-1.5 text-white" : "font-normal")}>{cuenta[g.id]}</span>
@@ -262,7 +263,7 @@ function Vacio({ texto = "Nadie con estos filtros." }: { texto?: string }) {
 function Avatar({ p, chico }: { p: Perfil; chico?: boolean }) {
   const contacto = esContacto(p);
   return (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-full font-bold", chico ? "h-8 w-8 text-[11px]" : "h-9 w-9 text-xs", p.suspendido ? "bg-muted text-muted-foreground line-through" : contacto ? "bg-[#4E5964]/12 text-[#4E5964] dark:bg-white/10 dark:text-white/80" : "bg-[#E37439] text-white")}>
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full font-bold", chico ? "h-8 w-8 text-[11px]" : "h-9 w-9 text-xs", p.suspendido ? "bg-muted text-muted-foreground/60" : contacto ? "bg-[#4E5964]/10 text-[#4E5964] dark:bg-white/10 dark:text-white/80" : "bg-[#0E1E2A] text-white dark:bg-white/15")}>
       {iniciales(p)}
     </span>
   );
@@ -312,27 +313,21 @@ function Filas({ personas, sel, onSel, trabajo, lab }: { personas: Perfil[]; sel
 function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: string; lab: Map<string, string>; trabajo: MaterialMin[]; onCerrar: () => void; onAccion: (a: Accion) => void }) {
   const contacto = esContacto(p);
   const soyYo = p.id === yo;
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onCerrar]);
   const fila = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45";
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end bg-[#0E1E2A]/30" onClick={onCerrar}>
-      <aside role="dialog" aria-label={`Ficha de ${p.nombre}`} onClick={(e) => e.stopPropagation()} className="ssam-subir flex h-full w-full max-w-sm flex-col overflow-y-auto border-l border-border bg-card text-foreground shadow-2xl">
+    <Sheet open onOpenChange={(o) => !o && onCerrar()}>
+      <SheetContent side="right" className="ssam-ficha flex w-full flex-col gap-0 overflow-y-auto border-border bg-card p-0 text-foreground sm:max-w-sm">
         <div className="flex items-start gap-3 border-b border-border px-5 py-5">
           <Avatar p={p} />
-          <div className="min-w-0 flex-1">
-            <p className="text-base font-bold leading-tight">{nombreSinLab(p.nombre) || p.email}</p>
-            <p className="truncate text-xs text-muted-foreground">{p.email}</p>
+          <div className="min-w-0 flex-1 pr-8">
+            <SheetTitle className="text-base font-bold leading-tight">{nombreSinLab(p.nombre) || p.email}</SheetTitle>
+            <SheetDescription className="truncate text-xs text-muted-foreground">{p.email}</SheetDescription>
             <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               {contacto && <span className="font-semibold text-foreground">{lab.get(p.cliente_id!) ?? "Cliente"}</span>}
               <Llaves p={p} />
               {p.suspendido && <span className="rounded-md bg-[#C43D3D]/12 px-1.5 py-0.5 text-[11px] font-semibold text-[#B23A3A]">Suspendido</span>}
             </p>
           </div>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-mr-2 rounded-full p-2 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="flex-1 space-y-1 px-2 py-3">
@@ -385,8 +380,8 @@ function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: str
             {soyYo && <span className="text-xs text-muted-foreground">no a ti</span>}
           </button>
         </div>
-      </aside>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 

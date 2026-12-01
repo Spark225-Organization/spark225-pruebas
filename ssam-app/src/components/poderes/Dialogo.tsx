@@ -1,8 +1,9 @@
 // Diálogo de acción con motivo (Bloque 2). Toda acción de poderes pide un motivo
 // que queda en la bitácora; nada destructivo sin confirmar.
-import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Loader2, X } from "lucide-react";
+// Usa el Dialog accesible del proyecto (Radix): foco atrapado y devuelto, Escape y lector de pantalla.
+import { useState, type ReactNode } from "react";
+import { Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 export function DialogoMotivo({
@@ -30,11 +31,6 @@ export function DialogoMotivo({
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && !enviando && onCerrar();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onCerrar, enviando]);
   const puede = listo && (motivoOpcional || motivo.trim().length >= 3) && !enviando;
 
   const confirmar = async () => {
@@ -47,15 +43,12 @@ export function DialogoMotivo({
     else onCerrar();
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#0E1E2A]/45 sm:items-center sm:p-6" onClick={() => !enviando && onCerrar()}>
-      <div role="dialog" aria-label={titulo} onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-t-3xl border border-border bg-card text-foreground shadow-2xl sm:rounded-2xl">
-        <div className="flex items-start gap-3 px-6 pb-2 pt-5">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-bold leading-tight">{titulo}</h3>
-            {detalle && <div className="mt-1 text-sm text-muted-foreground">{detalle}</div>}
-          </div>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-mr-2 rounded-full p-2 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+  return (
+    <Dialog open onOpenChange={(o) => !o && !enviando && onCerrar()}>
+      <DialogContent className="ssam-ficha max-w-md gap-0 rounded-2xl border-border bg-card p-0 text-foreground">
+        <div className="px-6 pb-2 pt-5 pr-12">
+          <DialogTitle className="text-lg font-bold leading-tight">{titulo}</DialogTitle>
+          {detalle ? <DialogDescription className="mt-1 text-sm text-muted-foreground">{detalle}</DialogDescription> : <DialogDescription className="sr-only">{titulo}</DialogDescription>}
         </div>
         <div className="space-y-4 px-6 py-3">
           {children}
@@ -65,29 +58,27 @@ export function DialogoMotivo({
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
               rows={2}
-              autoFocus={!children}
               className="w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20"
             />
           </label>
-          {error && <p className="rounded-lg bg-[#D64545]/10 px-3 py-2 text-sm text-[#B23A3A]">{error}</p>}
+          {error && <p role="alert" className="rounded-lg bg-[#D64545]/10 px-3 py-2 text-sm text-[#B23A3A]">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 px-6 pb-5 pt-2">
-          <button type="button" onClick={onCerrar} className="rounded-xl px-4 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted">Cancelar</button>
+          <button type="button" onClick={onCerrar} className="h-10 rounded-xl px-4 text-sm font-semibold text-muted-foreground hover:bg-muted">Cancelar</button>
           <button
             type="button"
             onClick={confirmar}
             disabled={!puede}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-40",
+              "inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white transition-transform active:scale-[0.97] disabled:opacity-40",
               peligro ? "bg-[#C43D3D] hover:bg-[#A83131]" : "bg-[#E37439] hover:bg-[#C45B24]",
             )}
           >
             {enviando && <Loader2 className="h-4 w-4 animate-spin" />} {boton}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   );
 }
 

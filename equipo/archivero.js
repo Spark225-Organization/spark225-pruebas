@@ -1,10 +1,10 @@
 // Clientes: cada cliente con su logo y su semáforo de entrega a tiempo.
 // Al abrirlo ves todo lo suyo: datos, materiales, proyectos, tareas, minutas y quién lleva qué.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, CARITAS, ETAPAS_CLIENTE, PRIORIDADES, SALUD_PROYECTO, FASES_PROYECTO } from './datos.js?v=202611270840';
-import { vigentes, visiblePara, participa, estatusVisible, actualizarCliente, calificar, avanceProyecto, guardarPrefs, prefsDe, cumplimientoCliente, VENTANA_DIAS, saludProyecto } from './store.js?v=202611270840';
-import { I, Anillo, Avatar, LogoCliente, Info, Carita, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202611270840';
-import { NavClientes, ChipSalud } from './proyectos.js?v=202611270840';
+import { hoyISO, CARITAS, ETAPAS_CLIENTE, PRIORIDADES, SALUD_PROYECTO, FASES_PROYECTO } from './datos.js?v=202612011500';
+import { vigentes, visiblePara, participa, estatusVisible, actualizarCliente, calificar, avanceProyecto, guardarPrefs, prefsDe, cumplimientoCliente, VENTANA_DIAS, saludProyecto, personasUnicas } from './store.js?v=202612011500';
+import { I, Anillo, Avatar, LogoCliente, Info, Carita, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612011500';
+import { NavClientes, ChipSalud } from './proyectos.js?v=202612011500';
 const FASE_NOMBRE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
 
 const ORDEN_SALUD = { riesgo: 0, atencion: 1, bien: 2 };
@@ -139,7 +139,7 @@ export function DetalleCliente({ id, ctx }) {
       </div>
     </header>
 
-    <div class="segmentado fc-pest" role="tablist" aria-label="Secciones del cliente">${[['proyectos', 'Proyectos', 'proyectos', proyectos.filter((p) => !p.id.startsWith('g-') && p.fase !== 'terminado').length], ['resumen', 'Resumen', 'grafica'], ['hitos', 'Hitos', 'mapa', hitosCli.length], ['minutas', 'Minutas', 'nota', minutas.length], ['materiales', 'Materiales', 'carpeta', materiales.length]]
+    <div class="segmentado fc-pest" role="tablist" aria-label="Secciones del cliente">${[['proyectos', 'Proyectos', 'proyectos', proyectos.filter((p) => !p.id.startsWith('g-') && p.fase !== 'terminado').length], ['resumen', 'Resumen', 'grafica'], ['minutas', 'Minutas', 'nota', minutas.length], ['materiales', 'Materiales', 'carpeta', materiales.length]]
       .map(([k, t, ico, n]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => elegirPest(k)}>${I(ico)}<span>${t}</span>${n !== undefined ? html`<span class="num pp-n">${n}</span>` : null}</button>`)}</div>
 
     ${pest === 'proyectos' && html`<${ArbolProyectos} c=${c} ctx=${ctx} abiertas=${abiertas} proyectos=${proyectos} hoy=${hoy} />`}
@@ -194,7 +194,7 @@ export function DetalleCliente({ id, ctx }) {
       </section>
       <section class="ca-bloque">
         <h3>Qué le toca a cada quien</h3>
-        <div class="ca-personas">${db.personas.map((p) => {
+        <div class="ca-personas">${personasUnicas(yo).map((p) => {
           const suyas = abiertas.filter((a) => participa(a, p.id));
           const v = suyas.filter((a) => a.fecha < hoy).length;
           return html`<button key=${p.id} class="ca-per" onClick=${() => verPipeline(p.id === yo ? 'yo' : p.id)} disabled=${!suyas.length}>
@@ -203,9 +203,6 @@ export function DetalleCliente({ id, ctx }) {
       </section>
     </div>`}
 
-    ${pest === 'hitos' && html`<section class="ca-bloque">${hitosCli.length ? html`<ul class="ca-lista">${hitosCli.map((h) => { const p = db.proyectos.find((x) => x.id === h.proyecto); const tarde = h.estado !== 'cumplido' && h.fechaInterna && h.fechaInterna < hoy;
-        return html`<li key=${h.id}><a class="fila-enlace" href=${p ? '#/proyecto/' + p.id : '#/hitos'}>${I(h.estado === 'cumplido' ? 'check' : 'mapa')}<span class="cl-t">${h.nombre}</span><span class="cl-f">${p?.nombre || ''}</span><span class=${'num cl-f' + (tarde ? ' rojo' : '')}>${h.fechaInterna ? fechaRelativa(h.fechaInterna) : '—'}</span></a></li>`; })}</ul>`
-        : html`<p class="ca-vacio">Sin hitos en Notion para ${c.nombre}.</p>`}</section>`}
 
     ${pest === 'minutas' && html`<div class="ca-cuerpo">
       <section class="ca-bloque">

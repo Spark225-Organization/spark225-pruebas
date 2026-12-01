@@ -2,11 +2,11 @@
 // Filtra por persona (yo, todos, alguien) y por cliente. Se ve en columnas por estatus o en lista por fecha.
 // Arriba van las minutas que llegan del correo: son de todos.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS } from './datos.js?v=202611270840';
-import { vigentes, participa, visiblePara, estatusVisible, prefsDe, guardarPrefs, acuerdoATarea } from './store.js?v=202611270840';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202611270840';
-import { arrastrarActividad, teclasActividad } from './mecha.js?v=202611270840';
-import { useArrastre } from './arrastre.js?v=202611270840';
+import { hoyISO, sumarDias, ESTATUS } from './datos.js?v=202612011500';
+import { vigentes, participa, visiblePara, estatusVisible, prefsDe, guardarPrefs, acuerdoATarea, personasUnicas } from './store.js?v=202612011500';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612011500';
+import { arrastrarActividad, teclasActividad } from './mecha.js?v=202612011500';
+import { useArrastre } from './arrastre.js?v=202612011500';
 
 const finDeSemana = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, 6 - ((d.getDay() + 6) % 7)); };
 
@@ -46,7 +46,7 @@ export function Pipeline({ ctx }) {
       <div class="pf-grupo" role="group" aria-label="De quién">
         <button class="per-op" aria-pressed=${pr.pipePersona === 'yo'} onClick=${() => poner({ pipePersona: 'yo' })}><${Avatar} p=${db.personas.find((p) => p.id === yo)} />Mías</button>
         <button class="chip-op" aria-pressed=${pr.pipePersona === 'todos'} onClick=${() => poner({ pipePersona: 'todos' })}>${I('equipo')}Todos</button>
-        ${db.personas.filter((p) => p.id !== yo).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${pr.pipePersona === p.id} onClick=${() => poner({ pipePersona: p.id })}><${Avatar} p=${p} />${p.corto}</button>`)}
+        ${personasUnicas(yo).filter((p) => p.id !== yo).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${pr.pipePersona === p.id} onClick=${() => poner({ pipePersona: p.id })}><${Avatar} p=${p} />${p.corto}</button>`)}
       </div>
       <div class="pf-grupo pf-clientes" role="group" aria-label="Cliente">
         <button class="chip-op" aria-pressed=${!pr.pipeCliente} onClick=${() => poner({ pipeCliente: null })}>Todos los clientes</button>

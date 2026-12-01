@@ -1,7 +1,7 @@
 // Reportes: de dónde sale cada número. Cada «fuente» lee los datos del Portal para un área y un periodo
 // y devuelve indicadores, una serie para graficar, una tabla y un resumen escrito. Nada de aquí modifica datos.
-import { hoyISO, sumarDias } from './datos.js?v=202611270840';
-import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202611270840';
+import { hoyISO, sumarDias } from './datos.js?v=202612011500';
+import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202612011500';
 
 // ---------- Periodos ----------
 const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -41,7 +41,7 @@ export const AREAS_REPORTE = [
   { id: 'direccion', nombre: 'Dirección general', icono: 'brujula', ayuda: 'Cómo va Spark225 completo' },
   { id: 'marketing', nombre: 'Growth y Marketing', icono: 'grafica', ayuda: 'Entregas, clientes y resultados de pauta' },
   { id: 'diseno', nombre: 'Diseño y Creativo', icono: 'diseno', ayuda: 'Piezas entregadas, tiempos y carga' },
-  { id: 'cuentas', nombre: 'Cuentas y Proyectos', icono: 'clientes', ayuda: 'Salud de clientes, hitos y acuerdos' },
+  { id: 'cuentas', nombre: 'Cuentas y Proyectos', icono: 'clientes', ayuda: 'Salud de clientes, proyectos y acuerdos' },
   { id: 'admin', nombre: 'Administración', icono: 'documento', ayuda: 'Entregas y carga del área' },
 ];
 export const nombreArea = (id) => AREAS_REPORTE.find((a) => a.id === id)?.nombre || id;
@@ -356,10 +356,10 @@ export const FUENTES = {
 
 // ---------- Plantillas por área ----------
 const PLANTILLAS = {
-  direccion: ['entregas', 'a_tiempo_semana', 'semaforo_clientes', 'salud_proyectos', 'focus_map', 'decisiones', 'hitos', 'carga_areas', ['texto', 'Conclusiones y siguientes pasos']],
-  marketing: ['entregas', 'a_tiempo_semana', 'captura_marketing', 'por_cliente', 'por_persona', 'focus_map', 'hitos', ['texto', 'Conclusiones y siguientes pasos']],
+  direccion: ['entregas', 'a_tiempo_semana', 'semaforo_clientes', 'salud_proyectos', 'focus_map', 'decisiones', 'carga_areas', ['texto', 'Conclusiones y siguientes pasos']],
+  marketing: ['entregas', 'a_tiempo_semana', 'captura_marketing', 'por_cliente', 'por_persona', 'focus_map', ['texto', 'Conclusiones y siguientes pasos']],
   diseno: ['entregas', 'a_tiempo_semana', 'dias_entrega', 'por_cliente', 'por_persona', 'focus_map', ['texto', 'Conclusiones y siguientes pasos']],
-  cuentas: ['entregas', 'semaforo_clientes', 'satisfaccion', 'salud_proyectos', 'hitos', 'minutas', 'decisiones', ['texto', 'Conclusiones y siguientes pasos']],
+  cuentas: ['entregas', 'semaforo_clientes', 'satisfaccion', 'salud_proyectos', 'minutas', 'decisiones', ['texto', 'Conclusiones y siguientes pasos']],
   admin: ['entregas', 'a_tiempo_semana', 'por_persona', 'por_cliente', ['texto', 'Conclusiones y siguientes pasos']],
 };
 const idBloque = () => 'b' + Math.random().toString(36).slice(2, 8);

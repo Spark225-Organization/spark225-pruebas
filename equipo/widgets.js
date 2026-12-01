@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202611270840';
-import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante } from './store.js?v=202611270840';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202611270840';
-import { hoyISO } from './datos.js?v=202611270840';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202611270840';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar } from './google.js?v=202611270840';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202611270840';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612011500';
+import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante } from './store.js?v=202612011500';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612011500';
+import { hoyISO } from './datos.js?v=202612011500';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612011500';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar } from './google.js?v=202612011500';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612011500';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -437,8 +437,10 @@ function WCorreoReal({ ctx }) {
     if (m) ctx.abrirMinuta(m); else window.open(c.url, '_blank', 'noopener');
   };
   const juntasVis = juntas.slice(0, 3);
-  const notasVis = notas.slice(0, Math.max(1, 3 - juntasVis.length));
-  const resto = l.filter((c) => !notasVis.includes(c));
+  // Spec del rediseño (28 nov): las notas de Gemini NO van en Correo. Se vuelven minuta solas y llegan por la campana
+  // y por «Minutas por revisar»; aquí solo queda el correo de personas.
+  const notasVis = [];
+  const resto = l.filter((c) => c.tipo !== 'transcripcion');
   const nuevos = resto.filter((m) => !m.leido).length;
   const importantes = juntasVis.length + notasVis.length;
   return html`<div class="w">

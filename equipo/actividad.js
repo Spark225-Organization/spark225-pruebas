@@ -1,8 +1,8 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202611270840';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta } from './store.js?v=202611270840';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202611270840';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612011500';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas } from './store.js?v=202612011500';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612011500';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -122,13 +122,13 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
 
         <div class="fila-ico" title="Quién">
           ${I('persona')}
-          <div class="chips-scroll">${db.personas.map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.responsable === p.id}
+          <div class="chips-scroll">${personasUnicas(yo).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.responsable === p.id}
             onClick=${() => { set('responsable', p.id); set('colaboradores', b.colaboradores.filter((x) => x !== p.id)); }}><${Avatar} p=${p} />${p.corto}</button>`)}</div>
         </div>
 
         <div class="fila-ico" title="Colaboran">
           ${I('equipo')}
-          <div class="chips-scroll">${db.personas.filter((p) => p.id !== b.responsable).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.colaboradores.includes(p.id)}
+          <div class="chips-scroll">${personasUnicas(yo).filter((p) => p.id !== b.responsable).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.colaboradores.includes(p.id)}
             onClick=${() => set('colaboradores', b.colaboradores.includes(p.id) ? b.colaboradores.filter((x) => x !== p.id) : [...b.colaboradores, p.id])}><${Avatar} p=${p} />${p.corto}</button>`)}</div>
         </div>
 

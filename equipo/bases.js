@@ -1,14 +1,14 @@
 // Spark225 Home: el menú general del Inicio (igual que en Notion) y las bases Master con sus mismas vistas.
 // Los nombres de las bases y de las vistas son los de Notion, porque el equipo ya los conoce;
 // los valores (estatus, salud, fases) van en español.
-// Mismo orden que Spark225 Home: Clients → Master Proyectos → Master Task Database → Master Minutas → Master Milestones → Master Riesgos y Decisiones.
+// Mismo orden que Spark225 Home: Clients → Master Proyectos → Master Task Database → Master Minutas → Master Riesgos y Decisiones.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO } from './datos.js?v=202611270840';
-import { vigentes, visiblePara, saludProyecto, cumplimiento } from './store.js?v=202611270840';
-import { I, Avatar, LogoCliente, Info, haceCuanto } from './ui.js?v=202611270840';
-import { Lista } from './vistas.js?v=202611270840';
-import { Columnas, TarjetaPipe } from './pipeline.js?v=202611270840';
-import { useVista, BarraVistas, Kanban, TarjetaBase, CalendarioMes, FichaCal, GraficaBarras } from './vistas-notion.js?v=202611270840';
+import { hoyISO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO } from './datos.js?v=202612011500';
+import { vigentes, visiblePara, saludProyecto, cumplimiento, personasUnicas, mismaPersona } from './store.js?v=202612011500';
+import { I, Avatar, LogoCliente, Info, haceCuanto } from './ui.js?v=202612011500';
+import { Lista } from './vistas.js?v=202612011500';
+import { Columnas, TarjetaPipe } from './pipeline.js?v=202612011500';
+import { useVista, BarraVistas, Kanban, TarjetaBase, CalendarioMes, FichaCal, GraficaBarras } from './vistas-notion.js?v=202612011500';
 
 const fmt = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(iso.slice(0, 10) + 'T12:00:00')).replace('.', '') : '—');
 const sinAcento = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -56,9 +56,6 @@ export function BasesSpark({ ctx }) {
     { href: '#/minutas', ico: 'nota', nombre: 'Master Minutas', n: minSemana, que: minSemana === 1 ? 'junta esta semana' : 'juntas esta semana',
       alerta: `${db.minutas.length} en total`, mal: false,
       casos: minutas.slice(0, 2).map((m) => ({ t: m.titulo, s: `${nomCli(m.cliente)} · ${haceCuanto(m.fecha)}`, accion: () => ctx.abrirMinuta(m.id) })) },
-    { href: '#/hitos', ico: 'mapa', nombre: 'Master Milestones', n: hitos.length, que: 'hitos por cumplir',
-      alerta: hitosTarde ? `${hitosTarde} pasaron su fecha interna` : 'Ninguno atrasado', mal: hitosTarde > 0,
-      casos: hitosProx.slice(0, 2).map((h) => ({ t: h.nombre, s: `${db.proyectos.find((p) => p.id === h.proyecto)?.nombre || nomCli(h.cliente)} · ${fmt(h.fechaInterna)}`, href: h.proyecto ? '#/proyecto/' + h.proyecto : '#/hitos', rojo: h.fechaInterna < hoy })) },
     { href: '#/riesgos', ico: 'alerta', nombre: 'Master Riesgos y Decisiones', n: riesgos.length, que: riesgos.length === 1 ? 'abierto' : 'abiertos',
       alerta: escalar ? `${escalar} para Carlos` : 'Nada por escalar', mal: escalar > 0,
       casos: riesgos.slice(0, 2).map((r) => ({ t: r.titulo, s: `${r.escalar ? 'Escalar a Carlos · ' : ''}${r.severidad || r.tipo || ''}`, href: r.proyecto ? '#/proyecto/' + r.proyecto : '#/riesgos' })) },
@@ -118,7 +115,7 @@ export function MaestroTareas({ ctx }) {
   if (v.id === 'operacion') cuerpo = html`<${Lista} ctx=${ctx} hoy=${hoy} equipo />`;
   else if (v.id === 'board') cuerpo = html`<${Columnas} lista=${delEquipo} ctx=${ctx} hoy=${hoy} todos />`;
   else if (v.id === 'responsable') {
-    const columnas = db.personas.map((p) => ({ id: p.id, nombre: p.corto, icono: html`<${Avatar} p=${p} />`, lista: abiertas.filter((a) => a.responsable === p.id).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')) }))
+    const columnas = personasUnicas(ctx.yo).map((p) => ({ id: p.id, nombre: p.corto, icono: html`<${Avatar} p=${p} />`, lista: abiertas.filter((a) => mismaPersona(a.responsable, p.id)).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')) }))
       .filter((c) => c.lista.length);
     cuerpo = html`<${Kanban} columnas=${columnas} tarjeta=${(a) => html`<${TarjetaPipe} key=${a.id} a=${a} ctx=${ctx} hoy=${hoy} />`} />`;
   } else if (v.id === 'hoy') cuerpo = html`<${Lista} key="hoy" ctx=${ctx} hoy=${hoy} equipo porFijo="nada" filtro=${(a) => !a.sinFecha && a.fecha === hoy} />`;

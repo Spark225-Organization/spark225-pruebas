@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202611270840';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612011500';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -118,6 +118,17 @@ function avisarEtiquetas(a, antes, uId) {
 
 // ---------- Consultas ----------
 export function esAdmin(uId) { const p = persona(uId); return p && (p.permiso === 'admin' || p.permiso === 'dueno'); }
+// Identidad Google ↔ Notion: una cuenta «espejo» comparte el Notion de su dueño (otra cuenta de la misma persona).
+// En listas de personas cada quien aparece una sola vez: se ve la cuenta con la que entraste y se oculta su pareja.
+export function personasUnicas(yo) {
+  const yoP = estado.personas.find((p) => p.id === yo);
+  return estado.personas.filter((p) => p.id === yo || (!p.espejoDe && p.id !== yoP?.espejoDe));
+}
+export function mismaPersona(a, b) {
+  if (a === b) return true;
+  const pa = estado.personas.find((p) => p.id === a), pb = estado.personas.find((p) => p.id === b);
+  return (pa?.espejoDe && pa.espejoDe === b) || (pb?.espejoDe && pb.espejoDe === a) || false;
+}
 export function participa(a, uId) { return a.responsable === uId || a.colaboradores.includes(uId); }
 export function dependenciaAbierta(a) {
   if (!a.dependeDe) return null;
@@ -128,7 +139,15 @@ export function estatusVisible(a) {
   if (a.estatus !== 'hecho' && dependenciaAbierta(a)) return 'bloqueado';
   return a.estatus;
 }
-export function vigentes() { return estado.actividades.filter((a) => !a.archivada); }
+// En espera de OC (spec 28 nov): proyecto con «En espera de cliente» + On Hold. Sus tareas no tienen fecha, no cuentan como
+// vencidas ni en el % a tiempo. Las de Pre-venta NO entran en espera. Se marca en una copia: nunca se guarda en la nube.
+export function enEsperaOC(a) {
+  const p = a.proyecto && estado.proyectos.find((x) => x.id === a.proyecto);
+  return !!(p && p.esperaOC && p.tipo !== 'preventa');
+}
+export function vigentes() {
+  return estado.actividades.filter((a) => !a.archivada).map((a) => (a.estatus !== 'hecho' && enEsperaOC(a) ? { ...a, sinFecha: true, esperaOC: true } : a));
+}
 
 // ---------- Validación ----------
 export function validar(a) {
@@ -426,7 +445,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202611270840';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612011500';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes']);
@@ -474,7 +493,7 @@ export async function conectarNube(perfil) {
   const y = perfil.id;
   const e = {
     version: 5, creado: hoyISO(), papeleraDias: 30, nube: true,
-    personas: perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null })),
+    personas: perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null })),
     pendientes: perfiles.filter((p) => p.permiso === 'pendiente'),
     clientes: por('clientes'), proyectos: por('proyectos'), actividades: por('actividades'), minutas: por('minutas').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')),
     avisos: por('avisos').sort((a, b) => b.cuando.localeCompare(a.cuando)), eventos: por('eventos').sort((a, b) => b.cuando.localeCompare(a.cuando)),
@@ -503,7 +522,7 @@ function detenerNube() {
   nube.activa = false; nube.yo = null; foto = new Map();
 }
 export function refrescarPersonas(perfiles) {
-  estado.personas = perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null }));
+  estado.personas = perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null }));
   estado.pendientes = perfiles.filter((p) => p.permiso === 'pendiente');
   oyentes.forEach((f) => f(estado));
 }
@@ -632,7 +651,7 @@ export function cumplimiento(filtro = () => true, hoy = hoyISO(), dias = VENTANA
   const evaluadas = [];
   for (const a of estado.actividades) {
     if (a.archivada || a.cliente === 'personal' || !filtro(a)) continue;
-    const ev = evaluarEntrega(a, hoy);
+    const ev = enEsperaOC(a) && a.estatus !== 'hecho' ? null : evaluarEntrega(a, hoy);
     if (!ev || ev.limite < desde) continue;
     evaluadas.push({ a, ...ev });
   }
@@ -720,7 +739,7 @@ export function quitarReporte(id, uId) {
 // Amarillo: 3 a 5 vencidas, más de 21 días sin señal, sin responsable, con decisión requerida o sin tareas vivas.
 // Sin evaluar: por iniciar o terminado. Programa: agrupa a otros proyectos (la salud es de sus unidades).
 export function saludProyecto(p, hoy = hoyISO()) {
-  const tareas = estado.actividades.filter((a) => !a.archivada && a.proyecto === p.id);
+  const tareas = vigentes().filter((a) => a.proyecto === p.id);
   const vivas = tareas.filter((a) => a.estatus !== 'hecho');
   const vencidas = vivas.filter((a) => !a.sinFecha && a.fecha < hoy);
   // Los proyectos que no vienen de Notion usan su última actividad como señal.

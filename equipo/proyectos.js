@@ -1,11 +1,11 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
-// con sus pestañas Actividades, Hitos, Riesgos y decisiones, Minutas y Unidades.
+// con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202611270840';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202611270840';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202611270840';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202611270840';
+import { hoyISO, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612011500';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612011500';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612011500';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612011500';
 const T_SALUD = 'Regla de Notion. Rojo: 6 o más tareas vencidas o más de 35 días sin actualización ejecutiva. Amarillo: 3 a 5 vencidas, más de 21 días sin actualización, sin responsable, con una decisión requerida o sin tareas vivas. Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.';
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -137,7 +137,7 @@ export function DetalleProyecto({ id, ctx }) {
   const unidades = db.proyectos.filter((x) => x.programa === p.id);
   const programa = p.programa && db.proyectos.find((x) => x.id === p.programa);
   const per = (pid) => db.personas.find((x) => x.id === pid);
-  const tabs = [['actividades', 'Actividades', tareas.filter((a) => a.estatus !== 'hecho').length], ['hitos', 'Hitos', hitos.length], ['riesgos', 'Riesgos y decisiones', riesgos.filter((x) => x.estado !== 'resuelto').length], ['minutas', 'Minutas', minutas.length], ...(unidades.length ? [['unidades', 'Unidades', unidades.length]] : [])];
+  const tabs = [['actividades', 'Actividades', tareas.filter((a) => a.estatus !== 'hecho').length], ['riesgos', 'Riesgos y decisiones', riesgos.filter((x) => x.estado !== 'resuelto').length], ['minutas', 'Minutas', minutas.length], ...(unidades.length ? [['unidades', 'Unidades', unidades.length]] : [])];
   const tarjeta = (titulo, cuerpo, extra, clase = '') => cuerpo && html`<section class=${'ca-panel pp-dato ' + clase}><h3>${titulo}${extra ? html`<small>${extra}</small>` : null}</h3><p>${cuerpo}</p></section>`;
 
   return html`<div class="ficha-cli proyecto" style=${`--c:${c?.color || 'var(--chispa)'}`}>
@@ -191,18 +191,6 @@ export function DetalleProyecto({ id, ctx }) {
             })}</ul></section>`;
         })}`}
 
-    ${pest === 'hitos' && (hitos.length === 0 ? html`<div class="ls-vacia"><p>Sin hitos en Notion para este proyecto.</p></div>` : html`<div class="ls-marco"><table class="ls">
-      <thead><tr><th class="c-tarea"><button disabled>Hito</button></th><th><button disabled>Estado</button></th><th class="c-resp"><button disabled>Responsable</button></th><th><button disabled>Fecha interna</button></th><th class="c-cli"><button disabled>Fecha contractual</button></th><th><button disabled>Salud</button></th></tr></thead>
-      <tbody>${hitos.map((h) => {
-        const tarde = h.estado !== 'cumplido' && h.fechaInterna && h.fechaInterna < hoy;
-        return html`<tr key=${h.id} class=${'ls-fila' + (tarde ? ' vencida' : '')} onClick=${() => window.open(h.notion, '_blank', 'noopener')} tabindex="0">
-          <td class="c-tarea"><div class="ls-t">${I(h.estado === 'cumplido' ? 'check' : 'foco')}<span><span class="ls-tit">${h.nombre}</span>${h.criterio && html`<small>${h.criterio}</small>`}</span></div></td>
-          <td>${ESTADO_HITO[h.estado]}</td>
-          <td class="c-resp">${h.responsable ? html`<span class="ls-per"><${Avatar} p=${per(h.responsable)} />${per(h.responsable)?.corto}</span>` : h.aprobador || '—'}</td>
-          <td class=${tarde ? 'rojo' : ''}>${fmt(h.fechaInterna)}</td><td class="c-cli">${fmt(h.fechaContractual)}</td>
-          <td><span class=${'sp sp-' + ({ en_control: 'en_control', atencion: 'atencion', en_riesgo: 'en_riesgo' }[h.salud] || 'sin_evaluar')}><i></i>${SALUD_HITO[h.salud]}</span></td></tr>`;
-      })}</tbody></table></div>`)}
-
     ${pest === 'riesgos' && (riesgos.length === 0 ? html`<div class="ls-vacia"><p>Sin riesgos ni decisiones registrados.</p></div>` : html`<div class="pp-riesgos">${riesgos.map((x) => html`
       <a key=${x.id} class=${'pp-riesgo' + (x.estado === 'resuelto' ? ' resuelto' : '')} href=${x.notion} target="_blank" rel="noopener">
         <div class="pp-r-top"><span class=${'pp-tipo t-' + (x.tipo || '').toLowerCase().replace(/[^a-z]/g, '')}>${x.tipo || 'Registro'}</span>${x.severidad && html`<span class=${'pp-sev s-' + x.severidad.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')}>${x.severidad}</span>`}
@@ -221,6 +209,6 @@ export function DetalleProyecto({ id, ctx }) {
       return html`<li key=${u.id}><a class="cp-t" href=${'#/proyecto/' + u.id}><b>${u.nombre}</b><small>${FASE[u.fase || 'en_curso']} · ${su.vivas} tareas vivas</small></a><${ChipSalud} s=${su.salud} razones=${su.razones} /><${Avatar} p=${per(u.responsable)} /></li>`;
     })}</ul>`}
 
-    ${p.deNotion && html`<p class="ca-nota">Los datos del proyecto, los hitos y los riesgos vienen de Notion y se actualizan cada 15 minutos. Las tareas se editan aquí.</p>`}
+    ${p.deNotion && html`<p class="ca-nota">Los datos del proyecto y los riesgos vienen de Notion y se actualizan cada 15 minutos. Las tareas se editan aquí.</p>`}
   </div>`;
 }

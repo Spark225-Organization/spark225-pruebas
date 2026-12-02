@@ -1,11 +1,11 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612021800';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx } from './store.js?v=202612021800';
-import { hoyISO } from './datos.js?v=202612021800';
-import { Interruptores, MODOS } from './admin.js?v=202612021800';
-import { Composicion } from './bloques.js?v=202612021800';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612021830';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx } from './store.js?v=202612021830';
+import { hoyISO } from './datos.js?v=202612021830';
+import { Interruptores, MODOS } from './admin.js?v=202612021830';
+import { Composicion } from './bloques.js?v=202612021830';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -106,7 +106,7 @@ export function TableroArea({ id, ctx }) {
 }
 
 // Base de conocimiento como página (la misma lista del menú, para el celular).
-const SUB = { inicio: 'Tu día', mi: 'Mi trabajo y desempeño', enfoque: 'Prioridades del trimestre', clientes: 'Clientes y sus proyectos', proyectos: 'Proyectos internos', pipeline: 'Clientes potenciales', reportes: 'Reportes por área' };
+const SUB = { inicio: 'Tu día', mi: 'Mi trabajo y desempeño', enfoque: 'Prioridades del trimestre', clientes: 'Clientes y sus proyectos', proyectos: 'Por cliente, como carpetas', pipeline: 'Clientes potenciales', reportes: 'Reportes por área' };
 export function BaseConocimiento({ ctx }) {
   const fila = (href, t, s, ext) => html`<a class="pt-fila" href=${href} target=${ext ? '_blank' : null} rel=${ext ? 'noopener' : null}><b>${t}</b><small>${s}</small>${I(ext ? 'externo' : 'adelante')}</a>`;
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Más</h1></div></header>

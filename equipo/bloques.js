@@ -1,8 +1,8 @@
 // Modo programador · Fase P2: bloques propios y páginas nuevas, sin código.
 // Los bloques y el orden de secciones viven en la base (ui-borrador / ui-publicado), no aquí.
 import { html } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612021800';
-import { uiActiva, composicionDe, paginaPorSlug, tareasDeBloque, esAdmin } from './store.js?v=202612021800';
+import { I } from './ui.js?v=202612021830';
+import { uiActiva, composicionDe, paginaPorSlug, tareasDeBloque, esAdmin } from './store.js?v=202612021830';
 
 // Solo se embeben servicios de Google (Drive, Docs, Sheets, Slides, Looker Studio) y Figma.
 export const EMBEBIBLES = /^https:\/\/(docs\.google\.com|drive\.google\.com|lookerstudio\.google\.com|datastudio\.google\.com|www\.figma\.com)\//;

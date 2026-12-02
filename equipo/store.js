@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612021800';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612021830';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -451,7 +451,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612021800';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612021830';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1210,7 +1210,7 @@ export const DICCIONARIO = {
   'inicio.vencidas': { base: 'Vencidas ejecutables', donde: 'Indicador del Inicio' },
   'inicio.activos': { base: 'Clientes activos', donde: 'Tarjeta del Inicio' },
   'inicio.potenciales': { base: 'Clientes potenciales', donde: 'Tarjeta del Inicio' },
-  'inicio.internos': { base: 'Proyectos internos', donde: 'Tarjeta del Inicio' },
+  'inicio.internos': { base: 'Proyectos de clientes', donde: 'Tarjeta del Inicio' },
   'mi.trabajo': { base: 'Mi trabajo', donde: 'Pestaña de Mi página' },
   'mi.desempeno': { base: 'Mi desempeño', donde: 'Pestaña de Mi página' },
 };

@@ -2,15 +2,17 @@
 // encabezado · banner Objetivos 2027 · 4 indicadores · Clientes activos / potenciales / proyectos internos ·
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
-import { Composicion } from './bloques.js?v=202612021800';
+import { Composicion } from './bloques.js?v=202612021830';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612021800';
-import { hoyISO, sumarDias } from './datos.js?v=202612021800';
-import { reglas, tx } from './store.js?v=202612021800';
+import { I } from './ui.js?v=202612021830';
+import { hoyISO, sumarDias } from './datos.js?v=202612021830';
+import { reglas, tx } from './store.js?v=202612021830';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612021800';
-import { WidgetSuelto } from './widgets.js?v=202612021800';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612021800';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612021830';
+import { WidgetSuelto } from './widgets.js?v=202612021830';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612021830';
+import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612021830';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612021830';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -145,8 +147,8 @@ function TarjetasCuentas({ ctx, hoy }) {
       <ul>${peores.map((x) => html`<li key=${x.c.id}><i class=${'s-' + x.s}>${SEMAFORO[x.s].simbolo}</i><b>${x.c.nombre}</b><small>${dato(x.c.id)}</small></li>`)}</ul>
     </a>`;
   };
-  // Proyectos internos: Tipo = Interno en Master Proyectos (mientras no se clasifique: los de la cuenta Spark225).
-  const internos = db.proyectos.filter((p) => (p.tipo ? p.tipo === 'interno' : p.cliente === 'interno') && p.fase !== 'terminado' && !String(p.id).startsWith('g-'))
+  // Proyectos de clientes (2 dic): los de ejecución con clientes, sin pre-venta ni internos, y sin los programas (cuentan sus unidades).
+  const internos = db.proyectos.filter((p) => tipoProyecto(p, db) === 'clientes' && p.fase !== 'terminado' && !String(p.id).startsWith('g-') && !db.proyectos.some((u) => u.programa === p.id))
     .map((p) => ({ p, s: semaforoProyecto(p, hoy) }));
   const cuentaP = (e) => internos.filter((x) => x.s === e).length;
   const estoyP = internos.filter((x) => vivas.some((a) => a.proyecto === x.p.id && participa(a, yo)) || mismaPersona(x.p.responsable, yo)).length;
@@ -154,7 +156,7 @@ function TarjetasCuentas({ ctx, hoy }) {
   return html`<section class="cta-fila">
     ${tarjetaClientes(tx('inicio.activos'), 'activo', '#/clientes')}
     ${tarjetaClientes(tx('inicio.potenciales'), 'potencial', '#/pipeline')}
-    <a class="cta-card" href="#/proyectos">
+    <a class="cta-card" href="#/proyectos" onClick=${() => guardarPrefsPy(yo, { pyTipo: 'clientes' })}>
       <div class="cta-cab"><span>${tx('inicio.internos')}</span>${estoyP > 0 && html`<em class="cta-estoy">Estás en ${estoyP}</em>`}</div>
       <b class="cta-n num">${internos.length}</b>
       <p class="cta-sema"><span class="s-control">● ${cuentaP('control')}</span><span class="s-atencion">◆ ${cuentaP('atencion')}</span><span class="s-riesgo">■ ${cuentaP('riesgo')}</span></p>

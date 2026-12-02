@@ -1,0 +1,153 @@
+// Proyectos (menú): todos los proyectos, organizados como carpetas.
+// Por defecto se ven los de clientes; arriba se cambia a Pre-venta, Internos o Todos.
+// Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
+// Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
+import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612021830';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612021830';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612021830';
+import { Kanban } from './vistas-notion.js?v=202612021830';
+
+const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
+const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };
+const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
+const esGeneral = (p) => String(p.id).startsWith('g-');
+const sinAcentos = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+// De qué tipo es el proyecto. Si Notion aún no tiene «Tipo», se deduce de la etapa del cliente.
+export function tipoProyecto(p, db) {
+  if (p.tipo === 'ejecucion') return 'clientes';
+  if (p.tipo === 'preventa') return 'preventa';
+  if (p.tipo === 'interno') return 'internos';
+  const e = etapaCliente(db.clientes.find((c) => c.id === p.cliente));
+  return p.cliente === 'interno' || e === 'interna' ? 'internos' : e === 'potencial' ? 'preventa' : 'clientes';
+}
+
+const TIPOS = [
+  { id: 'clientes', nombre: 'De clientes' }, { id: 'preventa', nombre: 'Pre-venta' }, { id: 'internos', nombre: 'Internos' }, { id: 'todos', nombre: 'Todos' },
+];
+const ORGANIZAR = [
+  { id: 'carpetas', nombre: 'Carpetas', ico: 'carpeta', ayuda: 'Una carpeta por cliente; los programas son subcarpetas con sus unidades.' },
+  { id: 'estado', nombre: 'Por semáforo', ico: 'columnas', ayuda: 'Columnas por semáforo: riesgo, espera de cliente, atención y en control.' },
+  { id: 'fase', nombre: 'Por fase', ico: 'columnas', ayuda: 'Columnas por fase del proyecto: por iniciar, en curso, en pausa y terminado.' },
+  { id: 'tarjetas', nombre: 'Tarjetas', ico: 'lista', ayuda: 'Todos los proyectos juntos, en el orden elegido.' },
+];
+const ESTADOS = [
+  { id: 'vigentes', nombre: 'Vigentes', f: (p) => p.fase !== 'terminado' }, { id: 'en_curso', nombre: 'En curso', f: (p) => (p.fase || 'en_curso') === 'en_curso' },
+  { id: 'en_pausa', nombre: 'En pausa', f: (p) => p.fase === 'en_pausa' }, { id: 'terminado', nombre: 'Terminados', f: (p) => p.fase === 'terminado' }, { id: 'todos', nombre: 'Todos', f: () => true },
+];
+const ORDENES = [
+  { id: 'atencion', nombre: 'Lo delicado primero' }, { id: 'az', nombre: 'A–Z' }, { id: 'tareas', nombre: 'Más tareas vivas' }, { id: 'hito', nombre: 'Próximo hito' },
+];
+
+const Sema = ({ s }) => html`<span class=${'cp-sema s-' + s} title=${SEMAFORO[s].nombre}>${SEMAFORO[s].simbolo}</span>`;
+
+export function ProyectosPortal({ ctx }) {
+  const { db, yo } = ctx;
+  const hoy = hoyISO();
+  const pr = { pyTipo: 'clientes', pyOrg: 'carpetas', pyEstado: 'vigentes', pyOrden: 'atencion', pyPersona: '', ...prefsDe(yo) };
+  const [, refrescar] = useState(0);
+  const poner = (c) => { guardarPrefs(yo, c); refrescar((n) => n + 1); };
+  const [buscar, setBuscar] = useState('');
+  const [mios, setMios] = useState(false);
+  const [abiertas, setAbiertas] = useState(() => new Set(pr.pyAbiertas || []));
+  const alternar = (id) => { const n = new Set(abiertas); n.has(id) ? n.delete(id) : n.add(id); setAbiertas(n); guardarPrefs(yo, { pyAbiertas: [...n] }); };
+
+  const cliDe = (id) => db.clientes.find((c) => c.id === id);
+  const per = (id) => db.personas.find((x) => x.id === id);
+  const vivas = vigentes().filter((a) => a.estatus !== 'hecho' && visiblePara(a, yo));
+  const estoyEn = (p) => mismaPersona(p.responsable, yo) || (p.equipo || []).includes(yo) || vivas.some((a) => a.proyecto === p.id && participa(a, yo));
+  const estado = ESTADOS.find((e) => e.id === pr.pyEstado) || ESTADOS[0];
+  const q = sinAcentos(buscar.trim());
+
+  const todos = db.proyectos.filter((p) => !esGeneral(p)).map((p) => {
+    const t = vivas.filter((a) => a.proyecto === p.id || db.proyectos.some((u) => u.programa === p.id && u.id === a.proyecto));
+    return { p, c: cliDe(p.cliente), tipo: tipoProyecto(p, db), s: semaforoProyecto(p, hoy), sp: saludProyecto(p, hoy), t,
+      vencidas: t.filter((a) => !a.sinFecha && a.fecha < hoy).length, esPrograma: db.proyectos.some((u) => u.programa === p.id) };
+  });
+  const cuentaTipo = (id) => todos.filter((x) => (id === 'todos' || x.tipo === id) && estado.f(x.p)).length;
+  const coincide = (x) => !q || sinAcentos(x.p.nombre).includes(q) || sinAcentos(x.c?.nombre).includes(q) || sinAcentos(x.p.nombreCompleto).includes(q);
+  const lista = todos.filter((x) => (pr.pyTipo === 'todos' || x.tipo === pr.pyTipo) && estado.f(x.p) && coincide(x)
+    && (!mios || estoyEn(x.p)) && (!pr.pyPersona || mismaPersona(x.p.responsable, pr.pyPersona) || x.t.some((a) => participa(a, pr.pyPersona))));
+  const ordenar = (l) => [...l].sort(pr.pyOrden === 'az' ? (a, b) => a.p.nombre.localeCompare(b.p.nombre)
+    : pr.pyOrden === 'tareas' ? (a, b) => b.t.length - a.t.length || a.p.nombre.localeCompare(b.p.nombre)
+    : pr.pyOrden === 'hito' ? (a, b) => (a.p.fechaProximoHito || '9999').localeCompare(b.p.fechaProximoHito || '9999') || a.p.nombre.localeCompare(b.p.nombre)
+    : (a, b) => ORDEN_S[a.s] - ORDEN_S[b.s] || b.vencidas - a.vencidas || a.p.nombre.localeCompare(b.p.nombre));
+
+  const gente = [...new Set(db.proyectos.map((p) => p.responsable).filter(Boolean))].map(per).filter(Boolean).sort((a, b) => (a.corto || '').localeCompare(b.corto || ''));
+
+  const tarjeta = (x, chica) => {
+    const r = per(x.p.responsable);
+    return html`<a key=${x.p.id} class=${'cp-card pc-card' + (chica ? ' chica' : '')} href=${'#/proyecto/' + x.p.id}>
+      <div class="cp-card-cab">${!chica && x.c && html`<${LogoCliente} c=${x.c} tam="s" />`}<b>${x.p.nombre}</b><${Sema} s=${x.s} />${r && html`<${Avatar} p=${r} />`}</div>
+      <div class="pc-meta"><span class="pc-fase">${FASE[x.p.fase || 'en_curso']}</span>${!chica && x.c ? html`<span class="tenue">${x.c.nombre}</span>` : null}</div>
+      <div class="cp-cifras"><span><b class="num">${x.t.length}</b><small>tareas vivas</small></span><span><b class=${'num' + (x.vencidas ? ' rojo' : '')}>${x.vencidas}</b><small>vencidas</small></span></div>
+      ${x.p.proximoHito ? html`<p class="pc-hito">${I('bandera')}<span>${x.p.proximoHito}</span>${x.p.fechaProximoHito ? html`<small class=${x.p.fechaProximoHito < hoy ? 'rojo' : 'tenue'}>${fechaRelativa(x.p.fechaProximoHito)}</small>` : null}</p>`
+        : x.s !== 'control' && x.sp.razones[0] ? html`<p class="cp-dato">${x.sp.razones[0]}</p>` : null}
+    </a>`;
+  };
+
+  // ---- Carpetas: cliente › (programa › unidades) / proyectos sueltos ----
+  const carpetas = () => {
+    const porCliente = new Map();
+    lista.forEach((x) => { const k = x.p.cliente || 'sin'; porCliente.set(k, [...(porCliente.get(k) || []), x]); });
+    // Un programa cuenta en su carpeta aunque el filtro lo deje fuera, si alguna unidad suya sí pasa.
+    const grupos = [...porCliente.entries()].map(([cid, l]) => ({ cid, c: cliDe(cid), l, peor: Math.min(...l.map((x) => ORDEN_S[x.s])), vivas: l.reduce((n, x) => n + (x.esPrograma ? 0 : x.t.length), 0) }))
+      .sort((a, b) => (pr.pyOrden === 'az' ? (a.c?.nombre || '').localeCompare(b.c?.nombre || '') : pr.pyOrden === 'tareas' ? b.vivas - a.vivas : a.peor - b.peor || (a.c?.nombre || '').localeCompare(b.c?.nombre || '')));
+    if (!grupos.length) return null;
+    const abierta = (id) => abiertas.has(id) || !!q || grupos.length === 1;
+    return html`<div class="pc-carpetas">${grupos.map(({ cid, c, l }) => {
+      const ids = new Set(l.map((x) => x.p.id));
+      const programas = l.filter((x) => x.esPrograma);
+      const unidadesDe = (pid) => ordenar(l.filter((x) => x.p.programa === pid));
+      // Unidades cuyo programa no pasó el filtro: se agrupan igual bajo el nombre del programa.
+      const huerfanas = [...new Set(l.filter((x) => x.p.programa && !ids.has(x.p.programa)).map((x) => x.p.programa))];
+      const sueltos = ordenar(l.filter((x) => !x.esPrograma && !x.p.programa));
+      const cuenta = l.filter((x) => !x.esPrograma).length;
+      const sem = ['riesgo', 'espera', 'atencion', 'control'].map((s) => [s, l.filter((x) => !x.esPrograma && x.s === s).length]).filter(([, n]) => n);
+      const sub = (pid, nombre, x) => { const us = unidadesDe(pid); return html`<div key=${pid} class="pc-sub">
+        <a class="pc-sub-cab" href=${'#/proyecto/' + pid}>${I('carpeta')}<b>${nombre}</b><span class="num tenue">${us.length} ${us.length === 1 ? 'unidad' : 'unidades'}</span>${x && html`<span class="pc-fase">${FASE[x.p.fase || 'en_curso']}</span>`}</a>
+        <div class="cp-grid pc-grid">${us.map((u) => tarjeta(u, true))}</div></div>`; };
+      return html`<section key=${cid} class=${'pc-carpeta' + (abierta(cid) ? ' abierta' : '')}>
+        <button class="pc-cab" aria-expanded=${abierta(cid)} onClick=${() => alternar(cid)}>
+          <span class="pc-pesta">${I(abierta(cid) ? 'carpeta-abierta' : 'carpeta')}</span>
+          ${c ? html`<${LogoCliente} c=${c} tam="s" />` : null}<b>${c?.nombre || 'Sin cliente'}</b>
+          <span class="num tenue">${cuenta} ${cuenta === 1 ? 'proyecto' : 'proyectos'}</span>
+          <span class="pc-sem">${sem.map(([s, n]) => html`<span key=${s} class=${'s-' + s}>${SEMAFORO[s].simbolo} ${n}</span>`)}</span>
+          ${c && html`<a class="pc-ir" href=${'#/cliente/' + c.id} onClick=${(e) => e.stopPropagation()}>Ver cliente</a>`}
+        </button>
+        ${abierta(cid) && html`<div class="pc-dentro">
+          ${programas.map((x) => sub(x.p.id, x.p.nombre, x))}
+          ${huerfanas.map((pid) => sub(pid, db.proyectos.find((p) => p.id === pid)?.nombre || 'Programa', null))}
+          ${sueltos.length ? html`<div class="cp-grid pc-grid">${sueltos.map((x) => tarjeta(x, true))}</div>` : null}
+        </div>`}
+      </section>`;
+    })}</div>`;
+  };
+
+  let cuerpo;
+  const sinProgramas = ordenar(lista.filter((x) => !x.esPrograma));
+  if (!lista.length) cuerpo = html`<div class="ls-vacia"><p>${q ? `Nada coincide con «${buscar}».` : 'No hay proyectos con estos filtros.'}</p>
+    <button class="btn" onClick=${() => { setBuscar(''); setMios(false); poner({ pyEstado: 'vigentes', pyPersona: '' }); }}>Quitar filtros</button></div>`;
+  else if (pr.pyOrg === 'estado') cuerpo = html`<${Kanban} columnas=${['riesgo', 'espera', 'atencion', 'control'].map((s) => ({ id: s, nombre: SEMAFORO[s].nombre, icono: html`<${Sema} s=${s} />`, lista: sinProgramas.filter((x) => x.s === s) }))} tarjeta=${(x) => tarjeta(x)} vacia="Ninguno" />`;
+  else if (pr.pyOrg === 'fase') cuerpo = html`<${Kanban} columnas=${FASES_PROYECTO.map((f) => ({ id: f.id, nombre: f.nombre, lista: sinProgramas.filter((x) => (x.p.fase || 'en_curso') === f.id) }))} tarjeta=${(x) => tarjeta(x)} vacia="Ninguno" />`;
+  else if (pr.pyOrg === 'tarjetas') cuerpo = html`<div class="cp-grid">${sinProgramas.map((x) => tarjeta(x))}</div>`;
+  else cuerpo = carpetas();
+
+  const org = ORGANIZAR.find((o) => o.id === pr.pyOrg) || ORGANIZAR[0];
+  const nProy = lista.filter((x) => !x.esPrograma).length;
+  return html`<header class="cab-inicio"><div class="cab-dia"><h1>Proyectos</h1><span class="sub num">${nProy} ${nProy === 1 ? 'proyecto' : 'proyectos'}</span></div>
+      <a class="btn" href=${NOTION_PROYECTOS} target="_blank" rel="noopener">Master Proyectos ${I('externo')}</a></header>
+    <div class="segmentado pc-tipos" role="tablist" aria-label="Tipo de proyecto">${TIPOS.map((t) => html`<button key=${t.id} role="tab" aria-pressed=${pr.pyTipo === t.id} onClick=${() => poner({ pyTipo: t.id })}>${t.nombre}<span class="num pp-n">${cuentaTipo(t.id)}</span></button>`)}</div>
+    <div class="pc-barra">
+      <label class="pc-buscar">${I('buscar')}<input class="control" type="search" placeholder="Buscar proyecto o cliente" value=${buscar} onInput=${(e) => setBuscar(e.target.value)} /></label>
+      <div class="segmentado chico" role="group" aria-label="Organizar">${ORGANIZAR.map((o) => html`<button key=${o.id} aria-pressed=${pr.pyOrg === o.id} title=${o.ayuda} onClick=${() => poner({ pyOrg: o.id })}>${I(o.ico)}<span>${o.nombre}</span></button>`)}</div>
+      <select class="control chico" aria-label="Estado" value=${estado.id} onChange=${(e) => poner({ pyEstado: e.target.value })}>${ESTADOS.map((e) => html`<option key=${e.id} value=${e.id}>${e.nombre}</option>`)}</select>
+      <select class="control chico" aria-label="Persona" value=${pr.pyPersona} onChange=${(e) => poner({ pyPersona: e.target.value })}><option value="">Todas las personas</option>${gente.map((g) => html`<option key=${g.id} value=${g.id}>${g.id === yo ? 'Yo' : g.corto || g.nombre}</option>`)}</select>
+      <select class="control chico" aria-label="Orden" value=${pr.pyOrden} onChange=${(e) => poner({ pyOrden: e.target.value })}>${ORDENES.map((o) => html`<option key=${o.id} value=${o.id}>${o.nombre}</option>`)}</select>
+      <label class="ls-hechas"><input type="checkbox" checked=${mios} onChange=${() => setMios(!mios)} />Solo donde participo</label>
+      ${pr.pyOrg === 'carpetas' && lista.length > 0 && html`<button class="btn chico" onClick=${() => { const todas = [...new Set(lista.map((x) => x.p.cliente || 'sin'))]; const n = abiertas.size >= todas.length ? new Set() : new Set(todas); setAbiertas(n); guardarPrefs(yo, { pyAbiertas: [...n] }); }}>${abiertas.size >= new Set(lista.map((x) => x.p.cliente || 'sin')).size ? 'Cerrar todas' : 'Abrir todas'}</button>`}
+    </div>
+    <p class="vn-ayuda">${org.ayuda}</p>
+    ${cuerpo}`;
+}

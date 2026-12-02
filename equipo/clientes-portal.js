@@ -2,13 +2,13 @@
 // Jerarquía que manda: Cliente › Programa › Unidad / subproyecto › Tarea › Responsable.
 // Sin cifras financieras de Spark225 en ninguna de estas pantallas.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022215';
-import { hoyISO, sumarDias } from './datos.js?v=202612022215';
+import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022245';
+import { hoyISO, sumarDias } from './datos.js?v=202612022245';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, cumplimiento, etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto,
-  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022215';
-import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022215';
-import { MenuEstado } from './estado-cuenta.js?v=202612022215';
-import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612022215';
+  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022245';
+import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022245';
+import { MenuEstado, ElegirResponsable, LogoEditable } from './estado-cuenta.js?v=202612022245';
+import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612022245';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ETAPAS = [
@@ -97,10 +97,10 @@ export function ClienteDetalle({ id, ctx }) {
   return html`<div class="cp-detalle">
     <${Migas} partes=${[{ t: 'Clientes', href: '#/clientes' }, { t: c.nombre }]} />
     <header class="cp-dcab">
-      <${LogoCliente} c=${c} tam="xl" />
+      <${LogoEditable} c=${c} ctx=${ctx}><${LogoCliente} c=${c} tam="xl" /></${LogoEditable}>
       <div class="cp-dtit"><h1>${c.nombre} <${Sema} s=${s.estado} txt /></h1>
         <p>${ETAPAS.find((e) => e.id === etapaCliente(c))?.nombre.replace(/s$/, '') || 'Activo'}${puedeEtapa && c.notion ? html` · <a href=${'https://app.notion.com/p/' + c.notion} target="_blank" rel="noopener">cambiar etapa en Notion</a>` : ''}
-          · ${r ? html`lleva la cuenta <${Avatar} p=${r} /> ${r.corto}` : 'sin responsable'} · ${nProg} ${nProg === 1 ? 'programa' : 'programas'} y ${nUni} ${nUni === 1 ? 'unidad' : 'unidades'}</p></div>
+          · <${ElegirResponsable} tipo="cliente" obj=${c} ctx=${ctx} /> · ${nProg} ${nProg === 1 ? 'programa' : 'programas'} y ${nUni} ${nUni === 1 ? 'unidad' : 'unidades'}</p></div>
       <div class="cp-dacc"><${MenuEstado} tipo="cliente" obj=${c} ctx=${ctx} /><a class="btn" href=${NOTION_PROYECTOS} target="_blank" rel="noopener">${I('proyectos')}Proyecto</a><button class="btn prim" onClick=${() => ctx.crear('tarea', { cliente: c.id })}>${I('mas')}Tarea</button></div>
     </header>
     <div class="segmentado cp-pest" role="tablist">${pests.map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div>

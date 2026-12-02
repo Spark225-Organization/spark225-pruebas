@@ -2,9 +2,9 @@
 // El cambio lo hace la función «colaborador» y queda también en Notion (Fase en Master Proyectos, Etapa en Clients).
 // Archivar solo lo oculta en el Portal. La papelera manda la página de Notion a su papelera (se recupera 30 días).
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612022215';
-import { esAdmin, tienePoder } from './store.js?v=202612022215';
-import { colaborador } from './nube.js?v=202612022215';
+import { I, Avatar } from './ui.js?v=202612022245';
+import { esAdmin, tienePoder } from './store.js?v=202612022245';
+import { colaborador } from './nube.js?v=202612022245';
 
 const OPC = {
   proyecto: [
@@ -72,4 +72,56 @@ export function MenuEstado({ tipo, obj, ctx }) {
       ${puedeAdministrar(yo) && html`<button role="menuitem" class="peligro" onClick=${papelera}>${I('basura')}Mandar a la papelera</button>`}
     </div>`}
   </div>`;
+}
+
+// ---------- Responsable del proyecto o del cliente (spec 2 dic, punto 2) ----------
+// Independiente del responsable de cada tarea. Se guarda también en Notion: Project Owner o Account Owner.
+export function ElegirResponsable({ tipo, obj, ctx }) {
+  const { db, yo, toast } = ctx;
+  const [guardando, setGuardando] = useState(false);
+  const r = db.personas.find((p) => p.id === obj?.responsable);
+  const etq = tipo === 'proyecto' ? 'Responsable del proyecto' : 'Responsable del cliente';
+  if (!obj) return null;
+  if (!puedeCambiarEstado(obj, yo)) return html`<span class="ca-quien">${r ? html`<${Avatar} p=${r} />${etq}: ${r.id === yo ? 'tú' : r.corto}` : `${etq}: sin asignar`}</span>`;
+  const cambiar = async (e) => {
+    const persona = e.target.value; if (!persona || persona === obj.responsable) return;
+    setGuardando(true);
+    const res = await colaborador('responsable', { coleccion: tipo === 'proyecto' ? 'proyectos' : 'clientes', id: obj.id, persona }).catch((x) => ({ ok: false, error: x.message }));
+    setGuardando(false);
+    if (!res?.ok) return toast(res?.error || 'No se pudo cambiar el responsable.');
+    toast(`${etq}: ${db.personas.find((p) => p.id === persona)?.corto}${res.enNotion ? ' (también en Notion)' : ''}`);
+  };
+  return html`<label class="ca-quien er-caja">${r ? html`<${Avatar} p=${r} />` : null}<span>${etq}:</span>
+    <select class="control chico" value=${obj.responsable || ''} disabled=${guardando} onChange=${cambiar} aria-label=${etq}>
+      ${!obj.responsable && html`<option value="">Sin asignar</option>`}
+      ${db.personas.filter((p) => !p.suspendido && !p.espejoDe).map((p) => html`<option key=${p.id} value=${p.id}>${p.id === yo ? `${p.corto} (tú)` : p.corto}</option>`)}
+    </select></label>`;
+}
+
+// ---------- Logotipo del cliente: clic en el logo para cargarlo o reemplazarlo ----------
+const reducirLogo = (archivo) => new Promise((ok, mal) => {
+  const img = new Image(); const url = URL.createObjectURL(archivo);
+  img.onload = () => { const lado = 256, k = Math.min(1, lado / Math.max(img.width, img.height)); const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(url); ok(cv.toDataURL('image/png')); };
+  img.onerror = () => { URL.revokeObjectURL(url); mal(new Error('No pude leer esa imagen.')); };
+  img.src = url;
+});
+export function LogoEditable({ c, ctx, children }) {
+  const { yo, toast } = ctx;
+  const entrada = useRef();
+  if (!c || !puedeCambiarEstado(c, yo)) return children;
+  const subir = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+    if (!/^image\//.test(f.type)) return toast('Elige una imagen (PNG, JPG o WebP).');
+    try {
+      const logo = await reducirLogo(f);
+      const r = await colaborador('logo', { id: c.id, logo });
+      toast(r?.ok ? 'Logotipo actualizado' : r?.error || 'No se pudo guardar el logotipo.');
+    } catch (x) { toast(x.message); }
+  };
+  const quitar = async () => { if (!confirm('¿Quitar el logotipo? Se verán las iniciales.')) return; const r = await colaborador('logo', { id: c.id, logo: null }); toast(r?.ok ? 'Logotipo quitado' : r?.error); };
+  return html`<span class="le-caja"><button class="le-btn" title="Cargar o reemplazar el logotipo" onClick=${() => entrada.current?.click()}>${children}<span class="le-ico">${I('editar')}</span></button>
+    ${c.logo && html`<button class="enlace le-quitar" onClick=${quitar}>Quitar logo</button>`}
+    <input ref=${entrada} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange=${subir} /></span>`;
 }

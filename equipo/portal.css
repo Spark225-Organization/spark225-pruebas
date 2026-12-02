@@ -705,3 +705,13 @@
 .pc-resp .avatar { width: 20px; height: 20px; font-size: 9px; }
 .pc-resp .num { margin-left: auto; }
 .pc-card.concluido { opacity: .7; }
+/* Responsable y logotipo editables (2 dic) */
+.er-caja { display: inline-flex; align-items: center; gap: 6px; }
+.er-caja .control { height: 28px; padding: 0 6px; font-size: 13px; }
+.le-caja { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.le-btn { position: relative; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 14px; }
+.le-btn:focus-visible { outline: 2px solid var(--chispa); outline-offset: 2px; }
+.le-ico { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--carbon); box-shadow: var(--sombra-pop); color: var(--tinta-2); opacity: 0; transition: opacity .15s; }
+.le-btn:hover .le-ico, .le-btn:focus-visible .le-ico { opacity: 1; }
+.le-ico .i { width: 12px; height: 12px; }
+.le-quitar { font-size: 11px; }

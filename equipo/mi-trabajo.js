@@ -1,11 +1,11 @@
 // Mi página › Mi trabajo (spec 28 nov · Fase 3). Solo tareas donde estás en «R- Responsable / Ejecutor».
 // Orden fijo Cliente › Proyecto; arriba lo vencido y «Por decidir». Lista o Kanban; todo se guarda en Notion.
-import { reglas } from './store.js?v=202612022000';
+import { reglas } from './store.js?v=202612022130';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612022000';
-import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612022000';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612022130';
+import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612022130';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, semaforoCliente, SEMAFORO, porDecidir, diasTarde, vecesReprogramada,
-  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612022000';
+  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612022130';
 
 const PRI = { alta: { n: 'Alta', o: 0 }, media: { n: 'Media', o: 1 }, baja: { n: 'Baja', o: 2 } };
 const COLS = [
@@ -21,7 +21,7 @@ const finPeriodo = (hoy, p) => p === 'dia' ? hoy : p === 'mes' ? sumarDias(hoy, 
 export function MiTrabajo({ ctx }) {
   const { db, yo } = ctx;
   const hoy = hoyISO();
-  const pr = { mtClientes: [], mtVista: 'lista', mtOrden: 'fecha', mtPeriodo: 'semana', ...prefsDe(yo) };
+  const pr = { mtClientes: [], mtVista: 'lista', mtOrden: 'fecha', mtPeriodo: 'semana', mtPri: '', mtResp: '', ...prefsDe(yo) };
   // Celular: solo Lista (spec, sección 8).
   if (typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches) pr.mtVista = 'lista';
   const poner = (c) => guardarPrefs(yo, c);
@@ -49,6 +49,8 @@ export function MiTrabajo({ ctx }) {
     && (!q.trim() || (a.titulo || '').toLowerCase().includes(q.trim().toLowerCase()))
     && (a.estatus === 'hecho' ? (pr.mtVista === 'kanban' && (a.cerrada || '').slice(0, 10) >= lunes) : true)
     && !a.esperaOC
+    && (!pr.mtPri || (pr.mtPri === 'sin' ? !a.prioridad : a.prioridad === pr.mtPri))
+    && (!pr.mtResp || (pr.mtResp === 'responsable' ? a.responsable === yo : a.responsable !== yo))
     && (a.estatus === 'hecho' || a.sinFecha || a.fecha <= fin)
     && (filtro === 'vencidas' ? a.estatus !== 'hecho' && !a.sinFecha && a.fecha < hoy : filtro === 'hoy' ? a.estatus !== 'hecho' && a.fecha === hoy : filtro === 'decidir' ? porDecidir(a, hoy) : true));
   const enOC = abiertas.filter((a) => a.esperaOC);
@@ -73,7 +75,9 @@ export function MiTrabajo({ ctx }) {
       <div class="mt-ctrl">
         <label class="mt-buscar">${I('buscar')}<input placeholder="Buscar tarea" value=${q} onInput=${(e) => setQ(e.target.value)} /></label>
         <div class="segmentado chico mt-vista">${[['lista', 'Lista'], ['kanban', 'Kanban']].map(([k, t]) => html`<button key=${k} aria-pressed=${pr.mtVista === k} onClick=${() => poner({ mtVista: k })}>${t}</button>`)}</div>
-        <select class="control chico" value=${pr.mtOrden} onChange=${(e) => poner({ mtOrden: e.target.value })} aria-label="Orden dentro de cada proyecto"><option value="fecha">Orden: Fecha</option><option value="prioridad">Orden: Prioridad</option></select>
+        <select class="control chico" value=${pr.mtOrden} onChange=${(e) => poner({ mtOrden: e.target.value })} aria-label="Orden dentro de cada proyecto"><option value="fecha">Orden: Vencimiento</option><option value="prioridad">Orden: Prioridad</option><option value="responsable">Orden: Responsable</option></select>
+        <select class="control chico" value=${pr.mtPri} onChange=${(e) => poner({ mtPri: e.target.value })} aria-label="Prioridad"><option value="">Prioridad: todas</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option><option value="sin">Sin prioridad</option></select>
+        <select class="control chico" value=${pr.mtResp} onChange=${(e) => poner({ mtResp: e.target.value })} aria-label="Responsable"><option value="">Responsable: todas</option><option value="responsable">Soy responsable</option><option value="colaboro">Colaboro</option></select>
         <select class="control chico" value=${pr.mtPeriodo} onChange=${(e) => poner({ mtPeriodo: e.target.value })} aria-label="Periodo"><option value="dia">Periodo: Día</option><option value="semana">Periodo: Semana</option><option value="mes">Periodo: Mes</option></select>
       </div>
     </div>
@@ -90,7 +94,7 @@ export function MiTrabajo({ ctx }) {
           </span></li>`; })}</ul>
     </section>`}
 
-    ${pr.mtVista === 'kanban' ? html`<${Kanban} lista=${base} ctx=${ctx} hoy=${hoy} acciones=${acciones} />` : html`<${ListaMT} lista=${base.filter((a) => a.estatus !== 'hecho')} ctx=${ctx} hoy=${hoy} orden=${pr.mtOrden} acciones=${acciones} />`}
+    ${pr.mtVista === 'kanban' ? html`<${Kanban} lista=${base} ctx=${ctx} hoy=${hoy} acciones=${acciones} orden=${pr.mtOrden} />` : html`<${ListaMT} lista=${base.filter((a) => a.estatus !== 'hecho')} ctx=${ctx} hoy=${hoy} orden=${pr.mtOrden} acciones=${acciones} />`}
 
     ${enOC.length > 0 && html`<div class="mt-oc"><span>${enOC.length} ${enOC.length === 1 ? 'tarea' : 'tareas'} en espera de OC · ${[...new Set(enOC.map((a) => db.proyectos.find((p) => p.id === a.proyecto)?.nombre).filter(Boolean))].join(', ')} · sin fecha</span><button class="enlace" onClick=${() => setOcVer(!ocVer)}>${ocVer ? 'Ocultar' : 'Ver'}</button></div>
       ${ocVer && html`<ul class="mt-oc-l">${enOC.map((a) => html`<li key=${a.id}><button class="enlace" onClick=${() => ctx.abrir(a.id)}>${a.titulo}</button></li>`)}</ul>`}`}`}
@@ -102,7 +106,8 @@ export function MiTrabajo({ ctx }) {
 function ListaMT({ lista, ctx, hoy, orden, acciones }) {
   const { db } = ctx;
   const venc = (a) => !a.sinFecha && a.fecha < hoy;
-  const ord = (x, y) => (venc(y) - venc(x)) || (orden === 'prioridad' ? (PRI[x.prioridad]?.o ?? 9) - (PRI[y.prioridad]?.o ?? 9) : 0) || (x.fecha || '9999').localeCompare(y.fecha || '9999');
+  const nomR = (a) => ctx.db.personas.find((x) => x.id === a.responsable)?.corto || '';
+  const ord = (x, y) => (venc(y) - venc(x)) || (orden === 'prioridad' ? (PRI[x.prioridad]?.o ?? 9) - (PRI[y.prioridad]?.o ?? 9) : orden === 'responsable' ? nomR(x).localeCompare(nomR(y)) : 0) || (x.fecha || '9999').localeCompare(y.fecha || '9999');
   const porCli = new Map();
   lista.forEach((a) => { const k = a.cliente || 'interno'; if (!porCli.has(k)) porCli.set(k, []); porCli.get(k).push(a); });
   const fin7 = sumarDias(hoy, 7);
@@ -143,7 +148,7 @@ export function FilaMT({ a, p, ctx, hoy, acciones }) {
 }
 
 // Kanban: columnas = estados de Master Tasks. Arrastrar cambia el estado en Notion; soltar en On Hold pide el motivo.
-export function Kanban({ lista, ctx, hoy, acciones }) {
+export function Kanban({ lista, ctx, hoy, acciones, orden = 'fecha' }) {
   const { db } = ctx;
   const [sobre, setSobre] = useState(null);
   const col = (a) => (a.estatus === 'esperando' ? 'en_curso' : a.estatus);
@@ -155,7 +160,8 @@ export function Kanban({ lista, ctx, hoy, acciones }) {
     const r = cambiarEstatus(a.id, destino, ctx.yo); if (!r.ok) ctx.toast(r.motivo);
   };
   return html`<div class="mt-kanban">${COLS.map((c) => {
-    const l = lista.filter((a) => col(a) === c.id).sort((x, y) => (x.fecha || '9999').localeCompare(y.fecha || '9999'));
+    const nomR = (a) => db.personas.find((x) => x.id === a.responsable)?.corto || '';
+    const l = lista.filter((a) => col(a) === c.id).sort((x, y) => (orden === 'prioridad' ? (PRI[x.prioridad]?.o ?? 9) - (PRI[y.prioridad]?.o ?? 9) : orden === 'responsable' ? nomR(x).localeCompare(nomR(y)) : 0) || (x.fecha || '9999').localeCompare(y.fecha || '9999'));
     return html`<section key=${c.id} class=${'mt-col' + (sobre === c.id ? ' sobre' : '')} onDragOver=${(e) => { e.preventDefault(); setSobre(c.id); }} onDragLeave=${() => setSobre(null)} onDrop=${(e) => soltar(e, c.id)}>
       <h3>${c.es}<span class="num">${l.length}</span></h3>
       ${l.map((a) => { const cl = db.clientes.find((x) => x.id === a.cliente); const p = db.proyectos.find((x) => x.id === a.proyecto); const tarde = diasTarde(a, hoy); const per = db.personas.find((x) => x.id === a.responsable);

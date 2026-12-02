@@ -30,7 +30,7 @@ export const WIDGETS = [
   { tipo: 'cliente', nombre: 'Cliente', tam: 's', icono: 'clientes', porCliente: true },
   { tipo: 'esperando', nombre: 'En revisión', tam: 's', icono: 'espera' },
   { tipo: 'carga', nombre: 'Carga del equipo', tam: 'm', icono: 'equipo' },
-  { tipo: 'sigue', nombre: 'Lo que sigue', tam: 'm', icono: 'semana' },
+  { tipo: 'sigue', nombre: 'Próximas tareas', tam: 'm', icono: 'semana' },
   { tipo: 'archivos', nombre: 'Mis archivos', tam: 'm', icono: 'carpeta' },
   { tipo: 'personal', nombre: 'Mis pendientes', tam: 'm', icono: 'lista' },
   { tipo: 'nota', nombre: 'Nota rápida', tam: 's', icono: 'nota' },

@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612022000';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612022130';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -453,7 +453,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612022000';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612022130';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -934,7 +934,7 @@ export function revisorDe(m, cuando = Date.now()) {
 }
 export const puedeRevisar = (m, uId) => !m.archivada && (mismaPersona(revisorDe(m), uId) || esAdmin(uId));
 export const porRevisar = (m) => !m.archivada && (m.acuerdos || []).length > 0 && (m.acuerdos || []).some((k) => !k.tarea && k.decision !== 'descartar');
-export function avanceRevision(m) { const l = m.acuerdos || []; return { hechos: l.filter((k) => k.decision || k.tarea).length, total: l.length }; }
+export function avanceRevision(m) { const l = m.acuerdos || []; return { hechos: l.filter((k) => k.tarea || (k.decision && (!['reformular', 'modificar'].includes(k.decision) || k.confirmado))).length, total: l.length }; }
 export function decidirAcuerdo(mid, kid, cambios, uId) {
   const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
   if (!k || !puedeRevisar(m, uId)) return { ok: false, motivo: 'Solo quien revisa la minuta puede decidir sus acuerdos.' };
@@ -949,6 +949,9 @@ export function archivarMinuta(mid, uId) {
   if (!m || !puedeRevisar(m, uId)) return { ok: false, motivo: 'Solo quien revisa la minuta puede archivarla.' };
   const sinDecidir = m.acuerdos.filter((k) => !k.tarea && !k.decision);
   if (sinDecidir.length) return { ok: false, motivo: `Faltan ${sinDecidir.length} acuerdos por revisar.` };
+  // Spec 2 dic: lo reformulado o modificado solo se crea cuando se confirmaron los cambios.
+  const sinConfirmar = m.acuerdos.filter((k) => !k.tarea && ['reformular', 'modificar'].includes(k.decision) && !k.confirmado);
+  if (sinConfirmar.length) return { ok: false, motivo: `Faltan ${sinConfirmar.length} ${sinConfirmar.length === 1 ? 'acuerdo' : 'acuerdos'} por confirmar.` };
   let creadas = 0;
   for (const k of m.acuerdos) {
     if (k.tarea || k.decision === 'descartar') continue;

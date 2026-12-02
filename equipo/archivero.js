@@ -1,12 +1,12 @@
 // Clientes: cada cliente con su logo y su semáforo de entrega a tiempo.
 // Al abrirlo ves todo lo suyo: datos, materiales, proyectos, tareas, minutas y quién lleva qué.
-import { txtSemaforo } from './store.js?v=202612022000';
-import { reglas } from './store.js?v=202612022000';
+import { txtSemaforo } from './store.js?v=202612022130';
+import { reglas } from './store.js?v=202612022130';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, CARITAS, ETAPAS_CLIENTE, PRIORIDADES, SALUD_PROYECTO, FASES_PROYECTO } from './datos.js?v=202612022000';
-import { vigentes, visiblePara, participa, estatusVisible, actualizarCliente, calificar, avanceProyecto, guardarPrefs, prefsDe, cumplimientoCliente, VENTANA_DIAS, saludProyecto, personasUnicas } from './store.js?v=202612022000';
-import { I, Anillo, Avatar, LogoCliente, Info, Carita, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612022000';
-import { NavClientes, ChipSalud } from './proyectos.js?v=202612022000';
+import { hoyISO, CARITAS, ETAPAS_CLIENTE, PRIORIDADES, SALUD_PROYECTO, FASES_PROYECTO } from './datos.js?v=202612022130';
+import { vigentes, visiblePara, participa, estatusVisible, actualizarCliente, calificar, avanceProyecto, guardarPrefs, prefsDe, cumplimientoCliente, VENTANA_DIAS, saludProyecto, personasUnicas } from './store.js?v=202612022130';
+import { I, Anillo, Avatar, LogoCliente, Info, Carita, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612022130';
+import { NavClientes, ChipSalud } from './proyectos.js?v=202612022130';
 const FASE_NOMBRE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
 
 const ORDEN_SALUD = { riesgo: 0, atencion: 1, bien: 2 };
@@ -185,7 +185,7 @@ export function DetalleCliente({ id, ctx }) {
 
     <div class="ca-cuerpo">
       <section class="ca-bloque ca-pend">
-        <h3>Lo que sigue<button class="enlace" onClick=${() => verPipeline()}>Ver en pipeline</button></h3>
+        <h3>Próximas tareas<button class="enlace" onClick=${() => verPipeline()}>Ver en pipeline</button></h3>
         ${abiertas.length === 0 ? html`<p class="ca-vacio">Sin pendientes. ${I('check')}</p>` : html`<ul class="ca-lista">${[...abiertas].sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 6).map((a) => {
           const p = db.personas.find((x) => x.id === a.responsable);
           const ev = estatusVisible(a);
@@ -195,7 +195,7 @@ export function DetalleCliente({ id, ctx }) {
         })}</ul>`}
       </section>
       <section class="ca-bloque">
-        <h3>Qué le toca a cada quien</h3>
+        <h3>Tareas por responsable</h3>
         <div class="ca-personas">${personasUnicas(yo).map((p) => {
           const suyas = abiertas.filter((a) => participa(a, p.id));
           const v = suyas.filter((a) => a.fecha < hoy).length;

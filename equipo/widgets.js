@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612022000';
-import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona } from './store.js?v=202612022000';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612022000';
-import { hoyISO } from './datos.js?v=202612022000';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612022000';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612022000';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612022000';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612022130';
+import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona } from './store.js?v=202612022130';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612022130';
+import { hoyISO } from './datos.js?v=202612022130';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612022130';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612022130';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612022130';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -160,7 +160,7 @@ function WCarga({ ctx, hoy }) {
 function WSigue({ ctx, suyas, hoy }) {
   const l = suyas.filter((a) => a.fecha > hoy && a.estatus !== 'hecho').sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 4);
   return html`<div class="w">
-    ${cab('semana', 'Lo que sigue')}
+    ${cab('semana', 'Próximas tareas')}
     <ul class="lista-w">${l.map((a) => { const c = ctx.db.clientes.find((x) => x.id === a.cliente); return html`<li key=${a.id}><button onClick=${() => ctx.abrir(a.id)}><span class="bolita" style=${`--c:${c?.color}`}></span><span class="lw-t">${a.titulo}</span><span class="lw-m">${fechaRelativa(a.fecha)}</span></button></li>`; })}</ul>
   </div>`;
 }

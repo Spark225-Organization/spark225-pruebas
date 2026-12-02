@@ -2,12 +2,12 @@
 // Jerarquía que manda: Cliente › Programa › Unidad / subproyecto › Tarea › Responsable.
 // Sin cifras financieras de Spark225 en ninguna de estas pantallas.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022000';
-import { hoyISO, sumarDias } from './datos.js?v=202612022000';
+import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022130';
+import { hoyISO, sumarDias } from './datos.js?v=202612022130';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, cumplimiento, etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto,
-  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022000';
-import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022000';
-import { MenuEstado } from './estado-cuenta.js?v=202612022000';
+  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022130';
+import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022130';
+import { MenuEstado } from './estado-cuenta.js?v=202612022130';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ETAPAS = [
@@ -138,7 +138,7 @@ function Resumen({ c, ctx, hoy, nodos, s }) {
       <div class="ind"><span class="ind-t">En espera de OC</span><b class="ind-v num">${oc.length}</b><small>${ocProy.length ? ocProy.join(', ') : 'ninguna'}</small></div>
       <div class="ind"><span class="ind-t">NPS</span><b class="ind-v num">${nps ? nps.valor : '—'}</b><small>${nps ? `${nps.de ? nps.de + ' · ' : ''}${nps.mes ? mesCorto(nps.mes) : ''}` : 'aún sin encuesta'}</small></div>
     </section>
-    <section class="pt-panel"><h2 class="pt-h">Por qué está así</h2>
+    <section class="pt-panel"><h2 class="pt-h">Factores de riesgo y seguimiento</h2>
       ${motivos.length ? html`<ul class="cp-motivos">${motivos.map((m) => { const per = m.sig && db.personas.find((p) => p.id === m.sig.responsable);
         return html`<li key=${m.p.id}><${Sema} s=${m.s} /><span><b>${m.p.nombre}</b>: ${m.razones.join(' · ')}${m.sig ? html`<small>Próximo paso: ${m.sig.titulo} · ${per?.corto || ''} · ${fechaRelativa(m.sig.fecha)}</small>` : html`<small>Sin próximo paso con fecha.</small>`}</span></li>`; })}</ul>`
         : html`<p class="pt-vacio">Todos sus proyectos activos están en control.</p>`}
@@ -146,9 +146,9 @@ function Resumen({ c, ctx, hoy, nodos, s }) {
     <section class="pt-panel"><h2 class="pt-h">Proyectos</h2><${ArbolResumen} nodos=${nodos} ctx=${ctx} hoy=${hoy} vivas=${vivas} />
       ${sinProyecto > 0 && html`<p class="pt-nota">Tareas sin proyecto: ${sinProyecto} (para limpiarlas).</p>`}</section>
     <div class="cp-dos">
-      <section class="pt-panel"><h2 class="pt-h">Qué le toca a cada quien</h2>
+      <section class="pt-panel"><h2 class="pt-h">Tareas vencidas por responsable</h2>
         ${porPersona.length ? html`<ul class="cp-lista">${porPersona.map((x) => html`<li key=${x.p.id}><${Avatar} p=${x.p} /><span>${x.p.corto}</span><b class="num rojo">${x.n} ${x.n === 1 ? 'vencida' : 'vencidas'}</b></li>`)}</ul>` : html`<p class="pt-vacio">Nadie tiene vencidas aquí.</p>`}</section>
-      <section class="pt-panel"><h2 class="pt-h">Lo que sigue</h2>
+      <section class="pt-panel"><h2 class="pt-h">Próximas tareas</h2>
         ${sigue.length ? html`<ul class="cp-lista">${sigue.map((a) => { const per = db.personas.find((p) => p.id === a.responsable); return html`<li key=${a.id}><button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${a.titulo}</b></button>${per && html`<${Avatar} p=${per} />`}<span class=${'num' + (vencida(a, hoy) ? ' rojo' : '')}>${fechaRelativa(a.fecha)}</span></li>`; })}</ul>` : html`<p class="pt-vacio">Sin tareas con fecha.</p>`}</section>
     </div>`;
 }

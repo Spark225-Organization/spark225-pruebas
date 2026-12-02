@@ -691,3 +691,9 @@
 .ap-arr { cursor: grab; }
 .ap-arr:active { cursor: grabbing; }
 .ap-grupo li[draggable] { cursor: grab; }
+.rm-confirmar { align-self: flex-start; margin: 6px 0 2px; }
+.rm-final { margin: 6px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--verde) 40%, transparent); background: color-mix(in srgb, var(--verde) 8%, transparent); display: flex; flex-direction: column; gap: 4px; }
+.rm-final p { margin: 0; }
+.rm-final small { color: var(--tinta-3); font-size: 12px; }
+.rm-listo { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--verde); }
+.rm-listo .i { width: 14px; height: 14px; }

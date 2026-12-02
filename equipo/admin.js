@@ -2,15 +2,15 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612021400';
+import { I, Avatar } from './ui.js?v=202612021730';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
   cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
-  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612021400';
-import { hoyISO, sumarDias } from './datos.js?v=202612021400';
-import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612021400';
-import { EditorObjetivos } from './inicio-portal.js?v=202612021400';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612021400';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612021400';
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612021730';
+import { hoyISO, sumarDias } from './datos.js?v=202612021730';
+import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612021730';
+import { EditorObjetivos } from './inicio-portal.js?v=202612021730';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612021730';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612021730';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },

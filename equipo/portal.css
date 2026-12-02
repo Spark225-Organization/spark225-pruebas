@@ -588,3 +588,32 @@
 .pp-plan > svg { width: 18px; height: 18px; flex: none; color: var(--naranja); }
 .pp-plan > div { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
 .pp-plan span { color: var(--tinta-3); }
+
+/* Actividades del proyecto: ruta del plan, controles y grupos (2 dic 2026) */
+.ap-ruta { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.ap-paso { width: 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--trazo); background: var(--carbon); text-align: left; color: var(--tinta); cursor: pointer; }
+.ap-paso:hover { border-color: var(--trazo-fuerte); }
+.ap-paso.activo { border-color: var(--chispa); box-shadow: 0 0 0 1px var(--chispa); }
+.ap-paso-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--grafito); color: var(--tinta-2); }
+.ap-paso.listo .ap-paso-n { background: var(--verde); color: #fff; }
+.ap-paso-t { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.ap-paso .ap-barra, .ap-paso small { grid-column: 1 / -1; }
+.ap-paso small { font-size: 11px; color: var(--tinta-3); }
+.ap-barra { display: inline-block; height: 4px; min-width: 48px; border-radius: 4px; background: var(--grafito); overflow: hidden; }
+.ap-barra i { display: block; height: 100%; background: var(--verde); border-radius: 4px; }
+.ap-barra-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.ap-ctrl { display: inline-flex; align-items: center; gap: 8px; }
+.ap-et { font-size: 12px; color: var(--tinta-3); }
+.ap-barra-f .ls-hechas { margin: 0; }
+.ap-grupo { margin: 0 0 10px; border-radius: var(--r-fila); border: 1px solid var(--trazo); background: var(--carbon); }
+.ap-grupo > summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; list-style: none; }
+.ap-grupo > summary::-webkit-details-marker { display: none; }
+.ap-grupo > summary::before { content: '›'; color: var(--tinta-3); transition: transform .15s var(--ease); }
+.ap-grupo[open] > summary::before { transform: rotate(90deg); }
+.ap-grupo > summary b { font-size: 14px; }
+.ap-grupo > summary .ap-barra { width: 80px; }
+.ap-n { font-size: 12px; color: var(--tinta-3); }
+.ap-sf { margin-left: auto; font-size: 11px; color: var(--chispa); }
+.ap-grupo .ca-lista { padding: 0 6px 6px; }
+.ap-chip { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--grafito); color: var(--tinta-2); }
+@media (max-width: 640px) { .ap-chip { display: none; } .ap-ruta { grid-template-columns: repeat(2, 1fr); } }

@@ -1,12 +1,13 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612021400';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612021730';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612021400';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612021400';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021400';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612021400';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612021730';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612021730';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021730';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612021730';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612021730';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -125,7 +126,6 @@ export function DetalleProyecto({ id, ctx }) {
   const { db, yo } = ctx;
   const p = db.proyectos.find((x) => x.id === id);
   const [pest, setPest] = useState('actividades');
-  const [hechas, setHechas] = useState(false);
   if (!p) return html`<div class="vacio">${I('foco')}<p>Ese proyecto ya no está.</p><a class="btn" href="#/proyectos">Volver a Master Proyectos</a></div>`;
   const hoy = hoyISO();
   const c = db.clientes.find((x) => x.id === p.cliente);
@@ -183,20 +183,7 @@ export function DetalleProyecto({ id, ctx }) {
 
     <div class="segmentado fm-tabs" role="tablist">${tabs.map(([k, t, n]) => html`<button key=${k} role="tab" aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}<span class="num pp-n">${n}</span></button>`)}</div>
 
-    ${pest === 'actividades' && html`
-      <label class="ls-hechas pp-hechas"><input type="checkbox" checked=${hechas} onChange=${() => setHechas(!hechas)} />Ver terminadas</label>
-      ${tareas.length === 0 ? html`<div class="ls-vacia"><p>Este proyecto aún no tiene tareas.</p><button class="btn prim" onClick=${() => ctx.crear('tarea', { cliente: p.cliente, proyecto: p.id })}>Agregar tarea</button></div>`
-        : ESTATUS.filter((e) => hechas || e.id !== 'hecho').map((e) => {
-          const l = tareas.filter((a) => estatusVisible(a) === e.id).sort((a, b) => a.fecha.localeCompare(b.fecha));
-          if (!l.length) return null;
-          return html`<section key=${e.id} class="pp-grupo"><h3><${Anillo} estatus=${e.id} />${e.nombre}<span class="num">${l.length}</span></h3>
-            <ul class="ca-lista">${l.map((a) => {
-              const v = a.estatus !== 'hecho' && a.fecha < hoy;
-              return html`<li key=${a.id}><button onClick=${() => ctx.abrir(a.id)}>
-                <span class="cl-t">${a.titulo}</span>${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />
-                <span class=${'num cl-f' + (v ? ' rojo' : '')}>${fechaRelativa(a.fecha)}</span></button></li>`;
-            })}</ul></section>`;
-        })}`}
+    ${pest === 'actividades' && html`<${ActividadesProyecto} p=${p} tareas=${tareas} ctx=${ctx} yo=${yo} per=${per} />`}
 
     ${pest === 'riesgos' && (riesgos.length === 0 ? html`<div class="ls-vacia"><p>Sin riesgos ni decisiones registrados.</p></div>` : html`<div class="pp-riesgos">${riesgos.map((x) => html`
       <a key=${x.id} class=${'pp-riesgo' + (x.estado === 'resuelto' ? ' resuelto' : '')} href=${x.notion} target="_blank" rel="noopener">

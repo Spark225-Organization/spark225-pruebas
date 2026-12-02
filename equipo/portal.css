@@ -636,7 +636,7 @@
 .pc-pesta { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 6px; background: color-mix(in srgb, var(--mecha) 22%, transparent); color: var(--chispa); flex: none; }
 .pc-pesta .i { width: 17px; height: 17px; }
 .pc-sem { display: inline-flex; gap: 8px; font-size: 12px; margin-left: auto; }
-.pc-ir { font-size: 12px; color: var(--tinta-3); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+.pc-ir { white-space: nowrap; font-size: 12px; color: var(--tinta-3); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
 .pc-ir:hover { color: var(--tinta); background: var(--humo); }
 .pc-dentro { padding: 4px 14px 14px 54px; display: flex; flex-direction: column; gap: 12px; }
 .pc-sub { border-left: 2px solid color-mix(in srgb, var(--mecha) 45%, transparent); padding-left: 12px; display: flex; flex-direction: column; gap: 8px; }

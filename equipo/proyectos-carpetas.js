@@ -3,10 +3,10 @@
 // Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
 // Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612021845';
-import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612021845';
-import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612021845';
-import { Kanban } from './vistas-notion.js?v=202612021845';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612021900';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612021900';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612021900';
+import { Kanban } from './vistas-notion.js?v=202612021900';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };
@@ -65,7 +65,7 @@ export function ProyectosPortal({ ctx }) {
     return { p, c: cliDe(p.cliente), tipo: tipoProyecto(p, db), s: semaforoProyecto(p, hoy), sp: saludProyecto(p, hoy), t,
       vencidas: t.filter((a) => !a.sinFecha && a.fecha < hoy).length, esPrograma: db.proyectos.some((u) => u.programa === p.id) };
   });
-  const cuentaTipo = (id) => todos.filter((x) => (id === 'todos' || x.tipo === id) && estado.f(x.p)).length;
+  const cuentaTipo = (id) => todos.filter((x) => !x.esPrograma && (id === 'todos' || x.tipo === id) && estado.f(x.p)).length;
   const coincide = (x) => !q || sinAcentos(x.p.nombre).includes(q) || sinAcentos(x.c?.nombre).includes(q) || sinAcentos(x.p.nombreCompleto).includes(q);
   const lista = todos.filter((x) => (pr.pyTipo === 'todos' || x.tipo === pr.pyTipo) && estado.f(x.p) && coincide(x)
     && (!mios || estoyEn(x.p)) && (!pr.pyPersona || mismaPersona(x.p.responsable, pr.pyPersona) || x.t.some((a) => participa(a, pr.pyPersona))));

@@ -1,7 +1,7 @@
 // Conexión con Supabase: sesión, carga inicial, guardado con reintentos y cambios en vivo.
 // La app trabaja en memoria (rápida) y esta capa sube cada cambio en segundo plano.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612021900';
+import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_ANON } from './nube-config.js?v=202612022000';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'ssam-equipo-auth' },
@@ -92,6 +92,12 @@ export async function colaborador(accion, datos = {}) {
     body: JSON.stringify({ accion, ...datos }),
   });
   return r.json().catch(() => ({ ok: false, error: 'Respuesta inválida' }));
+}
+// Papelera de proyectos y clientes (2 dic): los que se mandaron a la papelera desde el Portal.
+export async function papeleraCuentas() {
+  const { data, error } = await sb.from('docs').select('coleccion,id,datos').eq('borrado', true).in('coleccion', ['proyectos', 'clientes']);
+  if (error) throw error;
+  return (data || []).filter((d) => d.datos?.papelera);
 }
 export const buscarNotion = () => colaborador('notion_buscar');
 export const confirmarNotion = (notion_user) => colaborador('notion_confirmar', { notion_user });

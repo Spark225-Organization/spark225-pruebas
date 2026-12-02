@@ -1,13 +1,14 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612021900';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612022000';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612021900';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612021900';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612021900';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612021900';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612021900';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612022000';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612022000';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612022000';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612022000';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612022000';
+import { MenuEstado, etiquetaEstado } from './estado-cuenta.js?v=202612022000';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -149,11 +150,13 @@ export function DetalleProyecto({ id, ctx }) {
         <div class="fc-tit">
           <span class="pp-cli">${c?.nombre || 'Sin cliente'}${programa ? html` · <a href=${'#/proyecto/' + programa.id}>${programa.nombre}</a>` : ''}</span>
           <h1>${p.nombre}</h1>
-          <div class="fc-meta"><${ChipSalud} s=${s.salud} razones=${s.razones} /><span class="pp-fase">${FASE[p.fase || 'en_curso']}</span>${p.esperaCliente ? html`<span class="pp-fase ambar">Esperando cliente</span>` : null}
+          <div class="fc-meta"><${ChipSalud} s=${s.salud} razones=${s.razones} /><span class="pp-fase">${FASE[p.fase || 'en_curso']}</span>${p.esperaCliente ? html`<span class="pp-fase ambar">Esperando cliente</span>` : null}${p.archivado || p.cancelado ? html`<span class="pp-fase ambar">${etiquetaEstado('proyecto', p)}${p.cancelado?.motivo ? ': ' + p.cancelado.motivo : ''}</span>` : null}
             <span class="ca-quien"><${Avatar} p=${r} />${r ? `Responsable: ${r.id === yo ? 'tú' : r.corto}` : 'Sin responsable'}</span></div>
         </div>
       </div>
       <div class="ca-acc">
+        <a class="btn" href="#/proyectos">${I('flecha')}Proyectos</a>
+        <${MenuEstado} tipo="proyecto" obj=${p} ctx=${ctx} />
         ${p.drive && html`<a class="btn" href=${p.drive} target="_blank" rel="noopener">${I('drive')}Drive</a>`}
         ${p.notion && html`<a class="btn" href=${p.notion} target="_blank" rel="noopener">${I('externo')}Editar en Notion</a>`}
         <button class="btn prim" onClick=${() => ctx.crear('tarea', { cliente: p.cliente, proyecto: p.id })}>${I('mas')}Tarea</button>

@@ -655,3 +655,39 @@
 .pc-cab-f { display: flex; align-items: center; padding-right: 10px; }
 .pc-cab-f:hover { background: var(--grafito); }
 .pc-cab-f .pc-cab:hover { background: none; }
+.plan-duo { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.campo-mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.campo-mini > span { font-size: 11px; color: var(--tinta-3); }
+.campo-mini .control { width: 100%; min-width: 0; }
+
+/* Estado de cliente y proyecto, y navegación (2 dic 2026) */
+.me-caja { position: relative; display: inline-flex; }
+.me-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 240px; padding: 6px; border-radius: 12px; background: var(--carbon); box-shadow: var(--sombra-pop); display: flex; flex-direction: column; }
+.me-t { margin: 4px 8px 6px; font-size: 12px; color: var(--tinta-3); }
+.me-t small { display: block; font-size: 11px; }
+.me-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--tinta); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.me-menu button:hover { background: var(--grafito); }
+.me-menu button.activo { font-weight: 600; }
+.me-menu button.activo::after { content: '✓'; margin-left: auto; color: var(--chispa); }
+.me-menu button small { margin-left: auto; font-size: 11px; color: var(--tinta-3); }
+.me-menu button .i { width: 15px; height: 15px; color: var(--tinta-3); }
+.me-menu button.peligro { color: var(--rojo); }
+.me-menu button.peligro .i { color: var(--rojo); }
+.me-menu hr { border: 0; border-top: 1px solid var(--trazo); margin: 6px 4px; width: auto; }
+.me-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--tinta-4); flex: none; }
+.me-punto.e-en_curso, .me-punto.e-activo { background: var(--verde); }
+.me-punto.e-en_pausa, .me-punto.e-pausado { background: var(--ambar); }
+.me-punto.e-terminado { background: var(--tinta-2); }
+.me-punto.e-cancelado { background: var(--rojo); }
+.pc-fase.ambar { background: color-mix(in srgb, var(--ambar) 20%, transparent); color: var(--tinta); }
+.nav-h { gap: 4px; }
+.nav-h .i { width: 14px; height: 14px; }
+.nav-h:disabled { opacity: .4; }
+@media (max-width: 640px) { .nav-h span { display: none; } }
+.ap-renom { border: 0; background: none; padding: 2px; border-radius: 6px; color: var(--tinta-3); cursor: pointer; display: inline-grid; place-items: center; opacity: .55; }
+.ap-renom:hover, .ap-renom:focus-visible { opacity: 1; color: var(--tinta); background: var(--humo); }
+.ap-renom .i { width: 13px; height: 13px; }
+.ap-grupo.sobre, .ap-tablero .pipe-col.sobre { outline: 2px dashed var(--chispa); outline-offset: 2px; }
+.ap-arr { cursor: grab; }
+.ap-arr:active { cursor: grabbing; }
+.ap-grupo li[draggable] { cursor: grab; }

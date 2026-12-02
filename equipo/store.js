@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612021900';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612022000';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -203,6 +203,8 @@ export function actualizar(id, cambios, uId, motivoFecha) {
     if (cambios.responsable !== uId) avisar(cambios.responsable, `${persona(uId)?.corto} te asignó «${a.titulo}».`, a.id, 'asignacion');
   }
   if (cambios.titulo && cambios.titulo !== antes.titulo) log(a, uId, 'cambió el título');
+  if (cambios.fasePlan !== undefined && cambios.fasePlan !== antes.fasePlan) log(a, uId, cambios.fasePlan ? `la movió a la fase «${cambios.fasePlan}»` : 'le quitó la fase');
+  if (cambios.frente !== undefined && cambios.frente !== antes.frente) log(a, uId, cambios.frente ? `la movió al frente «${cambios.frente}»` : 'le quitó el frente');
   if (cambios.prioridad !== undefined && cambios.prioridad !== antes.prioridad) log(a, uId, cambios.prioridad ? `puso prioridad ${cambios.prioridad}` : 'quitó la prioridad');
   if (cambios.colaboradores || cambios.notas !== undefined) avisarEtiquetas(a, antes, uId);
   if (cambios.estatus && cambios.estatus !== antes.estatus) aplicarEstatus(a, antes.estatus, cambios.estatus, uId);
@@ -451,7 +453,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612021900';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612022000';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -833,7 +835,9 @@ export function publicarObjetivos(valores, uId) {
 export function etapaCliente(c) {
   if (!c) return null;
   if (c.etapa === 'interna' || c.id === 'interno') return 'interna';
+  if (c.archivado) return 'archivado'; // archivado solo en el Portal (2 dic)
   if (c.etapaNotion) return c.etapaNotion;
+  if (c.estadoPortal === 'terminado') return 'terminado'; // «Terminado» puesto desde el Portal mientras la sincronización no lo traiga
   return c.etapa === 'propuesta' || c.etapa === 'prospecto' ? 'potencial' : c.etapa || 'activo';
 }
 // Semáforo: el peor estado de sus proyectos activos. Riesgo manda sobre Espera; Espera solo si nada está en Riesgo.
@@ -1256,3 +1260,15 @@ export function fecharPorPlan(pid, uId) {
   if (l.length) { estado.actividades = [...estado.actividades]; guardar(); }
   return { ok: true, n: l.length };
 }
+
+// Plan del proyecto (2 dic): fases y frentes que existen en las tareas, en orden. Se usan para mover tareas de fase o de frente.
+const FASES_PLAN_BASE = ['0. Movilización', '1. Estrategia y diseño', '2. Construcción integrada', '3. Validación y Go Live', '4. Operación inicial', '5. Optimización y consolidación', 'Completado previo al plan', 'Pendiente de definición'];
+const FRENTES_BASE = ['Gobierno y estrategia', 'Insumos y cumplimiento', 'Ecosistema web y UX', 'Contenido y comunicación médica', 'CRM · WhatsApp · IA', 'Telemedicina y alianzas', 'Paid media', 'Datos · medición · reporting', 'Capacitación y operación', 'Lanzamiento y optimización', 'SEO/GEO'];
+export function opcionesPlan() {
+  const renom = estado.planNombres || {};
+  const usa = (base, campo) => [...new Set([...base.map((x) => renom[campo]?.[x] || x), ...vigentes().map((a) => a[campo]).filter(Boolean)])];
+  return { fases: usa(FASES_PLAN_BASE, 'fasePlan').sort((a, b) => ordenFasePlan(a) - ordenFasePlan(b)), frentes: usa(FRENTES_BASE, 'frente') };
+}
+export function ordenFasePlan(f) { return f === 'Completado previo al plan' ? -1 : f === 'Pendiente de definición' ? 98 : /^\d/.test(f) ? parseInt(f, 10) : 50; }
+// Recuerda un cambio de nombre hecho en esta sesión para que la opción vieja no reaparezca en las listas.
+export function recordarNombrePlan(campo, de, a) { estado.planNombres = { ...(estado.planNombres || {}), [campo]: { ...((estado.planNombres || {})[campo] || {}), [de]: a } }; }

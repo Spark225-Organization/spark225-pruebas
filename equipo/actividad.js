@@ -1,8 +1,8 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612021900';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe } from './store.js?v=202612021900';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612021900';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022000';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022000';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022000';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -138,6 +138,17 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
           <div class="chips-scroll">${personasUnicas(yo).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.responsable === p.id}
             onClick=${() => { set('responsable', p.id); set('colaboradores', b.colaboradores.filter((x) => x !== p.id)); }}><${Avatar} p=${p} />${p.corto}</button>`)}</div>
         </div>
+
+        ${(() => { // Plan del proyecto: fase y frente (se guardan también en Notion).
+          const op = opcionesPlan();
+          const conPlan = b.fasePlan || b.frente || vigentes().some((a) => a.proyecto === b.proyecto && (a.fasePlan || a.frente));
+          if (!conPlan || !b.proyecto || String(b.proyecto).startsWith('g-')) return null;
+          return html`<div class="fila-ico" title="Plan del proyecto">
+            ${I('columnas')}
+            <div class="duo plan-duo">
+              <label class="campo-mini"><span>Fase</span><select class="control" value=${b.fasePlan || ''} onChange=${(e) => set('fasePlan', e.target.value || null)}><option value="">Sin fase</option>${op.fases.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
+              <label class="campo-mini"><span>Frente</span><select class="control" value=${b.frente || ''} onChange=${(e) => set('frente', e.target.value || null)}><option value="">Sin frente</option>${op.frentes.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
+            </div></div>`; })()}
 
         <div class="fila-ico" title="Colaboran">
           ${I('equipo')}

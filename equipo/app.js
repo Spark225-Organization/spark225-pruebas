@@ -1,41 +1,41 @@
 import { html, render, useState, useEffect, useRef, useCallback, useErrorBoundary } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { PaginaPropia } from './bloques.js?v=202612021900';
-import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612021900';
+import { PaginaPropia } from './bloques.js?v=202612022000';
+import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=202612022000';
 import {
   store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar, tienePoder, conPoderes, ponerSoloLectura,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE, ponerModoUI } from './store.js?v=202612021900';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612021900';
-import { CajonActividad, HojaMotivo } from './actividad.js?v=202612021900';
-import { AltaRapida } from './mecha.js?v=202612021900';
-import { Inicio } from './vistas.js?v=202612021900';
-import { Pipeline, HojaMinuta } from './pipeline.js?v=202612021900';
-import { Archivero, DetalleCliente } from './archivero.js?v=202612021900';
-import { Tablero } from './tablero.js?v=202612021900';
-import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612021900';
-import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612021900';
-import { RecursosHumanos, areaDe } from './rh.js?v=202612021900';
-import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612021900';
-import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612021900';
-import { Chat } from './chat.js?v=202612021900';
-import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612021900';
-import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612021900';
-import { FranjaModo, FranjaVerComo, FranjaAnuncio, PantallaMantenimiento, PanelAdmin, PanelProgramador } from './admin.js?v=202612021900';
-import { Bienvenida as Conexiones } from './bienvenida.js?v=202612021900';
-import { Instalar } from './instalar.js?v=202612021900';
-import { notificar, activarPush } from './avisos.js?v=202612021900';
-import { Bienvenida, Recorrido } from './tour.js?v=202612021900';
-import { useArrastre } from './arrastre.js?v=202612021900';
-import { Galeria } from './widgets.js?v=202612021900';
-import { ListaReportes, EditorReporte } from './reportes.js?v=202612021900';
-import { Ayuda } from './ayuda.js?v=202612021900';
-import { InicioPortal } from './inicio-portal.js?v=202612021900';
-import { MenuLateral, TableroArea, BaseConocimiento, MiPagina, barraCelular, ItemBarra, activoDe } from './portal-nav.js?v=202612021900';
-import { MiTrabajo } from './mi-trabajo.js?v=202612021900';
-import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612021900';
-import { RevisionMinuta } from './minuta-revision.js?v=202612021900';
-import { ClientesLista, ClienteDetalle, PipelinePreventa } from './clientes-portal.js?v=202612021900';
-import { ProyectosPortal } from './proyectos-carpetas.js?v=202612021900';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE, ponerModoUI } from './store.js?v=202612022000';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612022000';
+import { CajonActividad, HojaMotivo } from './actividad.js?v=202612022000';
+import { AltaRapida } from './mecha.js?v=202612022000';
+import { Inicio } from './vistas.js?v=202612022000';
+import { Pipeline, HojaMinuta } from './pipeline.js?v=202612022000';
+import { Archivero, DetalleCliente } from './archivero.js?v=202612022000';
+import { Tablero } from './tablero.js?v=202612022000';
+import { Portafolio, DetalleProyecto } from './proyectos.js?v=202612022000';
+import { MaestroTareas, MaestroRiesgos, MaestroMinutas } from './bases.js?v=202612022000';
+import { RecursosHumanos, areaDe } from './rh.js?v=202612022000';
+import { EditarPerfil, aplicarInterfaz } from './perfil.js?v=202612022000';
+import { AsistenteTarea, AsistenteCliente, AsistenteProyecto, MenuCrear } from './asistente.js?v=202612022000';
+import { Chat } from './chat.js?v=202612022000';
+import { Login, NuevaClave, Pendiente, Cargando } from './login.js?v=202612022000';
+import { sesionActual, alCambiarSesion, miPerfil, salirNube, aprobarPersona, invitarPersona, cargarTodo, sincronizarNotion, marcarGoogle, registrarAuditoria } from './nube.js?v=202612022000';
+import { FranjaModo, FranjaVerComo, FranjaAnuncio, PantallaMantenimiento, PanelAdmin, PanelProgramador } from './admin.js?v=202612022000';
+import { Bienvenida as Conexiones } from './bienvenida.js?v=202612022000';
+import { Instalar } from './instalar.js?v=202612022000';
+import { notificar, activarPush } from './avisos.js?v=202612022000';
+import { Bienvenida, Recorrido } from './tour.js?v=202612022000';
+import { useArrastre } from './arrastre.js?v=202612022000';
+import { Galeria } from './widgets.js?v=202612022000';
+import { ListaReportes, EditorReporte } from './reportes.js?v=202612022000';
+import { Ayuda } from './ayuda.js?v=202612022000';
+import { InicioPortal } from './inicio-portal.js?v=202612022000';
+import { MenuLateral, TableroArea, BaseConocimiento, MiPagina, barraCelular, ItemBarra, activoDe } from './portal-nav.js?v=202612022000';
+import { MiTrabajo } from './mi-trabajo.js?v=202612022000';
+import { MiDesempeno, TableroAreaCompleto } from './mi-desempeno.js?v=202612022000';
+import { RevisionMinuta } from './minuta-revision.js?v=202612022000';
+import { ClientesLista, ClienteDetalle, PipelinePreventa } from './clientes-portal.js?v=202612022000';
+import { ProyectosPortal } from './proyectos-carpetas.js?v=202612022000';
 
 function useStore() {
   const [, set] = useState(0);
@@ -74,8 +74,8 @@ function useHistorial() {
 function NavHistorial() {
   const { atras, adelante } = useHistorial();
   return html`<div class="nav-hist" role="group" aria-label="Navegación">
-    <button class="icon-btn" onClick=${() => history.back()} disabled=${!atras} aria-label="Atrás" title="Atrás">${I('flecha')}</button>
-    <button class="icon-btn" onClick=${() => history.forward()} disabled=${!adelante} aria-label="Adelante" title="Adelante">${I('adelante')}</button>
+    <button class="btn chico nav-h" onClick=${() => history.back()} disabled=${!atras} title="Volver a la pantalla anterior">${I('flecha')}<span>Atrás</span></button>
+    <button class="btn chico nav-h" onClick=${() => history.forward()} disabled=${!adelante} title="Ir a la pantalla siguiente">${I('adelante')}<span>Adelante</span></button>
   </div>`;
 }
 const leerLocal = (k, d) => { try { return localStorage.getItem(k) || d; } catch (_) { return d; } };

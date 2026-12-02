@@ -2,15 +2,15 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612021900';
+import { I, Avatar } from './ui.js?v=202612022000';
 import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
   cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
-  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612021900';
-import { hoyISO, sumarDias } from './datos.js?v=202612021900';
-import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612021900';
-import { EditorObjetivos } from './inicio-portal.js?v=202612021900';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612021900';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona } from './nube.js?v=202612021900';
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612022000';
+import { hoyISO, sumarDias } from './datos.js?v=202612022000';
+import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612022000';
+import { EditorObjetivos } from './inicio-portal.js?v=202612022000';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612022000';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona, papeleraCuentas, colaborador } from './nube.js?v=202612022000';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -342,10 +342,28 @@ function MinutasAdmin({ ctx }) {
 }
 
 // ---------- Fase A2 · Papelera global ----------
+function PapeleraCuentas({ ctx }) {
+  const [lista, setLista] = useState(null);
+  const cargar = () => papeleraCuentas().then(setLista).catch(() => setLista([]));
+  useEffect(() => { cargar(); }, []);
+  if (!lista || !lista.length) return null;
+  const sacar = async (d) => {
+    const r = await colaborador('papelera', { coleccion: d.coleccion, id: d.id, restaurar: true }).catch((e) => ({ ok: false, error: e.message }));
+    if (!r?.ok) return ctx.toast(r?.error || 'No se pudo restaurar.');
+    ctx.toast(`${d.datos.nombre} volvió (también en Notion). Aparece en unos minutos.`); cargar();
+  };
+  return html`<section class="pt-panel"><h2 class="pt-h">Proyectos y clientes en la papelera <span class="num">${lista.length}</span></h2>
+    <p class="tenue">En Notion están en su papelera: se pueden recuperar hasta 30 días después.</p>
+    <table class="ta-tabla"><thead><tr><th>Nombre</th><th>Tipo</th><th>Desde</th><th></th></tr></thead><tbody>
+      ${lista.map((d) => html`<tr key=${d.coleccion + d.id}><td>${d.datos.nombre}</td><td class="tenue">${d.coleccion === 'proyectos' ? 'Proyecto' : 'Cliente'}</td><td class="num tenue">${(d.datos.papelera?.cuando || '').slice(0, 10)}</td>
+        <td class="pd-acc"><button class="btn chico" onClick=${() => sacar(d)}>Restaurar</button></td></tr>`)}
+    </tbody></table></section>`;
+}
+
 function PapeleraGlobal({ ctx }) {
   const { db, yo, toast } = ctx;
   const lista = db.actividades.filter((a) => a.archivada).sort((a, b) => b.archivada.localeCompare(a.archivada));
-  return html`<section class="pt-panel"><h2 class="pt-h">Papelera de todo el equipo <span class="num">${lista.length}</span></h2>
+  return html`<${PapeleraCuentas} ctx=${ctx} /><section class="pt-panel"><h2 class="pt-h">Papelera de todo el equipo <span class="num">${lista.length}</span></h2>
     ${!lista.length ? html`<p class="pt-vacio">Vacía.</p>` : html`<table class="ta-tabla"><thead><tr><th>Tarea</th><th>Cliente</th><th>Responsable</th><th>Archivada</th><th></th></tr></thead><tbody>
       ${lista.slice(0, 200).map((a) => html`<tr key=${a.id}><td>${a.titulo}</td><td class="tenue">${db.clientes.find((c) => c.id === a.cliente)?.nombre || ''}</td><td>${db.personas.find((p) => p.id === a.responsable)?.corto || ''}</td><td class="num tenue">${a.archivada.slice(0, 10)}</td>
         <td class="pd-acc"><button class="btn chico" onClick=${() => { restaurar(a.id, yo); ctx.registrar('papelera: restauró', { objeto: a.titulo }); toast('Restaurada'); }}>Restaurar</button>

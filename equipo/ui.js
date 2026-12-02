@@ -1,6 +1,6 @@
 // Piezas visuales compartidas: íconos, anillo de estatus, estrella de Spark225, avatares y formato de fechas.
 import { html } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO } from './datos.js?v=202612021900';
+import { hoyISO } from './datos.js?v=202612022000';
 
 const P = {
   hoy: 'M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z',
@@ -69,6 +69,9 @@ const P = {
   brujula: 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z',
   'carpeta-abierta': 'M3 7V5h6l2 2h8v3M3 7v12h15l3-9H6l-3 9',
   bandera: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  archivo: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+  editar: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  basura: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
 };
 export function I(nombre, extra = '') {
   return html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class=${'i ' + extra}><path d=${P[nombre] || ''} /></svg>`;

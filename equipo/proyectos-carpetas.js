@@ -3,10 +3,10 @@
 // Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
 // Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612021900';
-import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612021900';
-import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612021900';
-import { Kanban } from './vistas-notion.js?v=202612021900';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612022000';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612022000';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612022000';
+import { Kanban } from './vistas-notion.js?v=202612022000';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };
@@ -33,8 +33,9 @@ const ORGANIZAR = [
   { id: 'tarjetas', nombre: 'Tarjetas', ico: 'lista', ayuda: 'Todos los proyectos juntos, en el orden elegido.' },
 ];
 const ESTADOS = [
-  { id: 'vigentes', nombre: 'Vigentes', f: (p) => p.fase !== 'terminado' }, { id: 'en_curso', nombre: 'En curso', f: (p) => (p.fase || 'en_curso') === 'en_curso' },
-  { id: 'en_pausa', nombre: 'En pausa', f: (p) => p.fase === 'en_pausa' }, { id: 'terminado', nombre: 'Terminados', f: (p) => p.fase === 'terminado' }, { id: 'todos', nombre: 'Todos', f: () => true },
+  { id: 'vigentes', nombre: 'Vigentes', f: (p) => p.fase !== 'terminado' && !p.archivado }, { id: 'en_curso', nombre: 'En curso', f: (p) => (p.fase || 'en_curso') === 'en_curso' && !p.archivado },
+  { id: 'en_pausa', nombre: 'En pausa', f: (p) => p.fase === 'en_pausa' && !p.archivado }, { id: 'terminado', nombre: 'Terminados', f: (p) => p.fase === 'terminado' && !p.cancelado && !p.archivado },
+  { id: 'cancelado', nombre: 'Cancelados', f: (p) => !!p.cancelado && !p.archivado }, { id: 'archivado', nombre: 'Archivados', f: (p) => !!p.archivado }, { id: 'todos', nombre: 'Todos', f: () => true },
 ];
 const ORDENES = [
   { id: 'atencion', nombre: 'Lo delicado primero' }, { id: 'az', nombre: 'A–Z' }, { id: 'tareas', nombre: 'Más tareas vivas' }, { id: 'hito', nombre: 'Próximo hito' },
@@ -80,7 +81,7 @@ export function ProyectosPortal({ ctx }) {
     const r = per(x.p.responsable);
     return html`<a key=${x.p.id} class=${'cp-card pc-card' + (chica ? ' chica' : '')} href=${'#/proyecto/' + x.p.id}>
       <div class="cp-card-cab">${!chica && x.c && html`<${LogoCliente} c=${x.c} tam="s" />`}<b>${x.p.nombre}</b><${Sema} s=${x.s} />${r && html`<${Avatar} p=${r} />`}</div>
-      <div class="pc-meta"><span class="pc-fase">${FASE[x.p.fase || 'en_curso']}</span>${!chica && x.c ? html`<span class="tenue">${x.c.nombre}</span>` : null}</div>
+      <div class="pc-meta"><span class=${'pc-fase' + (x.p.cancelado || x.p.archivado ? ' ambar' : '')}>${x.p.archivado ? 'Archivado' : x.p.cancelado ? 'Cancelado' : FASE[x.p.fase || 'en_curso']}</span>${!chica && x.c ? html`<span class="tenue">${x.c.nombre}</span>` : null}</div>
       <div class="cp-cifras"><span><b class="num">${x.t.length}</b><small>tareas vivas</small></span><span><b class=${'num' + (x.vencidas ? ' rojo' : '')}>${x.vencidas}</b><small>vencidas</small></span></div>
       ${x.p.proximoHito ? html`<p class="pc-hito">${I('bandera')}<span>${x.p.proximoHito}</span>${x.p.fechaProximoHito ? html`<small class=${x.p.fechaProximoHito < hoy ? 'rojo' : 'tenue'}>${fechaRelativa(x.p.fechaProximoHito)}</small>` : null}</p>`
         : x.s !== 'control' && x.sp.razones[0] ? html`<p class="cp-dato">${x.sp.razones[0]}</p>` : null}

@@ -3,10 +3,12 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612021900';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes } from './store.js?v=202612021900';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612021900';
-import { Kanban, TarjetaBase } from './vistas-notion.js?v=202612021900';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612022000';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan } from './store.js?v=202612022000';
+import { colaborador } from './nube.js?v=202612022000';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612022000';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612022000';
+import { TarjetaBase } from './vistas-notion.js?v=202612022000';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -41,6 +43,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const [area, setArea] = useState('');
   const [fase, setFase] = useState('');
   const [hechas, setHechas] = useState(false);
+  const [sobre, setSobre] = useState(null);
   const guardar = (c) => guardarPrefs(yo, { actProyecto: { ...(prefsDe(yo).actProyecto || {}), ...c } });
   const elegirAgrupar = (v) => { setAgrupar(v); guardar({ agrupar: v }); };
   const elegirModo = (v) => { setModo(v); guardar({ modo: v }); };
@@ -102,23 +105,60 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const filtrosActivos = persona || area || fase;
   const vacio = html`<div class="ls-vacia"><p>${filtrosActivos ? 'Nada con estos filtros.' : 'Todo está terminado.'}</p>${filtrosActivos ? html`<button class="btn" onClick=${() => { setPersona(''); setArea(''); setFase(''); }}>Quitar filtros</button>` : !hechas && html`<button class="btn" onClick=${() => setHechas(true)}>Ver terminadas</button>`}</div>`;
 
+  // Mover una tarea a otro grupo (arrastrando): cambia la fase, el frente, el estatus, el responsable o la prioridad. Se guarda también en Notion.
+  const CAMPO = { fase: 'fasePlan', frente: 'frente', estatus: 'estatus', persona: 'responsable', prioridad: 'prioridad' };
+  const valorDe = (k) => (k === SIN_FASE || k === SIN_FRENTE || k === '' ? null : k);
+  const mover = (id, k) => {
+    const a = tareas.find((x) => x.id === id); if (!a) return;
+    const campo = CAMPO[agrupar], v = valorDe(k);
+    if ((a[campo] ?? null) === v || (agrupar === 'estatus' && estatusVisible(a) === k)) return;
+    if (agrupar === 'persona' && !v) return ctx.toast('Una tarea siempre tiene responsable.');
+    actualizar(id, { [campo]: v }, yo);
+    ctx.toast(`«${a.titulo}» pasó a ${nombreDe(k)}`);
+  };
+  const zona = (k) => ({ onDragOver: (e) => { e.preventDefault(); if (sobre !== k) setSobre(k); }, onDragLeave: () => setSobre(null),
+    onDrop: (e) => { e.preventDefault(); setSobre(null); const id = e.dataTransfer.getData('text/plain'); if (id) mover(id, k); } });
+  const arrastrable = (a) => ({ draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', a.id); e.dataTransfer.effectAllowed = 'move'; } });
+  // Cambiar el nombre de una fase o frente: en TODA la Master Task Database y en el Portal. Solo el Administrador.
+  const renombrable = (k) => puedeAdministrar(yo) && ['fase', 'frente'].includes(agrupar) && k && k !== SIN_FASE && k !== SIN_FRENTE;
+  const renombrar = async (k, e) => {
+    e?.preventDefault(); e?.stopPropagation();
+    const campo = CAMPO[agrupar], tipo = agrupar === 'fase' ? 'la fase' : 'el frente';
+    const a = prompt(`Nuevo nombre para ${tipo} «${k}».\nCambia en todos los proyectos, en el Portal y en Notion.`, k);
+    if (!a || !a.trim() || a.trim() === k) return;
+    ctx.toast('Cambiando el nombre en Notion…');
+    const r = await colaborador('renombrar_opcion', { campo, de: k, a: a.trim() }).catch((x) => ({ ok: false, error: x.message }));
+    if (!r?.ok) return ctx.toast(r?.error || 'No se pudo cambiar el nombre.');
+    recordarNombrePlan(campo, k, a.trim());
+    if (fase === k) setFase(a.trim());
+    ctx.toast(`Listo: «${k}» ahora se llama «${a.trim()}» (${r.tareas} ${r.tareas === 1 ? 'tarea' : 'tareas'}).`);
+  };
+  const lapiz = (k) => renombrable(k) && html`<button class="ap-renom" title="Cambiar el nombre en todos los proyectos" aria-label=${`Cambiar el nombre de ${k}`} onClick=${(e) => renombrar(k, e)}>${I('editar')}</button>`;
+
   let cuerpo;
   if (!visibles.length) cuerpo = vacio;
   else if (modo === 'tablero') {
-    cuerpo = html`<${Kanban} columnas=${grupos.map((g) => ({ id: g.k || 'sin', nombre: nombreDe(g.k), lista: orden(g.lista) }))}
-      tarjeta=${(a) => html`<${TarjetaBase} key=${a.id} color=${a.estatus === 'hecho' ? 'var(--verde)' : a.prioridad === 'alta' ? 'var(--chispa)' : null} arriba=${extra(a)} titulo=${a.titulo} onClick=${() => ctx.abrir(a.id)}
-        abajo=${html`<${Avatar} p=${per(a.responsable)} /><span>${per(a.responsable)?.corto || 'Sin responsable'}</span>${fechaDe(a)}`} />`} />`;
+    // Columnas: las que tienen tareas y, para fase y frente, también las vacías (para poder mover tareas ahí).
+    const op = opcionesPlan();
+    const extras = agrupar === 'fase' ? [...op.fases, SIN_FASE] : agrupar === 'frente' ? [...op.frentes, SIN_FRENTE] : agrupar === 'estatus' ? ESTATUS.filter((e) => hechas || e.id !== 'hecho').map((e) => e.id) : agrupar === 'prioridad' ? [...PRIORIDADES.map((x) => x.id), ''] : [];
+    const llaves = [...new Set([...grupos.map((g) => g.k), ...(fase && agrupar === 'fase' ? [] : extras)])];
+    const cols = (agrupar === 'fase' ? llaves.sort((a, b) => ordenFase(a) - ordenFase(b)) : llaves).map((k) => ({ k, lista: orden(grupos.find((g) => g.k === k)?.lista || []) }));
+    cuerpo = html`<div class="pipe-cols vn-kanban ap-tablero" style=${`--n:${cols.length}`}>${cols.map((c) => html`<section key=${c.k || 'sin'} class=${'pipe-col' + (sobre === c.k ? ' sobre' : '')} ...${zona(c.k)}>
+      <h3><span class="vn-col-t">${nombreDe(c.k)}</span><span class="num">${c.lista.length}</span>${lapiz(c.k)}</h3>
+      <div class="pc-lista">${c.lista.length ? c.lista.map((a) => html`<div key=${a.id} class="ap-arr" ...${arrastrable(a)}><${TarjetaBase} color=${a.estatus === 'hecho' ? 'var(--verde)' : a.prioridad === 'alta' ? 'var(--chispa)' : null} arriba=${extra(a)} titulo=${a.titulo} onClick=${() => ctx.abrir(a.id)}
+        abajo=${html`<${Avatar} p=${per(a.responsable)} /><span>${per(a.responsable)?.corto || 'Sin responsable'}</span>${fechaDe(a)}`} /></div>`) : html`<div class="pc-vacia">Arrastra tareas aquí</div>`}</div>
+    </section>`)}</div>`;
   } else {
     const muchas = visibles.length > 60;
     cuerpo = grupos.map((g, i) => {
       const av = avance(g.k), pct = av.total ? Math.round((av.hechas / av.total) * 100) : 0;
       const sf = g.lista.filter((a) => a.estatus !== 'hecho' && a.sinFecha).length;
-      return html`<details key=${g.k || 'sin'} class="ap-grupo" open=${!muchas || i === 0 || !!fase}>
+      return html`<details key=${g.k || 'sin'} class=${'ap-grupo' + (sobre === g.k ? ' sobre' : '')} open=${!muchas || i === 0 || !!fase} ...${zona(g.k)}>
         <summary>${agrupar === 'estatus' ? html`<${Anillo} estatus=${g.k} />` : agrupar === 'persona' && g.k ? html`<${Avatar} p=${per(g.k)} />` : null}
-          <b>${nombreDe(g.k)}</b><span class="num ap-n">${g.lista.length}</span>
+          <b>${nombreDe(g.k)}</b>${lapiz(g.k)}<span class="num ap-n">${g.lista.length}</span>
           ${av.total > 0 && html`<span class="ap-barra" title=${`${av.hechas} de ${av.total} terminadas`}><i style=${`width:${pct}%`}></i></span><small class="tenue">${pct}%</small>`}
           ${sf ? html`<small class="ap-sf">${sf} sin fecha</small>` : null}</summary>
-        <ul class="ca-lista">${orden(g.lista).map((a) => html`<li key=${a.id}><button onClick=${() => ctx.abrir(a.id)}>
+        <ul class="ca-lista">${orden(g.lista).map((a) => html`<li key=${a.id} ...${arrastrable(a)}><button onClick=${() => ctx.abrir(a.id)}>
           ${agrupar !== 'estatus' ? html`<${Anillo} estatus=${estatusVisible(a)} />` : null}
           <span class="cl-t">${a.titulo}</span>${extra(a) && html`<span class="ap-chip">${extra(a)}</span>`}
           ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}</button></li>`)}</ul>

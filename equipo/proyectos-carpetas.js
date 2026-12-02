@@ -3,10 +3,10 @@
 // Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
 // Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612021830';
-import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612021830';
-import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612021830';
-import { Kanban } from './vistas-notion.js?v=202612021830';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612021845';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612021845';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612021845';
+import { Kanban } from './vistas-notion.js?v=202612021845';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };
@@ -109,13 +109,12 @@ export function ProyectosPortal({ ctx }) {
         <a class="pc-sub-cab" href=${'#/proyecto/' + pid}>${I('carpeta')}<b>${nombre}</b><span class="num tenue">${us.length} ${us.length === 1 ? 'unidad' : 'unidades'}</span>${x && html`<span class="pc-fase">${FASE[x.p.fase || 'en_curso']}</span>`}</a>
         <div class="cp-grid pc-grid">${us.map((u) => tarjeta(u, true))}</div></div>`; };
       return html`<section key=${cid} class=${'pc-carpeta' + (abierta(cid) ? ' abierta' : '')}>
-        <button class="pc-cab" aria-expanded=${abierta(cid)} onClick=${() => alternar(cid)}>
+        <div class="pc-cab-f"><button class="pc-cab" aria-expanded=${abierta(cid)} onClick=${() => alternar(cid)}>
           <span class="pc-pesta">${I(abierta(cid) ? 'carpeta-abierta' : 'carpeta')}</span>
           ${c ? html`<${LogoCliente} c=${c} tam="s" />` : null}<b>${c?.nombre || 'Sin cliente'}</b>
           <span class="num tenue">${cuenta} ${cuenta === 1 ? 'proyecto' : 'proyectos'}</span>
           <span class="pc-sem">${sem.map(([s, n]) => html`<span key=${s} class=${'s-' + s}>${SEMAFORO[s].simbolo} ${n}</span>`)}</span>
-          ${c && html`<a class="pc-ir" href=${'#/cliente/' + c.id} onClick=${(e) => e.stopPropagation()}>Ver cliente</a>`}
-        </button>
+        </button>${c && html`<a class="pc-ir" href=${'#/cliente/' + c.id}>Ver cliente</a>`}</div>
         ${abierta(cid) && html`<div class="pc-dentro">
           ${programas.map((x) => sub(x.p.id, x.p.nombre, x))}
           ${huerfanas.map((pid) => sub(pid, db.proyectos.find((p) => p.id === pid)?.nombre || 'Programa', null))}

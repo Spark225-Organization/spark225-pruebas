@@ -652,3 +652,6 @@
 .pc-hito span { flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pc-hito small { flex: none; }
 @media (max-width: 640px) { .pc-dentro { padding-left: 14px; } .pc-sem { display: none; } .pc-buscar { max-width: none; } }
+.pc-cab-f { display: flex; align-items: center; padding-right: 10px; }
+.pc-cab-f:hover { background: var(--grafito); }
+.pc-cab-f .pc-cab:hover { background: none; }

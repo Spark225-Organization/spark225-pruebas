@@ -617,3 +617,5 @@
 .ap-grupo .ca-lista { padding: 0 6px 6px; }
 .ap-chip { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--grafito); color: var(--tinta-2); }
 @media (max-width: 640px) { .ap-chip { display: none; } .ap-ruta { grid-template-columns: repeat(2, 1fr); } }
+.ap-grupo summary > svg, .ap-grupo .ca-lista button > svg { width: 16px; height: 16px; flex: none; color: var(--tinta-3); }
+.ap-grupo summary .avatar { width: 22px; height: 22px; font-size: 9px; }

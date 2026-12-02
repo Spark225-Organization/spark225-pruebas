@@ -698,3 +698,10 @@
 .rm-listo { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--verde); }
 .rm-listo .i { width: 14px; height: 14px; }
 .ob-etq-i { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .02em; opacity: .8; }
+.pc-aviso { margin: 0 0 12px; }
+.pc-cli { display: flex; flex-direction: column; gap: 12px; }
+.pc-cli-barra { display: flex; justify-content: flex-end; }
+.pc-resp { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.pc-resp .avatar { width: 20px; height: 20px; font-size: 9px; }
+.pc-resp .num { margin-left: auto; }
+.pc-card.concluido { opacity: .7; }

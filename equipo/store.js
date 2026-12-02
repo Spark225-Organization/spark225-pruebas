@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612022145';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612022215';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -453,7 +453,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612022145';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612022215';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1099,7 +1099,7 @@ export const MENU_BASE = [
   { id: 'mi', etq: 'Mi página', href: '#/mi', ico: 'persona' },
   { id: 'enfoque', etq: 'Focus Map', href: '#/tablero/enfoque', ico: 'foco' },
   { id: 'clientes', etq: 'Clientes', href: '#/clientes', ico: 'clientes' },
-  { id: 'proyectos', etq: 'Proyectos', href: '#/proyectos', ico: 'proyectos' },
+  { id: 'proyectos', etq: 'Iniciativas estratégicas', corta: 'Iniciativas', href: '#/proyectos', ico: 'proyectos' }, // spec 2 dic: solo trabajo interno
   { id: 'pipeline', etq: 'Pipeline', href: '#/pipeline', ico: 'columnas' },
   { id: 'reportes', etq: 'Reportes', href: '#/reportes', ico: 'documento' },
   { id: 'areas', etq: 'Áreas', grupo: true },
@@ -1110,7 +1110,9 @@ const limpio = (x) => JSON.parse(JSON.stringify(x));
 // Une lo guardado con la base: lo nuevo del código aparece aunque la versión guardada sea vieja.
 export function normalizarUI(u) {
   const guard = u?.menu || [];
-  const base = MENU_BASE.map((b) => ({ ...b, ...(guard.find((g) => g.id === b.id) || {}), href: b.href, grupo: b.grupo }));
+  // Un nombre guardado igual al viejo («Proyectos») no tapa el nuevo «Iniciativas estratégicas» (2 dic).
+  const propio = (b) => { const g = guard.find((x) => x.id === b.id) || {}; return b.id === 'proyectos' && g.etq === 'Proyectos' ? { ...g, etq: b.etq } : g; };
+  const base = MENU_BASE.map((b) => ({ ...b, ...propio(b), href: b.href, grupo: b.grupo }));
   const orden = guard.map((g) => g.id);
   const extras = guard.filter((g) => g.id.startsWith('l-'));
   const todos = [...base, ...extras].sort((a, b) => { const ia = orden.indexOf(a.id), ib = orden.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });

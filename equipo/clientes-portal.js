@@ -2,12 +2,13 @@
 // Jerarquía que manda: Cliente › Programa › Unidad / subproyecto › Tarea › Responsable.
 // Sin cifras financieras de Spark225 en ninguna de estas pantallas.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022145';
-import { hoyISO, sumarDias } from './datos.js?v=202612022145';
+import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022215';
+import { hoyISO, sumarDias } from './datos.js?v=202612022215';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, cumplimiento, etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto,
-  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022145';
-import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022145';
-import { MenuEstado } from './estado-cuenta.js?v=202612022145';
+  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022215';
+import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022215';
+import { MenuEstado } from './estado-cuenta.js?v=202612022215';
+import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612022215';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ETAPAS = [
@@ -143,7 +144,7 @@ function Resumen({ c, ctx, hoy, nodos, s }) {
         return html`<li key=${m.p.id}><${Sema} s=${m.s} /><span><b>${m.p.nombre}</b>: ${m.razones.join(' · ')}${m.sig ? html`<small>Próximo paso: ${m.sig.titulo} · ${per?.corto || ''} · ${fechaRelativa(m.sig.fecha)}</small>` : html`<small>Sin próximo paso con fecha.</small>`}</span></li>`; })}</ul>`
         : html`<p class="pt-vacio">Todos sus proyectos activos están en control.</p>`}
     </section>
-    <section class="pt-panel"><h2 class="pt-h">Proyectos</h2><${ArbolResumen} nodos=${nodos} ctx=${ctx} hoy=${hoy} vivas=${vivas} />
+    <section class="pt-panel"><h2 class="pt-h">Proyectos</h2><${ProyectosDeCliente} cid=${c.id} ctx=${ctx} />
       ${sinProyecto > 0 && html`<p class="pt-nota">Tareas sin proyecto: ${sinProyecto} (para limpiarlas).</p>`}</section>
     <div class="cp-dos">
       <section class="pt-panel"><h2 class="pt-h">Tareas vencidas por responsable</h2>

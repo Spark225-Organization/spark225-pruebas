@@ -2,17 +2,17 @@
 // encabezado · banner Objetivos 2027 · 4 indicadores · Clientes activos / potenciales / proyectos internos ·
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
-import { Composicion } from './bloques.js?v=202612022145';
+import { Composicion } from './bloques.js?v=202612022215';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612022145';
-import { hoyISO, sumarDias } from './datos.js?v=202612022145';
-import { reglas, tx } from './store.js?v=202612022145';
+import { I } from './ui.js?v=202612022215';
+import { hoyISO, sumarDias } from './datos.js?v=202612022215';
+import { reglas, tx } from './store.js?v=202612022215';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612022145';
-import { WidgetSuelto } from './widgets.js?v=202612022145';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612022145';
-import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612022145';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612022145';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612022215';
+import { WidgetSuelto } from './widgets.js?v=202612022215';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612022215';
+import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612022215';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612022215';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -159,7 +159,7 @@ function TarjetasCuentas({ ctx, hoy }) {
   return html`<section class="cta-fila">
     ${tarjetaClientes(tx('inicio.activos'), 'activo', '#/clientes')}
     ${tarjetaClientes(tx('inicio.potenciales'), 'potencial', '#/pipeline')}
-    <a class="cta-card" href="#/proyectos" onClick=${() => guardarPrefsPy(yo, { pyTipo: 'clientes' })}>
+    <a class="cta-card" href="#/clientes">
       <div class="cta-cab"><span>${tx('inicio.internos')}</span>${estoyP > 0 && html`<em class="cta-estoy">Estás en ${estoyP}</em>`}</div>
       <b class="cta-n num">${internos.length}</b>
       <p class="cta-sema"><span class="s-control">● ${cuentaP('control')}</span><span class="s-atencion">◆ ${cuentaP('atencion')}</span><span class="s-riesgo">■ ${cuentaP('riesgo')}</span>${cuentaP('espera') ? html`<span class="s-espera">◼ ${cuentaP('espera')}</span>` : null}</p>

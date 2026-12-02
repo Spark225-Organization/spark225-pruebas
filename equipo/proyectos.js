@@ -1,14 +1,15 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612022145';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612022215';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612022145';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612022145';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612022145';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612022145';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612022145';
-import { MenuEstado, etiquetaEstado } from './estado-cuenta.js?v=202612022145';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612022215';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612022215';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612022215';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612022215';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612022215';
+import { MenuEstado, etiquetaEstado } from './estado-cuenta.js?v=202612022215';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612022215';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -144,7 +145,7 @@ export function DetalleProyecto({ id, ctx }) {
 
   return html`<div class="ficha-cli proyecto" style=${`--c:${c?.color || 'var(--chispa)'}`}>
     <header class="fc-cab">
-      <${Migas} partes=${[{ t: 'Clients', href: '#/clientes' }, ...(c ? [{ t: c.nombre, href: '#/cliente/' + c.id }] : []), ...(programa ? [{ t: programa.nombre, href: '#/proyecto/' + programa.id }] : []), { t: p.nombre }]} />
+      <${Migas} partes=${[tipoProyecto(p, db) === 'internos' ? { t: 'Iniciativas estratégicas', href: '#/proyectos' } : { t: 'Clientes', href: '#/clientes' }, ...(c ? [{ t: c.nombre, href: '#/cliente/' + c.id }] : []), ...(programa ? [{ t: programa.nombre, href: '#/proyecto/' + programa.id }] : []), { t: p.nombre }]} />
       <div class="fc-id">
         ${c && html`<a href=${'#/cliente/' + c.id} title=${c.nombre}><${LogoCliente} c=${c} tam="l" /></a>`}
         <div class="fc-tit">
@@ -155,7 +156,9 @@ export function DetalleProyecto({ id, ctx }) {
         </div>
       </div>
       <div class="ca-acc">
-        <a class="btn" href="#/proyectos">${I('flecha')}Proyectos</a>
+        ${tipoProyecto(p, db) === 'internos' ? html`<a class="btn" href="#/proyectos">${I('flecha')}Iniciativas</a>`
+          : tipoProyecto(p, db) === 'preventa' ? html`<a class="btn" href="#/pipeline">${I('flecha')}Pipeline</a>`
+          : c ? html`<a class="btn" href=${'#/cliente/' + c.id}>${I('flecha')}${c.nombre}</a>` : null}
         <${MenuEstado} tipo="proyecto" obj=${p} ctx=${ctx} />
         ${p.drive && html`<a class="btn" href=${p.drive} target="_blank" rel="noopener">${I('drive')}Drive</a>`}
         ${p.notion && html`<a class="btn" href=${p.notion} target="_blank" rel="noopener">${I('externo')}Editar en Notion</a>`}

@@ -1,8 +1,8 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022340';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022340';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022340';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022350';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022350';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022350';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -146,8 +146,11 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
 
         ${(() => { // A cargo (2 dic): una sola fila. Toca a una persona para agregarla o quitarla; la primera es la principal (Responsable en Notion).
           const gente = personasUnicas(yo);
-          const asignados = [b.responsable, ...b.colaboradores].filter(Boolean);
-          const poner = (lista) => { set('responsable', lista[0] || null); set('colaboradores', lista.slice(1)); };
+          // Las cuentas espejo no salen en la lista: se conservan tal cual y nunca quedan como principal.
+          const todos = [b.responsable, ...b.colaboradores].filter(Boolean);
+          const asignados = todos.filter((id) => gente.some((p) => p.id === id));
+          const ocultos = todos.filter((id) => !asignados.includes(id));
+          const poner = (lista) => { set('responsable', lista[0] || null); set('colaboradores', [...lista.slice(1), ...ocultos]); };
           const alternar = (id) => {
             if (!asignados.includes(id)) return poner([...asignados, id]);
             if (asignados.length === 1) return setErrores((e) => ({ ...e, responsable: 'La tarea necesita al menos una persona a cargo.' }));

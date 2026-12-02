@@ -697,3 +697,4 @@
 .rm-final small { color: var(--tinta-3); font-size: 12px; }
 .rm-listo { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--verde); }
 .rm-listo .i { width: 14px; height: 14px; }
+.ob-etq-i { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .02em; opacity: .8; }

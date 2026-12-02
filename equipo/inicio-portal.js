@@ -2,17 +2,17 @@
 // encabezado · banner Objetivos 2027 · 4 indicadores · Clientes activos / potenciales / proyectos internos ·
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
-import { Composicion } from './bloques.js?v=202612022130';
+import { Composicion } from './bloques.js?v=202612022145';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612022130';
-import { hoyISO, sumarDias } from './datos.js?v=202612022130';
-import { reglas, tx } from './store.js?v=202612022130';
+import { I } from './ui.js?v=202612022145';
+import { hoyISO, sumarDias } from './datos.js?v=202612022145';
+import { reglas, tx } from './store.js?v=202612022145';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612022130';
-import { WidgetSuelto } from './widgets.js?v=202612022130';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612022130';
-import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612022130';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612022130';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612022145';
+import { WidgetSuelto } from './widgets.js?v=202612022145';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612022145';
+import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612022145';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612022145';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -42,27 +42,30 @@ export function calcularObjetivos(o) {
 }
 
 function Banner({ ctx, editar }) {
-  const o = objetivosVigentes();
+  const publicado = objetivosVigentes();
+  // Spec 2 dic: el banner siempre se ve con la estructura del mockup; sin cifras publicadas muestra «—».
+  const o = publicado || { lema: 'Health for All' };
   const c = calcularObjetivos(o);
   const admin = esAdmin(ctx.yo);
   const iniciativas = (o?.iniciativas || []).filter(Boolean).slice(0, 5);
   return html`<section class="ob-banner" aria-label="Objetivos 2027">
-    <div class="ob-top"><span class="ob-etq">Objetivos 2027${o?.lema ? ' · ' + o.lema : ''}</span>${admin && html`<button class="ob-editar" onClick=${editar}>${I('ajustes')}Editar</button>`}</div>
-    ${!o ? html`<p class="ob-vacio">${admin ? 'Aún no hay objetivos publicados. Usa «Editar» para capturarlos.' : 'Dirección aún no publica los objetivos 2027.'}</p>` : html`
+    <div class="ob-top"><span class="ob-etq">Objetivos 2027 · ${o.lema || 'Health for All'}</span>${admin && html`<button class="ob-editar" onClick=${editar}>${I('ajustes')}Editar</button>`}</div>
+    ${html`
       <div class="ob-cuerpo">
         <div class="ob-wig">
-          <p class="ob-grande num">MRR ${moneda(c.meta)}<small> · a diciembre 2027</small></p>
+          <p class="ob-etq-i">MRR (WIG)</p><p class="ob-grande num">${moneda(c.meta)}<small> · meta a diciembre 2027</small></p>
           <div class="ob-barra naranja"><i style=${`width:${c.pctWig ?? 0}%`}></i>${c.marcaWig !== null && html`<b class="ob-marca" style=${`left:${c.marcaWig}%`} title=${`Campamento T${c.trimestre}: ${moneda(c.camp)}`}></b>`}</div>
           <p class="ob-peq num">${c.pctWig !== null ? `${c.pctWig} % · MRR real ${moneda(c.real)}` : 'Sin MRR real capturado'}${c.camp !== null ? ` · campamento T${c.trimestre}: ${moneda(c.camp)}` : ''}</p>
         </div>
         <div class="ob-venta">
-          <p class="ob-medio num">${moneda(c.metaV)}<small> · meta anual de venta</small></p>
+          <p class="ob-etq-i">Venta 2027</p><p class="ob-medio num">${moneda(c.metaV)}<small> · meta anual</small></p>
           <div class="ob-barra gris"><i style=${`width:${c.pctVenta ?? 0}%`}></i>${c.marcaVenta !== null && html`<b class="ob-marca" style=${`left:${Math.min(100, c.marcaVenta)}%`}></b>`}</div>
           <p class="ob-peq num">${c.pctVenta !== null ? `${c.pctVenta} % · venta acumulada` : 'Sin venta acumulada capturada'}${c.marcaVenta !== null ? ` · Debíamos ${c.marcaVenta} %` : ''}</p>
         </div>
       </div>
       ${iniciativas.length > 0 && html`<ol class="ob-inic">${iniciativas.map((t, i) => html`<li key=${i}><b>${i + 1}</b>${t}</li>`)}</ol>`}
-      <p class="ob-pie">${c.ultimoDia ? `Avance al cierre del ${fmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(c.ultimoDia)}` : 'Sin mes de cierre'} · actualizado el ${fmt({ day: 'numeric', month: 'long' }).format(new Date(o.publicado))}</p>`}
+      <p class="ob-pie">${!publicado ? (admin ? 'Cifras por publicar: captúralas con «Editar» al cierre del mes.' : 'Dirección publica las cifras con cada cierre mensual.')
+        : `${c.ultimoDia ? `Avance al cierre del ${fmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(c.ultimoDia)}` : 'Sin mes de cierre'} · publicado el ${fmt({ day: 'numeric', month: 'long' }).format(new Date(o.publicado))}`}</p>`}
   </section>`;
 }
 

@@ -2,12 +2,12 @@
 // Jerarquía que manda: Cliente › Programa › Unidad / subproyecto › Tarea › Responsable.
 // Sin cifras financieras de Spark225 en ninguna de estas pantallas.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022130';
-import { hoyISO, sumarDias } from './datos.js?v=202612022130';
+import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612022145';
+import { hoyISO, sumarDias } from './datos.js?v=202612022145';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, cumplimiento, etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto,
-  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022130';
-import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022130';
-import { MenuEstado } from './estado-cuenta.js?v=202612022130';
+  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612022145';
+import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612022145';
+import { MenuEstado } from './estado-cuenta.js?v=202612022145';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ETAPAS = [

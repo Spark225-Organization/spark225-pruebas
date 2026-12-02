@@ -728,3 +728,7 @@
 .ac-estrella.apagada:hover { color: var(--chispa); background: var(--humo); }
 .ac-x { margin-left: 2px; color: var(--tinta-3); font-size: 14px; }
 .ac-error { margin: 0; font-size: 12px; color: var(--rojo); }
+.ac-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac-op { height: 32px; }
+.me-caja .btn, .ca-acc .btn { white-space: nowrap; }
+.ca-acc { flex-wrap: wrap; justify-content: flex-end; }

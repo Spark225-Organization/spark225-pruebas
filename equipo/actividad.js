@@ -1,8 +1,8 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022315';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022315';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022315';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022330';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022330';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022330';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -159,7 +159,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
             ${I('equipo')}
             <div class="ac-caja">
               <p class="ac-ayuda">A cargo <small>· toca para agregar o quitar · ★ = principal</small></p>
-              <div class="chips-scroll ac-chips">${orden.map((p) => { const dentro = asignados.includes(p.id), esP = asignados[0] === p.id;
+              <div class="ac-chips">${orden.map((p) => { const dentro = asignados.includes(p.id), esP = asignados[0] === p.id;
                 return html`<button key=${p.id} class=${'per-op ac-op' + (esP ? ' principal' : '')} aria-pressed=${dentro} onClick=${() => alternar(p.id)}
                   title=${dentro ? (esP ? `${p.corto} es la persona principal. Toca para quitarla.` : `Toca para quitar a ${p.corto}`) : `Toca para agregar a ${p.corto}`}>
                   <${Avatar} p=${p} />${p.corto}

@@ -3,16 +3,16 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612021730';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes } from './store.js?v=202612021730';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612021730';
-import { Kanban, TarjetaBase } from './vistas-notion.js?v=202612021730';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612021745';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes } from './store.js?v=202612021745';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612021745';
+import { Kanban, TarjetaBase } from './vistas-notion.js?v=202612021745';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
 const SIN_FRENTE = 'Sin frente';
 // Orden de las fases: lo ya hecho primero, luego 0…5 y al final lo que falta definir.
-const ordenFase = (f) => (f === 'Completado previo al plan' ? -1 : f === SIN_FASE ? 99 : f === 'Pendiente de definición' ? 98 : parseInt(f, 10) || 50);
+const ordenFase = (f) => (f === 'Completado previo al plan' ? -1 : f === SIN_FASE ? 99 : f === 'Pendiente de definición' ? 98 : /^\d/.test(f) ? parseInt(f, 10) : 50);
 const corta = (f) => f.replace(/^\d+\.\s*/, '');
 
 const AGRUPAR = [
@@ -83,7 +83,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     const pct = l.length ? Math.round((h / l.length) * 100) : 0;
     return html`<li key=${f}><button class=${'ap-paso' + (fase === f ? ' activo' : '') + (pct === 100 ? ' listo' : '')} aria-pressed=${fase === f} onClick=${() => setFase(fase === f ? '' : f)}
       title=${fase === f ? 'Quitar el filtro' : 'Ver solo esta fase'}>
-      <span class="ap-paso-n">${/^\d/.test(f) ? f.match(/^\d+/)[0] : f === SIN_FASE ? '?' : '✓'}</span>
+      <span class="ap-paso-n">${/^\d/.test(f) ? f.match(/^\d+/)[0] : f === 'Completado previo al plan' ? '✓' : '?'}</span>
       <span class="ap-paso-t">${corta(f)}</span>
       <span class="ap-barra"><i style=${`width:${pct}%`}></i></span>
       <small>${h}/${l.length} hechas${sf ? ` · ${sf} sin fecha` : ''}</small></button></li>`;

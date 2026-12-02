@@ -722,7 +722,7 @@
 .ac-chips { flex-wrap: wrap; overflow: visible; }
 .ac-op[aria-pressed="false"] { opacity: .55; border-style: dashed; }
 .ac-op[aria-pressed="false"]:hover { opacity: 1; }
-.ac-op.principal { border-color: var(--chispa); }
+.ac-op.ac-prin { border-color: var(--chispa); }
 .ac-estrella { font-size: 13px; color: var(--chispa); line-height: 1; }
 .ac-estrella.apagada { color: var(--tinta-3); cursor: pointer; padding: 2px; border-radius: 4px; }
 .ac-estrella.apagada:hover { color: var(--chispa); background: var(--humo); }

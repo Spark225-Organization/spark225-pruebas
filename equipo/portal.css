@@ -715,3 +715,16 @@
 .le-btn:hover .le-ico, .le-btn:focus-visible .le-ico { opacity: 1; }
 .le-ico .i { width: 12px; height: 12px; }
 .le-quitar { font-size: 11px; }
+/* A cargo: una sola fila para asignar y quitar personas (2 dic) */
+.ac-caja { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ac-ayuda { margin: 0; font-size: 12px; color: var(--tinta-2); }
+.ac-ayuda small { color: var(--tinta-3); }
+.ac-chips { flex-wrap: wrap; overflow: visible; }
+.ac-op[aria-pressed="false"] { opacity: .55; border-style: dashed; }
+.ac-op[aria-pressed="false"]:hover { opacity: 1; }
+.ac-op.principal { border-color: var(--chispa); }
+.ac-estrella { font-size: 13px; color: var(--chispa); line-height: 1; }
+.ac-estrella.apagada { color: var(--tinta-3); cursor: pointer; padding: 2px; border-radius: 4px; }
+.ac-estrella.apagada:hover { color: var(--chispa); background: var(--humo); }
+.ac-x { margin-left: 2px; color: var(--tinta-3); font-size: 14px; }
+.ac-error { margin: 0; font-size: 12px; color: var(--rojo); }

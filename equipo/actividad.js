@@ -1,8 +1,8 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022245';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022245';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022245';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612022315';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612022315';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612022315';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -133,12 +133,6 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
             : html`<button class="chip-op" onClick=${() => set('bloque', { inicio: '10:00', min: 60 })}>${I('mas')}Hora</button>`}
         </div>
 
-        <div class="fila-ico" title="Quién">
-          ${I('persona')}
-          <div class="chips-scroll">${personasUnicas(yo).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.responsable === p.id}
-            onClick=${() => { set('responsable', p.id); set('colaboradores', b.colaboradores.filter((x) => x !== p.id)); }}><${Avatar} p=${p} />${p.corto}</button>`)}</div>
-        </div>
-
         ${(() => { // Plan del proyecto: fase y frente (se guardan también en Notion).
           const op = opcionesPlan();
           const conPlan = b.fasePlan || b.frente || vigentes().some((a) => a.proyecto === b.proyecto && (a.fasePlan || a.frente));
@@ -150,11 +144,30 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
               <label class="campo-mini"><span>Frente</span><select class="control" value=${b.frente || ''} onChange=${(e) => set('frente', e.target.value || null)}><option value="">Sin frente</option>${op.frentes.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
             </div></div>`; })()}
 
-        <div class="fila-ico" title="Colaboran">
-          ${I('equipo')}
-          <div class="chips-scroll">${personasUnicas(yo).filter((p) => p.id !== b.responsable).map((p) => html`<button key=${p.id} class="per-op" aria-pressed=${b.colaboradores.includes(p.id)}
-            onClick=${() => set('colaboradores', b.colaboradores.includes(p.id) ? b.colaboradores.filter((x) => x !== p.id) : [...b.colaboradores, p.id])}><${Avatar} p=${p} />${p.corto}</button>`)}</div>
-        </div>
+        ${(() => { // A cargo (2 dic): una sola fila. Toca a una persona para agregarla o quitarla; la primera es la principal (Responsable en Notion).
+          const gente = personasUnicas(yo);
+          const asignados = [b.responsable, ...b.colaboradores].filter(Boolean);
+          const poner = (lista) => { set('responsable', lista[0] || null); set('colaboradores', lista.slice(1)); };
+          const alternar = (id) => {
+            if (!asignados.includes(id)) return poner([...asignados, id]);
+            if (asignados.length === 1) return setErrores((e) => ({ ...e, responsable: 'La tarea necesita al menos una persona a cargo.' }));
+            poner(asignados.filter((x) => x !== id));
+          };
+          const principal = (id, e) => { e.stopPropagation(); poner([id, ...asignados.filter((x) => x !== id)]); };
+          const orden = [...gente.filter((p) => asignados.includes(p.id)).sort((a, b) => asignados.indexOf(a.id) - asignados.indexOf(b.id)), ...gente.filter((p) => !asignados.includes(p.id))];
+          return html`<div class="fila-ico arriba" title="A cargo">
+            ${I('equipo')}
+            <div class="ac-caja">
+              <p class="ac-ayuda">A cargo <small>· toca para agregar o quitar · ★ = principal</small></p>
+              <div class="chips-scroll ac-chips">${orden.map((p) => { const dentro = asignados.includes(p.id), esP = asignados[0] === p.id;
+                return html`<button key=${p.id} class=${'per-op ac-op' + (esP ? ' principal' : '')} aria-pressed=${dentro} onClick=${() => alternar(p.id)}
+                  title=${dentro ? (esP ? `${p.corto} es la persona principal. Toca para quitarla.` : `Toca para quitar a ${p.corto}`) : `Toca para agregar a ${p.corto}`}>
+                  <${Avatar} p=${p} />${p.corto}
+                  ${dentro && (esP ? html`<span class="ac-estrella" aria-label="principal">★</span>`
+                    : html`<span class="ac-estrella apagada" role="button" tabindex="0" title=${`Poner a ${p.corto} como principal`} onClick=${(e) => principal(p.id, e)} onKeyDown=${(e) => e.key === 'Enter' && principal(p.id, e)}>☆</span>`)}
+                  ${dentro && html`<span class="ac-x" aria-hidden="true">×</span>`}</button>`; })}</div>
+              ${errores.responsable && html`<p class="ac-error">${errores.responsable}</p>`}
+            </div></div>`; })()}
 
         <div class="fila-ico arriba" title="Pasos">
           ${I('lista')}

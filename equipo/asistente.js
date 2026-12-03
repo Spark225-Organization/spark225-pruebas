@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031940';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto } from './store.js?v=202612031940';
-import { colaborador } from './nube.js?v=202612031940';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031940';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612032010';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto } from './store.js?v=202612032010';
+import { colaborador } from './nube.js?v=202612032010';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612032010';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -232,7 +232,8 @@ export function MenuCrear({ elegir, cerrar, proyecto = null, cliente = null }) {
   const ref = useRef();
   useEffect(() => {
     ref.current?.querySelector('button')?.focus();
-    const f = (e) => { if (ref.current && !ref.current.contains(e.target)) cerrar(); };
+    // Hay dos menús montados (escritorio y celular, uno oculto): un clic dentro de cualquiera de ellos, o en su botón, no lo cierra.
+    const f = (e) => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest?.('.menu-crear, .fab-mas, .dock-mas')) cerrar(); };
     const k = (e) => { if (e.key === 'Escape') cerrar(); };
     setTimeout(() => addEventListener('pointerdown', f), 0);
     addEventListener('keydown', k);

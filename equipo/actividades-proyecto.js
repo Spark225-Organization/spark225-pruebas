@@ -3,13 +3,13 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031940';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto } from './store.js?v=202612031940';
-import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612031940';
-import { colaborador } from './nube.js?v=202612031940';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612031940';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031940';
-import { TarjetaBase } from './vistas-notion.js?v=202612031940';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612032010';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto } from './store.js?v=202612032010';
+import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612032010';
+import { colaborador } from './nube.js?v=202612032010';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612032010';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612032010';
+import { TarjetaBase } from './vistas-notion.js?v=202612032010';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -175,7 +175,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const crearEn = (k, titulo) => {
     const t = (titulo || '').trim(); if (!t) return;
     const campo = CAMPO[agrupar], v = valorDe(k);
-    const extra = { titulo: t, cliente: p.cliente, proyecto: p.id, sinFecha: true, prioridad: agrupar === 'prioridad' ? v : 'media' };
+    const extra = { titulo: t, cliente: p.cliente, proyecto: p.id, sinFecha: true, esfuerzo: 'S', prioridad: agrupar === 'prioridad' ? v : 'media' };
     if (agrupar === 'fase' || agrupar === 'frente') extra[campo] = v;
     if (agrupar === 'fase' && !v) extra.fasePlan = null;
     if (agrupar === 'estatus' && v) extra.estatus = v;

@@ -1,9 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031500';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031500';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031500';
-import { colaborador } from './nube.js?v=202612031500';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031510';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031510';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031510';
+import { colaborador } from './nube.js?v=202612031510';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -45,6 +45,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
 
   function guardar() {
     const e = validar(b);
+    if (!esNueva && !b.responsable) delete e.responsable; // una tarea «Por asignar» se puede editar sin asignarla todavía
     if (depAbierta && (b.estatus === 'en_curso' || b.estatus === 'hecho') && b.estatus !== original.estatus) e.estatus = `Espera a «${depAbierta.titulo}»`;
     // Spec: On Hold siempre con motivo. Tarea nueva siempre con proyecto, salvo si es Personal.
     if (b.estatus === 'bloqueado' && original.estatus !== 'bloqueado' && !(b.motivo || '').trim()) e.estatus = 'Escribe por qué queda en espera.';

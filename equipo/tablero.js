@@ -1,14 +1,14 @@
 // Tablero «Cómo va Spark225»: entrega a tiempo de toda la agencia, semáforo de clientes,
 // tendencia por semana, cómo va cada persona y qué hay abierto por prioridad.
 // Todo sale de las tareas del Portal (que ya traen lo de Notion). No hay cifras de ejemplo.
-import { txtSemaforo } from './store.js?v=202612031850';
-import { reglas } from './store.js?v=202612031850';
+import { txtSemaforo } from './store.js?v=202612031905';
+import { reglas } from './store.js?v=202612031905';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612031850';
-import { vigentes, visiblePara, cumplimiento, evaluarEntrega, VENTANA_DIAS, saludProyecto, personasUnicas, mismaPersona } from './store.js?v=202612031850';
-import { I, Avatar, LogoCliente, Info, fechaCorta } from './ui.js?v=202612031850';
+import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612031905';
+import { vigentes, visiblePara, cumplimiento, evaluarEntrega, VENTANA_DIAS, saludProyecto, personasUnicas, mismaPersona } from './store.js?v=202612031905';
+import { I, Avatar, LogoCliente, Info, fechaCorta } from './ui.js?v=202612031905';
 const T_ENTREGA = 'Porcentaje de tareas que se cerraron en su fecha compromiso, de las que vencieron en el periodo. Una tarea Alta pesa 3, una Media 2 y una Baja 1. Si la fecha la movió el cliente o algo externo, cuenta la nueva; si la movimos nosotros, cuenta la original. ';
-import { Semaforo, NOMBRE_SALUD } from './archivero.js?v=202612031850';
+import { Semaforo, NOMBRE_SALUD } from './archivero.js?v=202612031905';
 
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
 const fmtDia = (iso) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(iso + 'T12:00:00')).replace('.', '');
@@ -20,7 +20,7 @@ export function Tablero({ ctx, pestana = 'enfoque' }) {
     const tema = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
     return html`<div class="tablero tb-fm">
       <header class="cab-inicio"><div class="cab-dia"><h1>Cómo va Spark225</h1></div>${pestanas}</header>
-      <iframe class="fm-marco" src=${`./focusmap/?v=202612031850&tema=${tema}${ctx.enNube ? '' : '&demo=1'}`} title="Focus Map"></iframe>
+      <iframe class="fm-marco" src=${`./focusmap/?v=202612031905&tema=${tema}${ctx.enNube ? '' : '&demo=1'}`} title="Focus Map"></iframe>
       <a class="fm-abrir" href=${`./focusmap/?tema=${tema}${ctx.enNube ? '' : '&demo=1'}`} target="_blank" rel="noopener">${I('externo')}Abrir el Focus Map en pantalla completa</a>
     </div>`;
   }

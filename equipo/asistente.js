@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031850';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, vigentes, ordenFasePlan } from './store.js?v=202612031850';
-import { colaborador } from './nube.js?v=202612031850';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031850';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031905';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, vigentes, ordenFasePlan } from './store.js?v=202612031905';
+import { colaborador } from './nube.js?v=202612031905';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031905';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -109,14 +109,17 @@ function Campo({ paso, valor, todo, poner, elegir }) {
   </div>`;
   if (t === 'opciones') {
     const ops = typeof paso.opciones === 'function' ? paso.opciones(todo) : paso.opciones;
-    return html`<div class="asis-ops" role="radiogroup">${ops.map((o, k) => html`<button key=${o.id} ref=${k === 0 ? ref : null} role="radio" aria-label=${o.nombre + (o.sub ? ", " + o.sub : "")} aria-checked=${valor === o.id} class="asis-op" style=${o.color ? `--c:${o.color}` : ''} onClick=${() => elegir(o.id)}>
+    // El foco va a la opción ya elegida (p. ej. el cliente y proyecto donde estás); así Enter la conserva en vez de cambiarla por la primera.
+    const foco = Math.max(0, ops.findIndex((o) => o.id === valor));
+    return html`<div class="asis-ops" role="radiogroup">${ops.map((o, k) => html`<button key=${o.id} ref=${k === foco ? ref : null} role="radio" aria-label=${o.nombre + (o.sub ? ", " + o.sub : "")} aria-checked=${valor === o.id} class="asis-op" style=${o.color ? `--c:${o.color}` : ''} onClick=${() => elegir(o.id)}>
       ${o.color && html`<i class="bolita"></i>`}${o.persona && html`<${Avatar} p=${o.persona} grande />`}<span>${o.nombre}</span>${o.sub && html`<small>${o.sub}</small>`}</button>`)}</div>`;
   }
   if (t === 'fecha') {
     const ops = opcionesFecha(paso.sinFecha);
     const otra = valor && !ops.some((o) => o.id === valor);
+    const foco = Math.max(0, ops.findIndex((o) => o.id === valor));
     return html`<div class="asis-ops fechas" role="radiogroup">
-      ${ops.map((o, k) => html`<button key=${o.id || 'sin'} ref=${k === 0 ? ref : null} role="radio" aria-checked=${valor === o.id} class="asis-op" onClick=${() => elegir(o.id)}>
+      ${ops.map((o, k) => html`<button key=${o.id || 'sin'} ref=${k === foco ? ref : null} role="radio" aria-checked=${valor === o.id} class="asis-op" onClick=${() => elegir(o.id)}>
         <span>${o.nombre}</span>${o.id && html`<small>${fechaCorta(o.id)}</small>`}</button>`)}
       <label class=${'asis-op otra' + (otra ? ' sel' : '')}><span>Otra fecha</span><input type="date" value=${otra ? valor : ''} min=${hoyISO()} onChange=${(e) => e.target.value && poner(e.target.value)} /></label>
     </div>`;

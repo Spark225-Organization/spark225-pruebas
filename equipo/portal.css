@@ -962,3 +962,15 @@
 .mt-esperan h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 600 14px Inter, sans-serif; }
 .mt-esperan h3 svg { width: 15px; height: 15px; }
 .mt-esperan ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* Panel de la tarea (3 dic): nombre editable a la vista y responsable arriba */
+.ct-nombre { position: relative; display: block; }
+.cajon-tit .titulo-campo { border: 1px solid transparent; border-radius: 10px; padding: 4px 34px 4px 8px; margin-left: -9px; width: calc(100% + 9px); cursor: text; transition: border-color .15s, background .15s; }
+.cajon-tit .titulo-campo:hover { border-color: var(--trazo); }
+.cajon-tit .titulo-campo:focus { border-color: var(--chispa); background: var(--carbon); }
+.ct-lapiz { position: absolute; right: 8px; top: 9px; color: var(--tinta-3); pointer-events: none; }
+.ct-lapiz svg, .ct-lapiz .ico { width: 15px; height: 15px; }
+.ct-nombre:focus-within .ct-lapiz { color: var(--chispa); }
+.ac-arriba { margin: 0; }
+.ac-arriba .ac-ayuda { margin-bottom: 4px; }
+.cajon-tit .ac-chips { max-height: 76px; overflow-y: auto; }

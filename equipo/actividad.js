@@ -1,10 +1,10 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040015';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612040015';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040015';
-import { colaborador } from './nube.js?v=202612040015';
-import { LoQueNecesita } from './necesita.js?v=202612040015';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040040';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612040040';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040040';
+import { colaborador } from './nube.js?v=202612040040';
+import { LoQueNecesita } from './necesita.js?v=202612040040';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -44,6 +44,35 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
   const responsable = db.personas.find((p) => p.id === b.responsable);
   const rangoF = rangoDeFase(b.proyecto, b.fasePlan);
   const fueraF = fueraDeFase(b);
+
+  // A cargo (2 dic; arriba desde el 3 dic): toca a una persona para agregarla o quitarla; la primera (★) es la principal.
+  const aCargo = (() => { // A cargo (2 dic): una sola fila. Toca a una persona para agregarla o quitarla; la primera es la principal (Responsable en Notion).
+          const gente = personasUnicas(yo);
+          // Las cuentas espejo no salen en la lista: se conservan tal cual y nunca quedan como principal.
+          const todos = [b.responsable, ...b.colaboradores].filter(Boolean);
+          const asignados = todos.filter((id) => gente.some((p) => p.id === id));
+          const ocultos = todos.filter((id) => !asignados.includes(id));
+          const poner = (lista) => { set('responsable', lista[0] || null); set('colaboradores', [...lista.slice(1), ...ocultos]); };
+          const alternar = (id) => {
+            if (!asignados.includes(id)) return poner([...asignados, id]);
+            if (asignados.length === 1) return setErrores((e) => ({ ...e, responsable: 'La tarea necesita al menos una persona a cargo.' }));
+            poner(asignados.filter((x) => x !== id));
+          };
+          const principal = (id, e) => { e.stopPropagation(); poner([id, ...asignados.filter((x) => x !== id)]); };
+          const orden = [...gente.filter((p) => asignados.includes(p.id)).sort((a, b) => asignados.indexOf(a.id) - asignados.indexOf(b.id)), ...gente.filter((p) => !asignados.includes(p.id))];
+          return html`<div class="fila-ico arriba ac-arriba" title="Responsable y colaboradores">
+            ${I('equipo')}
+            <div class="ac-caja">
+              <p class="ac-ayuda">Responsable <small>· ★ = principal · toca para agregar o quitar colaboradores</small></p>
+              <div class="ac-chips">${orden.map((p) => { const dentro = asignados.includes(p.id), esP = asignados[0] === p.id;
+                return html`<button key=${p.id} class=${'per-op ac-op' + (esP ? ' ac-prin' : '')} aria-pressed=${dentro} onClick=${() => alternar(p.id)}
+                  title=${dentro ? (esP ? `${p.corto} es la persona principal. Toca para quitarla.` : `Toca para quitar a ${p.corto}`) : `Toca para agregar a ${p.corto}`}>
+                  <${Avatar} p=${p} />${p.corto}
+                  ${dentro && (esP ? html`<span class="ac-estrella" aria-label="principal">★</span>`
+                    : html`<span class="ac-estrella apagada" role="button" tabindex="0" title=${`Poner a ${p.corto} como principal`} onClick=${(e) => principal(p.id, e)} onKeyDown=${(e) => e.key === 'Enter' && principal(p.id, e)}>☆</span>`)}
+                  ${dentro && html`<span class="ac-x" aria-hidden="true">×</span>`}</button>`; })}</div>
+              ${errores.responsable && html`<p class="ac-error">${errores.responsable}</p>`}
+            </div></div>`; })();
 
   function guardar() {
     // Una tarea sin tamaño (las de alta rápida antes del 3 dic) se guarda como chica en vez de bloquearse.
@@ -99,16 +128,15 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
       </div>
 
       <div class="cajon-tit">
-        <textarea ref=${titulo} class=${'titulo-campo' + (errores.titulo ? ' error' : '')} rows="2" placeholder="Nueva actividad" value=${b.titulo}
-          onInput=${(e) => set('titulo', e.target.value)} aria-label="Nombre de la tarea"></textarea>
-        ${(() => { // Siempre a la vista: quién la tiene, para cuándo y en qué fase (3 dic).
-          const prin = db.personas.find((p) => p.id === b.responsable);
-          const mas = (b.colaboradores || []).map((id) => db.personas.find((p) => p.id === id)).filter(Boolean);
-          return html`<div class="cajon-resumen">
-            <span class="cr-quien">${prin ? html`<${Avatar} p=${prin} />` : null}<b>${prin ? prin.corto || prin.nombre : 'Por asignar'}</b>${mas.length ? html`<small class="tenue">+ ${mas.map((p) => p.corto).join(', ')}</small>` : null}</span>
-            <span class="cr-dato">${I('semana')}${b.sinFecha ? 'Sin fecha' : fechaCorta(b.fecha)}</span>
-            ${b.fasePlan && html`<span class="cr-dato">${I('columnas')}${b.fasePlan}</span>`}
-          </div>`; })()}
+        <label class="ct-nombre" title="Toca para cambiar el nombre">
+          <textarea ref=${titulo} class=${'titulo-campo' + (errores.titulo ? ' error' : '')} rows="2" placeholder="Nueva actividad" value=${b.titulo}
+            onInput=${(e) => set('titulo', e.target.value)} aria-label="Nombre de la tarea"></textarea>
+          <span class="ct-lapiz" aria-hidden="true">${I('editar')}</span></label>
+        ${aCargo}
+        <div class="cajon-resumen">
+          <span class="cr-dato">${I('semana')}${b.sinFecha ? 'Sin fecha' : fechaCorta(b.fecha)}</span>
+          ${b.fasePlan && html`<span class="cr-dato">${I('columnas')}${b.fasePlan}</span>`}
+        </div>
       </div>
 
       <div class="cajon-cuerpo">
@@ -171,34 +199,6 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
             <div class="duo plan-duo">
               <label class="campo-mini"><span>Fase</span><select class="control" value=${b.fasePlan || ''} onChange=${(e) => set('fasePlan', e.target.value || null)}><option value="">Sin fase</option>${(() => { const l = fasesProyecto(b.proyecto).map((f) => f.nombre); return b.fasePlan && !l.includes(b.fasePlan) ? [...l, b.fasePlan] : l; })().map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
               <label class="campo-mini"><span>Frente</span><select class="control" value=${b.frente || ''} onChange=${(e) => set('frente', e.target.value || null)}><option value="">Sin frente</option>${op.frentes.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
-            </div></div>`; })()}
-
-        ${(() => { // A cargo (2 dic): una sola fila. Toca a una persona para agregarla o quitarla; la primera es la principal (Responsable en Notion).
-          const gente = personasUnicas(yo);
-          // Las cuentas espejo no salen en la lista: se conservan tal cual y nunca quedan como principal.
-          const todos = [b.responsable, ...b.colaboradores].filter(Boolean);
-          const asignados = todos.filter((id) => gente.some((p) => p.id === id));
-          const ocultos = todos.filter((id) => !asignados.includes(id));
-          const poner = (lista) => { set('responsable', lista[0] || null); set('colaboradores', [...lista.slice(1), ...ocultos]); };
-          const alternar = (id) => {
-            if (!asignados.includes(id)) return poner([...asignados, id]);
-            if (asignados.length === 1) return setErrores((e) => ({ ...e, responsable: 'La tarea necesita al menos una persona a cargo.' }));
-            poner(asignados.filter((x) => x !== id));
-          };
-          const principal = (id, e) => { e.stopPropagation(); poner([id, ...asignados.filter((x) => x !== id)]); };
-          const orden = [...gente.filter((p) => asignados.includes(p.id)).sort((a, b) => asignados.indexOf(a.id) - asignados.indexOf(b.id)), ...gente.filter((p) => !asignados.includes(p.id))];
-          return html`<div class="fila-ico arriba" title="A cargo">
-            ${I('equipo')}
-            <div class="ac-caja">
-              <p class="ac-ayuda">A cargo <small>· toca para agregar o quitar · ★ = principal</small></p>
-              <div class="ac-chips">${orden.map((p) => { const dentro = asignados.includes(p.id), esP = asignados[0] === p.id;
-                return html`<button key=${p.id} class=${'per-op ac-op' + (esP ? ' ac-prin' : '')} aria-pressed=${dentro} onClick=${() => alternar(p.id)}
-                  title=${dentro ? (esP ? `${p.corto} es la persona principal. Toca para quitarla.` : `Toca para quitar a ${p.corto}`) : `Toca para agregar a ${p.corto}`}>
-                  <${Avatar} p=${p} />${p.corto}
-                  ${dentro && (esP ? html`<span class="ac-estrella" aria-label="principal">★</span>`
-                    : html`<span class="ac-estrella apagada" role="button" tabindex="0" title=${`Poner a ${p.corto} como principal`} onClick=${(e) => principal(p.id, e)} onKeyDown=${(e) => e.key === 'Enter' && principal(p.id, e)}>☆</span>`)}
-                  ${dentro && html`<span class="ac-x" aria-hidden="true">×</span>`}</button>`; })}</div>
-              ${errores.responsable && html`<p class="ac-error">${errores.responsable}</p>`}
             </div></div>`; })()}
 
         ${medicos().length > 0 && html`<div class="fila-ico" title="Médico">

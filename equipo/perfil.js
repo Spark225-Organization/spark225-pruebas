@@ -1,8 +1,8 @@
 // Personaliza tu perfil: foto (subida, de Google o de Notion), color, nombre corto y puesto,
 // y cómo se ve tu Portal (tema, color de acento, tamaño y los highlights del Inicio).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { cambiarMiPerfil, prefsDe, guardarPrefs, esAdmin, refrescarPersonas } from './store.js?v=202612040015';
-import { I, Avatar } from './ui.js?v=202612040015';
+import { cambiarMiPerfil, prefsDe, guardarPrefs, esAdmin, refrescarPersonas } from './store.js?v=202612040040';
+import { I, Avatar } from './ui.js?v=202612040040';
 
 export const ACENTOS = [
   { id: 'spark', nombre: 'Spark225', color: '#E47739' },
@@ -61,7 +61,7 @@ export function EditarPerfil({ db, yo, tema, setTema, cerrar, toast, enNube }) {
   };
   const deGoogle = async () => {
     setOcupado('google');
-    const { fotoDeGoogle } = await import('./nube.js?v=202612040015');
+    const { fotoDeGoogle } = await import('./nube.js?v=202612040040');
     const url = await fotoDeGoogle().catch(() => null);
     setOcupado('');
     if (!url) return toast('Tu cuenta de Google no tiene foto');
@@ -70,7 +70,7 @@ export function EditarPerfil({ db, yo, tema, setTema, cerrar, toast, enNube }) {
   // Foto de presentación: la imagen de la página en Team de Notion (ícono o portada), recortada y guardada aquí.
   // Si la página no tiene imagen, se usa la foto de la cuenta de Notion como antes.
   const deTeam = async (persona) => {
-    const { colaborador } = await import('./nube.js?v=202612040015');
+    const { colaborador } = await import('./nube.js?v=202612040040');
     const r = await colaborador('notion_foto_team', persona ? { persona } : {});
     if (!r?.ok) throw new Error(r?.error || 'No pude leer la página de Team');
     if (!r.b64) return null;
@@ -80,7 +80,7 @@ export function EditarPerfil({ db, yo, tema, setTema, cerrar, toast, enNube }) {
   };
   const deNotion = async (todos) => {
     setOcupado(todos ? 'equipo' : 'notion');
-    const nube = await import('./nube.js?v=202612040015');
+    const nube = await import('./nube.js?v=202612040040');
     try {
       if (!todos) {
         const f = await deTeam(null).catch(() => null);

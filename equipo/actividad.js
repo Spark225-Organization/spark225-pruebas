@@ -1,9 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031330';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031330';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031330';
-import { colaborador } from './nube.js?v=202612031330';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031400';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031400';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031400';
+import { colaborador } from './nube.js?v=202612031400';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -114,8 +114,15 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
           ${I('semana')}
           <div class="chips-scroll">
             ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${b.fecha === f} onClick=${() => set('fecha', f)}>${etiquetaDia(f)}</button>`)}
-            <input type="date" class="control fecha-mini" value=${b.fecha} onInput=${(e) => set('fecha', e.target.value)} aria-label="Otra fecha" />
+            <input type="date" class="control fecha-mini" value=${b.fecha} onInput=${(e) => set('fecha', e.target.value)} aria-label="Otra fecha de compromiso" />
           </div>
+        </div>
+
+        <div class="fila-ico fc-cierre" title="Fecha de cierre (en Notion: Fecha Entrega REAL)">
+          ${I('bandera')}
+          <label class="fc-caja"><span>Fecha de cierre</span>
+            <input type="date" class="control fecha-mini" value=${b.entregaReal || ''} onInput=${(e) => setB((x) => ({ ...x, entregaReal: e.target.value || null, cierreAuto: false }))} aria-label="Fecha de cierre" /></label>
+          ${b.entregaReal ? html`<button class="enlace" onClick=${() => setB((x) => ({ ...x, entregaReal: null, cierreAuto: false }))}>Quitar</button>` : html`<small class="tenue">${b.estatus === 'hecho' ? 'Sin fecha de cierre' : 'Se pone sola al terminarla; aquí puedes elegirla antes'}</small>`}
         </div>
 
         <div class="fila-ico" title="Prioridad">
@@ -208,7 +215,6 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
             <div><ul class="enlaces">${b.enlaces.map((l) => html`<li key=${l.id}>${I('enlace')}<a href=${l.url} target="_blank" rel="noopener">${l.titulo}</a><button class="quitar" style="opacity:1" onClick=${() => set('enlaces', b.enlaces.filter((x) => x.id !== l.id))} aria-label="Quitar">${I('x')}</button></li>`)}</ul>
             <input class="control sutil" placeholder="+ Pega un enlace de Drive" value=${nuevoEnlace} onInput=${(e) => setNuevoEnlace(e.target.value)}
               onKeyDown=${(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const u = nuevoEnlace.trim(); if (!/^https?:\/\//i.test(u)) return toast('Pega un enlace https://'); set('enlaces', [...b.enlaces, { id: uid(), titulo: u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), url: u }]); setNuevoEnlace(''); }} /></div></div>
-          ${b.estatus === 'hecho' && html`<label class="campo"><span>Entrega real</span><input type="date" class="control" value=${b.entregaReal || ''} onInput=${(e) => set('entregaReal', e.target.value || null)} /></label>`}
           ${esNueva && html`<label class="campo"><span>Descripción</span><textarea class="control" rows="3" placeholder="De qué trata la tarea. Escribe @nombre para avisarle" value=${b.notas} onInput=${(e) => set('notas', e.target.value)}></textarea></label>`}
           ${!esNueva && html`<div class="campo"><span>Historial</span><ul class="historial">${[...(original.historial || [])].reverse().map((h, i) => {
             const p = db.personas.find((x) => x.id === h.quien);

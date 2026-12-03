@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032330';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612040015';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -135,10 +135,41 @@ export function mismaPersona(a, b) {
   return (pa?.espejoDe && pa.espejoDe === b) || (pb?.espejoDe && pb.espejoDe === a) || false;
 }
 export function participa(a, uId) { return a.responsable === uId || a.colaboradores.includes(uId); }
-export function dependenciaAbierta(a) {
-  if (!a.dependeDe) return null;
-  const d = act(a.dependeDe);
-  return d && !d.archivada && d.estatus !== 'hecho' ? d : null;
+// ---------- Lo que necesita una tarea (3 dic): tareas ligadas e insumos ----------
+// dependencias: [idTarea] (antes «dependeDe», una sola). insumos: [{ id, texto, de, externo, pidio, cuando, recibido }].
+export function dependenciasDe(a) {
+  const l = Array.isArray(a?.dependencias) ? a.dependencias : [];
+  return [...new Set([...l, ...(a?.dependeDe ? [a.dependeDe] : [])])].filter((x) => x && x !== a.id);
+}
+export function dependenciasAbiertas(a) {
+  return dependenciasDe(a).map(act).filter((d) => d && !d.archivada && !d.borrado && d.estatus !== 'hecho');
+}
+export function dependenciaAbierta(a) { return dependenciasAbiertas(a)[0] || null; }
+// Tareas abiertas que esperan a esta.
+export function detieneA(id) {
+  return estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho' && dependenciasDe(x).includes(id));
+}
+// ¿Ligar «id» a «dep» haría un círculo (dep ya espera, directa o indirectamente, a id)?
+export function creariaCiclo(id, dep) {
+  if (!id || !dep) return false;
+  if (id === dep) return true;
+  const vistos = new Set(); const pila = [dep];
+  while (pila.length) {
+    const x = pila.pop(); if (x === id) return true;
+    if (vistos.has(x)) continue; vistos.add(x);
+    const t = act(x); if (t) pila.push(...dependenciasDe(t));
+  }
+  return false;
+}
+export const insumosPendientes = (a) => (a?.insumos || []).filter((n) => !n.recibido);
+// Lo que otros esperan de mí: tareas suyas detenidas por las mías e insumos que me piden.
+export function teEsperan(uId) {
+  const mias = new Set(estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho' && x.responsable === uId).map((x) => x.id));
+  const tareas = estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho' && x.responsable !== uId)
+    .map((x) => ({ a: x, por: dependenciasDe(x).filter((d) => mias.has(d)).map(act) })).filter((x) => x.por.length);
+  const insumos = estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho')
+    .flatMap((x) => insumosPendientes(x).filter((n) => n.de === uId).map((n) => ({ a: x, n })));
+  return { tareas, insumos };
 }
 export function estatusVisible(a) {
   if (a.estatus !== 'hecho' && dependenciaAbierta(a)) return 'bloqueado';
@@ -187,6 +218,8 @@ export function validar(a, antes) {
   if (a.bloque && !a.bloque.inicio) e.bloque = 'Pon la hora de inicio o quita el bloque.';
   if (a.repeticion?.tipo === 'cada_n' && !(a.repeticion.cada >= 1)) e.repeticion = 'Indica cada cuántos días.';
   if (a.dependeDe && a.dependeDe === a.id) e.dependeDe = 'No puede depender de sí misma.';
+  const ciclo = a.id && dependenciasDe(a).map(act).find((d) => d && creariaCiclo(a.id, d.id));
+  if (ciclo) e.dependeDe = `«${ciclo.titulo}» ya espera a esta tarea; no pueden esperarse entre sí.`;
   if (!e.fecha && (!antes || antes.fecha !== a.fecha || antes.fasePlan !== a.fasePlan || !!antes.sinFecha !== !!a.sinFecha)) { const f = fueraDeFase(a); if (f) e.fecha = f; }
   return e;
 }
@@ -205,6 +238,7 @@ export function crear(borrador, uId) {
   log(a, uId, 'creó la actividad');
   if (a.responsable !== uId) avisar(a.responsable, `${persona(uId)?.corto} te asignó «${a.titulo}».`, a.id, 'asignacion');
   avisarEtiquetas(a, null, uId);
+  if (a.insumos?.length) avisarInsumos(a, [], uId);
   estado.actividades = [...estado.actividades, a];
   guardar();
   return a;
@@ -229,9 +263,40 @@ export function actualizar(id, cambios, uId, motivoFecha) {
   if (cambios.frente !== undefined && cambios.frente !== antes.frente) log(a, uId, cambios.frente ? `la movió al frente «${cambios.frente}»` : 'le quitó el frente');
   if (cambios.prioridad !== undefined && cambios.prioridad !== antes.prioridad) log(a, uId, cambios.prioridad ? `puso prioridad ${cambios.prioridad}` : 'quitó la prioridad');
   if (cambios.colaboradores || cambios.notas !== undefined) avisarEtiquetas(a, antes, uId);
+  if (cambios.dependencias) {
+    const ya = new Set(dependenciasDe(antes)); const ahoraL = dependenciasDe(a);
+    ahoraL.filter((d) => !ya.has(d)).forEach((d) => log(a, uId, `la ligó a «${act(d)?.titulo || d}» (espera a que termine)`));
+    [...ya].filter((d) => !ahoraL.includes(d)).forEach((d) => log(a, uId, `ya no espera a «${act(d)?.titulo || d}»`));
+    a.dependeDe = null; // todo vive en «dependencias»
+  }
+  if (cambios.insumos) avisarInsumos(a, antes.insumos || [], uId);
   if (cambios.estatus && cambios.estatus !== antes.estatus) aplicarEstatus(a, antes.estatus, cambios.estatus, uId);
   estado.actividades = [...estado.actividades];
   guardar();
+}
+
+function avisarInsumos(a, antes, uId) {
+  const previo = new Map(antes.map((n) => [n.id, n]));
+  for (const n of a.insumos || []) {
+    const p = previo.get(n.id);
+    if (!p) {
+      log(a, uId, `pidió «${n.texto}»${n.de ? ` a ${persona(n.de)?.corto}` : n.externo ? ` a ${n.externo}` : ''}`);
+      if (n.de && n.de !== uId) avisar(n.de, `${persona(uId)?.corto} necesita de ti: «${n.texto}» para «${a.titulo}».`, a.id, 'insumo');
+    } else if (n.recibido && !p.recibido) {
+      log(a, uId, `marcó como recibido «${n.texto}»`);
+      if (n.pidio && n.pidio !== uId) avisar(n.pidio, `${persona(uId)?.corto} marcó como recibido «${n.texto}» en «${a.titulo}».`, a.id, 'insumo');
+    }
+  }
+  for (const p of antes) if (!(a.insumos || []).some((n) => n.id === p.id)) log(a, uId, `quitó «${p.texto}» de lo que necesita`);
+}
+// Al terminar una tarea, quien la esperaba se entera (y sabe si todavía espera otras).
+function avisarDesbloqueo(a, uId) {
+  for (const x of detieneA(a.id)) {
+    const faltan = dependenciasAbiertas(x).filter((d) => d.id !== a.id);
+    const texto = faltan.length ? `«${a.titulo}» terminó; «${x.titulo}» todavía espera ${faltan.length === 1 ? `a «${faltan[0].titulo}»` : `${faltan.length} tareas`}.` : `Ya puedes empezar «${x.titulo}»: «${a.titulo}» terminó.`;
+    log(x, uId, `«${a.titulo}» terminó`);
+    if (x.responsable && x.responsable !== uId) avisar(x.responsable, texto, x.id, 'desbloqueo');
+  }
 }
 
 function aplicarEstatus(a, de, a_, uId) {
@@ -241,6 +306,7 @@ function aplicarEstatus(a, de, a_, uId) {
     if (!a.entregaReal) { a.entregaReal = hoyISO(); a.cierreAuto = true; } // «Fecha Entrega REAL» de Notion; se puede elegir en la tarea
     if (a.asignadaPor && a.asignadaPor !== uId) avisar(a.asignadaPor, `${persona(uId)?.corto} cerró «${a.titulo}».`, a.id, 'cierre');
     if (a.repeticion && a.repeticion.tipo !== 'no') crearSiguiente(a, uId);
+    avisarDesbloqueo(a, uId);
   } else if (de === 'hecho') {
     a.cerrada = null;
     if (a.cierreAuto) { a.entregaReal = null; a.cierreAuto = false; } // si la eligieron a mano, se respeta
@@ -294,7 +360,7 @@ export function alternarFoco(id, uId) {
 export function archivar(id, uId) {
   const a = act(id); if (!a) return;
   a.archivada = ahora(); log(a, uId, 'la archivó');
-  estado.actividades.forEach((x) => { if (x.dependeDe === id) x.dependeDe = null; });
+  estado.actividades.forEach((x) => { if (x.dependeDe === id) x.dependeDe = null; if (x.dependencias?.includes(id)) x.dependencias = x.dependencias.filter((d) => d !== id); });
   guardar();
 }
 export function restaurar(id, uId) { const a = act(id); if (!a) return; a.archivada = null; log(a, uId, 'la restauró'); guardar(); }
@@ -475,7 +541,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032330';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612040015';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);

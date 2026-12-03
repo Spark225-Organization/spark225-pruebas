@@ -1,11 +1,11 @@
 // Mi página › Mi trabajo (spec 28 nov · Fase 3). Solo tareas donde estás en «R- Responsable / Ejecutor».
 // Orden fijo Cliente › Proyecto; arriba lo vencido y «Por decidir». Lista o Kanban; todo se guarda en Notion.
-import { reglas } from './store.js?v=202612032330';
+import { reglas, teEsperan } from './store.js?v=202612040015';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612032330';
-import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612032330';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612040015';
+import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612040015';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, semaforoCliente, SEMAFORO, porDecidir, diasTarde, vecesReprogramada,
-  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612032330';
+  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612040015';
 
 const PRI = { alta: { n: 'Alta', o: 0 }, media: { n: 'Media', o: 1 }, baja: { n: 'Baja', o: 2 } };
 const COLS = [
@@ -93,6 +93,18 @@ export function MiTrabajo({ ctx }) {
             <button class="btn chico peligro" onClick=${() => setHoja({ tipo: 'descartar', a })}>Descartar</button>
           </span></li>`; })}</ul>
     </section>`}
+
+    ${(() => { // «Te están esperando» (3 dic): tareas de otros detenidas por las tuyas e insumos que te piden.
+      const { tareas, insumos } = teEsperan(yo); const n = tareas.length + insumos.length;
+      if (!n) return null;
+      const per = (id) => db.personas.find((p) => p.id === id)?.corto || '';
+      return html`<section class="mt-esperan" aria-label="Te están esperando">
+        <h3>${I('cadena')}Te están esperando <span class="num">${n}</span></h3>
+        <ul>${tareas.map(({ a, por }) => html`<li key=${'t' + a.id}><button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${a.titulo}</b>
+            <small>${per(a.responsable)} espera a que termines ${por.map((x) => `«${x.titulo}»`).join(', ')}</small></button></li>`)}
+          ${insumos.map(({ a, n: x }) => html`<li key=${'i' + a.id + x.id}><button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${x.texto}</b>
+            <small>${per(x.pidio)} lo necesita para «${a.titulo}»</small></button></li>`)}</ul>
+      </section>`; })()}
 
     ${pr.mtVista === 'kanban' ? html`<${Kanban} lista=${base} ctx=${ctx} hoy=${hoy} acciones=${acciones} orden=${pr.mtOrden} />` : html`<${ListaMT} lista=${base.filter((a) => a.estatus !== 'hecho')} ctx=${ctx} hoy=${hoy} orden=${pr.mtOrden} acciones=${acciones} />`}
 

@@ -934,3 +934,31 @@
 .fase-rango .ico { width: 14px; height: 14px; }
 .fase-rango.fuera { color: var(--rojo); }
 .ap-fuera { font-size: 11px; color: var(--rojo); white-space: nowrap; }
+
+/* «Lo que necesita» (3 dic) */
+.ln { margin: 10px 0 14px; padding: 12px 14px; border: 1px solid var(--trazo); border-radius: 12px; background: var(--carbon); }
+.ln-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ln-cab b { font-size: 13px; }
+.ln-res { color: #9A6A00; font-size: 12px; }
+.ln-sub { margin: 10px 0 4px; font-size: 12px; color: var(--tinta-3); font-weight: 500; }
+.ln-lista, .ln-ops { list-style: none; margin: 0; padding: 0; }
+.ln-t, .ln-i { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.ln-t > .ico, .ln-t > svg { width: 14px; height: 14px; color: var(--tinta-3); flex: none; }
+.ln-tit { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta); }
+.ln-est { color: var(--tinta-3); font-size: 11px; white-space: nowrap; }
+.ln-t.lista .ln-tit, .ln-i.lista .ln-chk span { text-decoration: line-through; color: var(--tinta-3); }
+.ln-chk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.ln-de { display: inline-flex; align-items: center; gap: 4px; color: var(--tinta-3); font-size: 12px; white-space: nowrap; }
+.ln-mas { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.ln-buscar { display: grid; gap: 6px; }
+.ln-ops { border: 1px solid var(--trazo); border-radius: 8px; max-height: 220px; overflow: auto; }
+.ln-ops button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 6px 10px; background: none; border: 0; text-align: left; cursor: pointer; font-size: 13px; }
+.ln-ops button:hover, .ln-ops button:focus-visible { background: var(--grafito); }
+.ln-vacio { padding: 8px 10px; font-size: 12px; }
+.ln-nuevo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.ln-nuevo > input.sutil { flex: 1 1 220px; }
+.ap-necesita { font-size: 11px; color: #9A6A00; white-space: nowrap; }
+.mt-esperan { margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--trazo); background: var(--carbon); }
+.mt-esperan h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font: 600 14px Inter, sans-serif; }
+.mt-esperan h3 svg { width: 15px; height: 15px; }
+.mt-esperan ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

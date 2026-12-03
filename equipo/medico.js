@@ -2,8 +2,8 @@
 // Ve solo las tareas donde lo pusieron como médico (la base no le entrega nada más). Puede palomear pasos,
 // marcar su parte como lista y dejar un comentario al equipo. No ve clientes, proyectos, chat ni menú.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { tareasMedico, listoMedico, comentarMedico, actualizar } from './store.js?v=202612032330';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612032330';
+import { tareasMedico, listoMedico, comentarMedico, actualizar } from './store.js?v=202612040015';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612040015';
 
 export function AppMedico({ db, yo, toast, salir }) {
   const [abierta, setAbierta] = useState(null);

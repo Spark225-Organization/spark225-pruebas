@@ -3,13 +3,13 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612032330';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto, fueraDeFase, rangoDeFase, textoRangoFase } from './store.js?v=202612032330';
-import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612032330';
-import { colaborador } from './nube.js?v=202612032330';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612032330';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612032330';
-import { TarjetaBase } from './vistas-notion.js?v=202612032330';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612040015';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto, fueraDeFase, rangoDeFase, textoRangoFase, dependenciasAbiertas, insumosPendientes } from './store.js?v=202612040015';
+import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612040015';
+import { colaborador } from './nube.js?v=202612040015';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612040015';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612040015';
+import { TarjetaBase } from './vistas-notion.js?v=202612040015';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -33,6 +33,16 @@ const llaveDe = {
   persona: (a) => a.responsable || '',
   prioridad: (a) => a.prioridad || '',
 };
+
+// «Lo que necesita»: chip con lo que detiene a la tarea (tareas ligadas abiertas e insumos sin recibir).
+function chipNecesita(a) {
+  if (a.estatus === 'hecho') return null;
+  const d = dependenciasAbiertas(a), n = insumosPendientes(a);
+  if (!d.length && !n.length) return null;
+  const t = [d.length && `Espera ${d.length}`, n.length && `Necesita ${n.length}`].filter(Boolean).join(' · ');
+  const det = [...d.map((x) => `Espera a «${x.titulo}»`), ...n.map((x) => `Necesita: ${x.texto}`)].join('\n');
+  return html`<span class="ap-necesita" title=${det}>${t}</span>`;
+}
 
 export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const hoy = hoyISO();
@@ -242,7 +252,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
             : html`<button class="ap-abrir" onClick=${() => ctx.abrir(a.id)}>
               ${agrupar !== 'estatus' ? html`<${Anillo} estatus=${estatusVisible(a)} />` : null}
               <span class="cl-t">${a.titulo}</span>${extra(a) && html`<span class="ap-chip">${extra(a)}</span>`}
-              ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}${a.estatus !== 'hecho' && fueraDeFase(a) && html`<span class="ap-fuera" title=${fueraDeFase(a)}>Fuera de la fase</span>`}</button>
+              ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}${a.estatus !== 'hecho' && fueraDeFase(a) && html`<span class="ap-fuera" title=${fueraDeFase(a)}>Fuera de la fase</span>`}${chipNecesita(a)}</button>
               <button class="ap-lapiz" title="Cambiar el nombre aquí mismo" aria-label=${`Cambiar el nombre de «${a.titulo}»`} onClick=${() => setEditando(a.id)}>${I('editar')}</button>`}
         </li>`)}</ul>
         ${altaRapida(g.k)}

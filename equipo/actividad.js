@@ -1,14 +1,15 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032330';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612032330';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032330';
-import { colaborador } from './nube.js?v=202612032330';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040015';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612040015';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040015';
+import { colaborador } from './nube.js?v=202612040015';
+import { LoQueNecesita } from './necesita.js?v=202612040015';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
+export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abrir }) {
   const original = useMemo(() => {
     if (cajon.id) return copia(db.actividades.find((a) => a.id === cajon.id));
     return { ...nuevaVacia(yo), proyecto: 'g-interno', cliente: 'interno', esfuerzo: 'S', ...(cajon.nuevo || {}) };
@@ -39,8 +40,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
 
   const cliente = db.clientes.find((c) => c.id === b.cliente);
   const proyectos = db.proyectos.filter((p) => p.cliente === b.cliente);
-  const posiblesDep = vigentes().filter((a) => a.id !== b.id && a.estatus !== 'hecho' && (!b.id || a.dependeDe !== b.id));
-  const depAbierta = b.dependeDe ? dependenciaAbierta(b) : null;
+  const depAbierta = dependenciaAbierta(b);
   const responsable = db.personas.find((p) => p.id === b.responsable);
   const rangoF = rangoDeFase(b.proyecto, b.fasePlan);
   const fueraF = fueraDeFase(b);
@@ -120,6 +120,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
         ${(errores.estatus || depAbierta) && html`<div class="aviso-dep">${I('cadena')}<span>${errores.estatus || depAbierta.titulo}</span></div>`}
         ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
         ${!esNueva && html`<${DetalleTarea} a=${original} b=${b} set=${set} db=${db} />`}
+        <${LoQueNecesita} b=${b} set=${set} db=${db} yo=${yo} abrir=${abrir} />
         ${!esNueva && original.fecha && vecesReprogramada(original) >= 1 && managerDe(original.responsable) && html`<p class="aviso-repro">${I('alerta')}Ya se reprogramó ${vecesReprogramada(original)} ${vecesReprogramada(original) === 1 ? 'vez' : 'veces'}: si cambias la fecha, queda pendiente hasta que la apruebe el manager.</p>`}
 
         <div class="fila-ico" title="Cliente">
@@ -234,10 +235,6 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
               <select class="control" value=${b.repeticion.tipo} onChange=${(e) => set('repeticion', { ...b.repeticion, tipo: e.target.value })}>${REPETICION.map((r) => html`<option key=${r.id} value=${r.id}>${r.nombre}</option>`)}</select>
               ${b.repeticion.tipo === 'cada_n' && html`<input type="number" min="1" class="control" value=${b.repeticion.cada} onInput=${(e) => set('repeticion', { ...b.repeticion, cada: +e.target.value })} aria-label="Días" />`}
             </div></label>
-          <label class="campo"><span>Espera a</span>
-            <select class="control" value=${b.dependeDe || ''} onChange=${(e) => set('dependeDe', e.target.value || null)}>
-              <option value="">—</option>${posiblesDep.map((a) => html`<option key=${a.id} value=${a.id}>${a.titulo}</option>`)}
-            </select></label>
           <div class="campo"><span>Enlaces</span>
             <div><ul class="enlaces">${b.enlaces.map((l) => html`<li key=${l.id}>${I('enlace')}<a href=${l.url} target="_blank" rel="noopener">${l.titulo}</a><button class="quitar" style="opacity:1" onClick=${() => set('enlaces', b.enlaces.filter((x) => x.id !== l.id))} aria-label="Quitar">${I('x')}</button></li>`)}</ul>
             <input class="control sutil" placeholder="+ Pega un enlace de Drive" value=${nuevoEnlace} onInput=${(e) => setNuevoEnlace(e.target.value)}

@@ -1,8 +1,8 @@
 // «Organizar fases» de un proyecto (3 dic): ordenar, renombrar, agregar, quitar y poner fechas a cada fase.
 // Todo se edita en borrador y se aplica junto al guardar. Al quitar una fase con tareas, sus tareas pasan a otra.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { fasesProyecto, organizarFases, vigentes } from './store.js?v=202612032245';
-import { I } from './ui.js?v=202612032245';
+import { fasesProyecto, organizarFases, vigentes, fueraDeFase } from './store.js?v=202612032330';
+import { I } from './ui.js?v=202612032330';
 
 const fmtDia = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' });
 
@@ -51,7 +51,9 @@ export function OrganizarFases({ p, yo, toast, cerrar }) {
     if (sinDestino) return setError(`Elige a dónde pasan las ${sinDestino.tareas} tareas de «${sinDestino.visible}».`);
     const quitar = quitadas.map((q) => ({ nombre: q.nombre, destino: q.destino === '__sin' ? null : q.destino || null }));
     const { movidas } = organizarFases(p.id, filas.map((f) => ({ nombre: f.nombre.trim(), orig: f.orig, inicio: f.inicio, fin: f.fin })), quitar, yo);
-    toast(movidas ? `Fases guardadas · ${movidas} ${movidas === 1 ? 'tarea movida' : 'tareas movidas'} (también en Notion)` : 'Fases guardadas');
+    const fuera = vigentes().filter((a) => a.proyecto === p.id && a.estatus !== 'hecho' && fueraDeFase(a)).length;
+    toast((movidas ? `Fases guardadas · ${movidas} ${movidas === 1 ? 'tarea movida' : 'tareas movidas'} (también en Notion)` : 'Fases guardadas')
+      + (fuera ? ` · ${fuera} ${fuera === 1 ? 'tarea queda' : 'tareas quedan'} fuera de las fechas de su fase (marcadas en rojo)` : ''));
     cerrar();
   };
 

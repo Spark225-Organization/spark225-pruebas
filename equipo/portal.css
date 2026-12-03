@@ -928,3 +928,9 @@
 .se-chk { display: flex; align-items: baseline; gap: 8px; font-size: 13px; margin: 4px 0; }
 .se-motivo { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
 .se-motivo > span { font-weight: 600; }
+
+/* Fechas por fase (3 dic) */
+.fase-rango { display: flex; align-items: center; gap: 6px; margin: -4px 0 8px 34px; font-size: 12px; color: var(--tinta-3); }
+.fase-rango .ico { width: 14px; height: 14px; }
+.fase-rango.fuera { color: var(--rojo); }
+.ap-fuera { font-size: 11px; color: var(--rojo); white-space: nowrap; }

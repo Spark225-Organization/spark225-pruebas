@@ -1,9 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032245';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos } from './store.js?v=202612032245';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032245';
-import { colaborador } from './nube.js?v=202612032245';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032330';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612032330';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032330';
+import { colaborador } from './nube.js?v=202612032330';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -42,13 +42,15 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
   const posiblesDep = vigentes().filter((a) => a.id !== b.id && a.estatus !== 'hecho' && (!b.id || a.dependeDe !== b.id));
   const depAbierta = b.dependeDe ? dependenciaAbierta(b) : null;
   const responsable = db.personas.find((p) => p.id === b.responsable);
+  const rangoF = rangoDeFase(b.proyecto, b.fasePlan);
+  const fueraF = fueraDeFase(b);
 
   function guardar() {
     // Una tarea sin tamaño (las de alta rápida antes del 3 dic) se guarda como chica en vez de bloquearse.
     if (!b.esfuerzo) b.esfuerzo = 'S';
     // Un paso escrito sin dar Enter también se guarda.
     if (nuevoCheck.trim()) { b.checklist = [...b.checklist, { id: uid(), texto: nuevoCheck.trim(), hecho: false }]; setNuevoCheck(''); }
-    const e = validar(b);
+    const e = validar(b, esNueva ? null : original);
     if (!esNueva && !b.responsable) delete e.responsable; // una tarea «Por asignar» se puede editar sin asignarla todavía
     if (depAbierta && (b.estatus === 'en_curso' || b.estatus === 'hecho') && b.estatus !== original.estatus) e.estatus = `Espera a «${depAbierta.titulo}»`;
     // Spec: On Hold siempre con motivo. Tarea nueva siempre con proyecto, salvo si es Personal.
@@ -130,9 +132,10 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
           ${I('semana')}
           <div class="chips-scroll">
             ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${b.fecha === f} onClick=${() => set('fecha', f)}>${etiquetaDia(f)}</button>`)}
-            <input type="date" class="control fecha-mini" value=${b.fecha} onInput=${(e) => set('fecha', e.target.value)} aria-label="Otra fecha de compromiso" />
+            <input type="date" class="control fecha-mini" value=${b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => set('fecha', e.target.value)} aria-label="Otra fecha de compromiso" />
           </div>
         </div>
+        ${rangoF && html`<p class=${'fase-rango' + (fueraF ? ' fuera' : '')}>${I(fueraF ? 'alerta' : 'semana')}${fueraF || `Fase «${b.fasePlan}»: ${textoRangoFase(rangoF)}`}</p>`}
 
         <div class="fila-ico fc-cierre" title="Fecha de cierre (en Notion: Fecha Entrega REAL)">
           ${I('bandera')}

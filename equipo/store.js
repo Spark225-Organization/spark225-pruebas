@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032245';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032330';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -155,7 +155,28 @@ export function vigentes() {
 }
 
 // ---------- Validación ----------
-export function validar(a) {
+// ---------- Fechas por fase (3 dic) ----------
+// Si la fase de la tarea tiene fechas (Organizar fases), la fecha límite debe caer dentro de ellas.
+const fmtDiaFase = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' });
+const diaFase = (d) => fmtDiaFase.format(new Date(d + 'T12:00:00')).replace(/\./g, '');
+export function rangoDeFase(pid, nombre) {
+  if (!pid || !nombre) return null;
+  const f = fasesProyecto(pid).find((x) => x.nombre === nombre);
+  return f && (f.inicio || f.fin) ? { inicio: f.inicio || null, fin: f.fin || null } : null;
+}
+export function textoRangoFase(r) { return r ? `${r.inicio ? diaFase(r.inicio) : '…'} – ${r.fin ? diaFase(r.fin) : '…'}` : ''; }
+// Devuelve el motivo si la fecha queda fuera de su fase; null si está bien (o no hay fechas que revisar).
+export function fueraDeFase(a) {
+  if (!a?.fecha || a.sinFecha || !a.fasePlan) return null;
+  const r = rangoDeFase(a.proyecto, a.fasePlan); if (!r) return null;
+  if (r.inicio && a.fecha < r.inicio) return `La fase «${a.fasePlan}» empieza el ${diaFase(r.inicio)}; pon una fecha dentro de ${textoRangoFase(r)} o cambia la fase.`;
+  if (r.fin && a.fecha > r.fin) return `La fase «${a.fasePlan}» termina el ${diaFase(r.fin)}; pon una fecha dentro de ${textoRangoFase(r)} o cambia la fase.`;
+  return null;
+}
+
+// antes: la tarea como estaba guardada. La regla de la fase solo se revisa si cambió la fecha o la fase
+// (o si es nueva), para no trabar cambios menores en tareas que ya venían fuera de rango.
+export function validar(a, antes) {
   const e = {};
   if (!a.titulo || !a.titulo.trim()) e.titulo = 'Escribe un título.';
   if (!a.responsable) e.responsable = 'Elige quién la hace.';
@@ -166,6 +187,7 @@ export function validar(a) {
   if (a.bloque && !a.bloque.inicio) e.bloque = 'Pon la hora de inicio o quita el bloque.';
   if (a.repeticion?.tipo === 'cada_n' && !(a.repeticion.cada >= 1)) e.repeticion = 'Indica cada cuántos días.';
   if (a.dependeDe && a.dependeDe === a.id) e.dependeDe = 'No puede depender de sí misma.';
+  if (!e.fecha && (!antes || antes.fecha !== a.fecha || antes.fasePlan !== a.fasePlan || !!antes.sinFecha !== !!a.sinFecha)) { const f = fueraDeFase(a); if (f) e.fecha = f; }
   return e;
 }
 
@@ -453,7 +475,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032245';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032330';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);

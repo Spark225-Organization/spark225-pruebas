@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612032245';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto } from './store.js?v=202612032245';
-import { colaborador } from './nube.js?v=202612032245';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612032245';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612032330';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612032330';
+import { colaborador } from './nube.js?v=202612032330';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612032330';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -47,6 +47,8 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
       if (dom !== undefined && dom !== val) { val = dom; setV((x) => ({ ...x, [paso.id]: dom })); }
     }
     if (!listo(paso, val)) { setError(paso.falta || 'Responde para seguir.'); return; }
+    const problema = paso.revisar?.(val, v);
+    if (problema) { setError(problema); return; }
     ir(i + 1);
   };
   const elegir = (val) => { setV((x) => ({ ...x, [paso.id]: val })); setTimeout(() => siguiente(val), 170); };
@@ -85,7 +87,7 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
             ${Vista && html`<div class="asis-vista"><${Vista} v=${v} /></div>`}
             <ul class="asis-resumen">${activos.map((p, k) => html`<li key=${p.id}><button onClick=${() => ir(k)}><span>${p.corto}</span><b>${p.resumen(v[p.id], v) || '—'}</b>${I('flecha', 'rot-180')}</button></li>`)}</ul>`
           : html`<h2 class="asis-q">${paso.pregunta}</h2>
-            ${paso.ayuda && html`<p class="asis-ayuda">${paso.ayuda}</p>`}
+            ${(typeof paso.ayuda === 'function' ? paso.ayuda(v) : paso.ayuda) && html`<p class="asis-ayuda">${typeof paso.ayuda === 'function' ? paso.ayuda(v) : paso.ayuda}</p>`}
             <${Campo} paso=${paso} valor=${v[paso.id]} todo=${v} poner=${(val) => { setError(''); setV((x) => ({ ...x, [paso.id]: val })); }} elegir=${elegir} />
             ${error && html`<p class="asis-error" role="alert">${I('alerta')}${error}</p>`}`}
       </div>
@@ -141,6 +143,9 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
   const nombreP = (id) => db.personas.find((p) => p.id === id)?.corto;
   // Fases que ya usa el proyecto: si tiene, la tarea nueva se pone en una (si no, quedaba escondida en «Sin fase»).
   const fasesDe = (pid) => fasesProyecto(pid).map((f) => f.nombre);
+  // El proyecto y la fase tal como se guardarán (igual que en alCrear).
+  const proyectoFinal = (v) => (v.proyecto && proyectosDe(v.cliente).some((p) => p.id === v.proyecto) ? v.proyecto : 'g-' + v.cliente);
+  const faseFinal = (v) => (fasesDe(proyectoFinal(v)).includes(v.fasePlan) ? v.fasePlan : null);
   const pasos = [
     { id: 'titulo', tipo: 'texto', corto: 'Tarea', pregunta: '¿Qué hay que hacer?', ayuda: 'Empieza con un verbo, así se entiende sola.', placeholder: 'Ej. Enviar el reporte de noviembre',
       sugerencias: ['Enviar', 'Revisar', 'Llamar a', 'Preparar'], falta: 'Escribe qué hay que hacer.', resumen: (x) => x?.trim() },
@@ -158,7 +163,11 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
       resumen: (x) => (x === '__sin' ? 'Sin fase' : x) },
     { id: 'responsable', tipo: 'opciones', corto: 'Quién', pregunta: '¿Quién la hace?', ayuda: 'Le llega un aviso si no eres tú.',
       opciones: db.personas.map((p) => ({ id: p.id, nombre: p.id === yo ? 'Yo' : p.corto, sub: p.puesto, persona: p })), resumen: (x) => (x === yo ? 'Yo' : nombreP(x)) },
-    { id: 'fecha', tipo: 'fecha', corto: 'Para cuándo', pregunta: '¿Para cuándo?', falta: 'Elige una fecha.', resumen: (x) => fechaRelativa(x) },
+    { id: 'fecha', tipo: 'fecha', corto: 'Para cuándo', pregunta: '¿Para cuándo?', falta: 'Elige una fecha.', resumen: (x) => fechaRelativa(x),
+      // Fechas por fase: si la fase tiene fechas, la tarea debe caer dentro.
+      ayuda: (v) => { const r = rangoDeFase(proyectoFinal(v), faseFinal(v)); return r ? `La fase «${faseFinal(v)}» va del ${textoRangoFase(r).replace(' – ', ' al ')}.` : null; },
+      rango: (v) => rangoDeFase(proyectoFinal(v), faseFinal(v)),
+      revisar: (x, v) => fueraDeFase({ fecha: x, proyecto: proyectoFinal(v), fasePlan: faseFinal(v) }) },
     { id: 'prioridad', tipo: 'opciones', corto: 'Prioridad', pregunta: '¿Qué tan urgente es?', falta: 'Elige una prioridad.',
       opciones: PRIORIDADES.map((p) => ({ id: p.id, nombre: p.nombre })), resumen: (x) => PRIORIDADES.find((p) => p.id === x)?.nombre },
   ];

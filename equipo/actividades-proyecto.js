@@ -3,13 +3,13 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612032245';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto } from './store.js?v=202612032245';
-import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612032245';
-import { colaborador } from './nube.js?v=202612032245';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612032245';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612032245';
-import { TarjetaBase } from './vistas-notion.js?v=202612032245';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612032330';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto, fueraDeFase, rangoDeFase, textoRangoFase } from './store.js?v=202612032330';
+import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612032330';
+import { colaborador } from './nube.js?v=202612032330';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612032330';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612032330';
+import { TarjetaBase } from './vistas-notion.js?v=202612032330';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -225,12 +225,16 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     cuerpo = grupos.map((g, i) => {
       const av = avance(g.k), pct = av.total ? Math.round((av.hechas / av.total) * 100) : 0;
       const sf = g.lista.filter((a) => a.estatus !== 'hecho' && a.sinFecha).length;
+      // Fechas por fase: rango de la fase y cuántas tareas abiertas quedan fuera de él.
+      const rg = agrupar === 'fase' && g.k ? rangoDeFase(p.id, g.k) : null;
+      const nf = rg ? g.lista.filter((a) => a.estatus !== 'hecho' && fueraDeFase(a)).length : 0;
       return html`<details key=${g.k || 'sin'} class=${'ap-grupo' + (sobre === g.k ? ' sobre' : '')} open=${!muchas || i === 0 || !!fase || g.lista.some((a) => (a.creada || '') > desde)} ...${zona(g.k)}>
         <summary>${agrupar === 'estatus' ? html`<${Anillo} estatus=${g.k} />` : agrupar === 'persona' && g.k ? html`<${Avatar} p=${per(g.k)} />` : null}
           <input type="checkbox" class="ap-check" checked=${todasDe(g.lista)} onClick=${(e) => e.stopPropagation()} onChange=${() => marcarGrupo(g.lista)} aria-label=${`Seleccionar todas las de ${nombreDe(g.k)}`} />
           <b>${nombreDe(g.k)}</b>${lapiz(g.k)}<span class="num ap-n">${g.lista.length}</span>
           ${av.total > 0 && html`<span class="ap-barra" title=${`${av.hechas} de ${av.total} terminadas`}><i style=${`width:${pct}%`}></i></span><small class="tenue">${pct}%</small>`}
-          ${sf ? html`<small class="ap-sf">${sf} sin fecha</small>` : null}</summary>
+          ${sf ? html`<small class="ap-sf">${sf} sin fecha</small>` : null}
+          ${rg && html`<small class="tenue num">${textoRangoFase(rg)}</small>`}${nf ? html`<small class="ap-fuera">${nf} fuera de fechas</small>` : null}</summary>
         <ul class="ca-lista">${orden(g.lista).map((a) => html`<li key=${a.id} class=${'ap-fila' + (sel.has(a.id) ? ' sel' : '')} ...${editando === a.id ? {} : arrastrable(a)}>
           <input type="checkbox" class="ap-check" checked=${sel.has(a.id)} onChange=${() => marcar(a.id)} aria-label=${`Seleccionar «${a.titulo}»`} />
           ${editando === a.id
@@ -238,7 +242,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
             : html`<button class="ap-abrir" onClick=${() => ctx.abrir(a.id)}>
               ${agrupar !== 'estatus' ? html`<${Anillo} estatus=${estatusVisible(a)} />` : null}
               <span class="cl-t">${a.titulo}</span>${extra(a) && html`<span class="ap-chip">${extra(a)}</span>`}
-              ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}</button>
+              ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}${a.estatus !== 'hecho' && fueraDeFase(a) && html`<span class="ap-fuera" title=${fueraDeFase(a)}>Fuera de la fase</span>`}</button>
               <button class="ap-lapiz" title="Cambiar el nombre aquí mismo" aria-label=${`Cambiar el nombre de «${a.titulo}»`} onClick=${() => setEditando(a.id)}>${I('editar')}</button>`}
         </li>`)}</ul>
         ${altaRapida(g.k)}

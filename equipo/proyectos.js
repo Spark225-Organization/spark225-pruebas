@@ -1,15 +1,15 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612022350';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612031000';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612022350';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612022350';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612022350';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612022350';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612022350';
-import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612022350';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612022350';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612031000';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612031000';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612031000';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612031000';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612031000';
+import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612031000';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612031000';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -152,19 +152,24 @@ export function DetalleProyecto({ id, ctx }) {
           <span class="pp-cli">${c?.nombre || 'Sin cliente'}${programa ? html` · <a href=${'#/proyecto/' + programa.id}>${programa.nombre}</a>` : ''}</span>
           <h1>${p.nombre}</h1>
           <div class="fc-meta"><${ChipSalud} s=${s.salud} razones=${s.razones} /><span class="pp-fase">${FASE[p.fase || 'en_curso']}</span>${p.esperaCliente ? html`<span class="pp-fase ambar">Esperando cliente</span>` : null}${p.archivado || p.cancelado ? html`<span class="pp-fase ambar">${etiquetaEstado('proyecto', p)}${p.cancelado?.motivo ? ': ' + p.cancelado.motivo : ''}</span>` : null}
-            <${ElegirResponsable} tipo="proyecto" obj=${p} ctx=${ctx} /></div>
+</div>
         </div>
       </div>
-      <div class="ca-acc">
+    </header>
+    <div class="pr-barra">
+      <div class="pr-barra-i">
         ${tipoProyecto(p, db) === 'internos' ? html`<a class="btn" href="#/proyectos">${I('flecha')}Iniciativas</a>`
           : tipoProyecto(p, db) === 'preventa' ? html`<a class="btn" href="#/pipeline">${I('flecha')}Pipeline</a>`
           : c ? html`<a class="btn" href=${'#/cliente/' + c.id}>${I('flecha')}${c.nombre}</a>` : null}
         <${MenuEstado} tipo="proyecto" obj=${p} ctx=${ctx} />
+        <${ElegirResponsable} tipo="proyecto" obj=${p} ctx=${ctx} />
+      </div>
+      <div class="pr-barra-d">
         ${p.drive && html`<a class="btn" href=${p.drive} target="_blank" rel="noopener">${I('drive')}Drive</a>`}
         ${p.notion && html`<a class="btn" href=${p.notion} target="_blank" rel="noopener">${I('externo')}Editar en Notion</a>`}
         <button class="btn prim" onClick=${() => ctx.crear('tarea', { cliente: p.cliente, proyecto: p.id })}>${I('mas')}Tarea</button>
       </div>
-    </header>
+    </div>
 
     ${(() => { const pf = tareasPorFechar(p); if (!pf.length) return null;
       const puede = puedeFecharPlan(p, yo), fd = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
@@ -172,19 +177,24 @@ export function DetalleProyecto({ id, ctx }) {
         <span>El proyecto arrancó el ${fd(p.fechaArranque)}: cada una toma su Día del plan desde esa fecha (${pf.slice(0, 3).map((a) => `D+${a.diaPlan} → ${fd(sumarDias(p.fechaArranque, Number(a.diaPlan)))}`).join(' · ')}${pf.length > 3 ? '…' : ''}).</span></div>
         ${puede ? html`<button class="btn prim chico" onClick=${() => { if (!confirm(`¿Poner fecha a ${pf.length} ${pf.length === 1 ? 'tarea' : 'tareas'}? También se actualiza en Notion.`)) return; const r = fecharPorPlan(p.id, yo); ctx.toast(r.ok ? `Listo: ${r.n} ${r.n === 1 ? 'tarea con fecha' : 'tareas con fecha'}` : r.motivo); }}>Poner fechas del plan</button>`
           : html`<small class="tenue">Las pone el Administrador o el responsable del proyecto.</small>`}</section>`; })()}
-    <div class="pp-resumen">
-      <section class=${'ca-panel pp-salud sp-' + s.salud}>
-        <h3>Salud <${Info} t=${T_SALUD()} /></h3>
-        <p class="pp-salud-t"><${ChipSalud} s=${s.salud} /></p>
-        <ul>${s.razones.map((x) => html`<li key=${x}>${x}</li>`)}</ul>
-        <dl class="num"><div><dt>Vivas</dt><dd>${s.vivas}</dd></div><div><dt>Vencidas</dt><dd class=${s.vencidas ? 'rojo' : ''}>${s.vencidas}</dd></div><div><dt>Días sin señal</dt><dd>${s.dias ?? '—'}</dd></div></dl>
+    <div class="pr-res">
+      <section class=${'pr-pulso sp-' + s.salud}>
+        <div class="pr-pulso-s"><span class="pr-et">Salud <${Info} t=${T_SALUD()} /></span><${ChipSalud} s=${s.salud} />${s.razones.length ? html`<small>${s.razones.join(' · ')}</small>` : null}</div>
+        <dl class="pr-cifras num"><div><dt>Tareas vivas</dt><dd>${s.vivas}</dd></div><div><dt>Vencidas</dt><dd class=${s.vencidas ? 'rojo' : ''}>${s.vencidas}</dd></div><div><dt>Días sin señal</dt><dd>${s.dias ?? '—'}</dd></div></dl>
+        ${p.proximoHito && html`<div class="pr-hito"><span class="pr-et">${I('bandera')}Próximo hito${p.fechaProximoHito ? html` · <b class=${p.fechaProximoHito < hoy ? 'rojo' : ''}>${fmt(p.fechaProximoHito)}</b>` : ' · sin fecha'}</span><${Leer} t=${p.proximoHito} lineas=${2} /></div>`}
       </section>
-      ${tarjeta('Decisión requerida', p.decision, null, 'pp-alerta')}
-      ${tarjeta('Bloqueo principal', p.bloqueo, null, 'pp-alerta')}
-      ${tarjeta('Próximo hito', p.proximoHito, p.fechaProximoHito && fmt(p.fechaProximoHito))}
-      ${tarjeta('Objetivo', p.objetivo)}
-      ${tarjeta('Actualización ejecutiva', p.actualizacion, p.fechaActualizacion && fmt(p.fechaActualizacion))}
-      ${tarjeta('KPI de éxito', p.kpiExito, p.resultado && `Actual: ${p.resultado}`)}
+      ${(p.decision || p.bloqueo) && html`<section class="pr-alertas">
+        ${p.decision && html`<article class="pr-alerta"><span class="pr-et">${I('alerta')}Decisión requerida</span><${Leer} t=${p.decision} lineas=${3} /></article>`}
+        ${p.bloqueo && html`<article class="pr-alerta bloqueo"><span class="pr-et">${I('candado')}Bloqueo principal</span><${Leer} t=${p.bloqueo} lineas=${3} /></article>`}
+      </section>`}
+      ${(p.objetivo || p.kpiExito || p.actualizacion) && html`<div class="pr-dos">
+        ${(p.objetivo || p.kpiExito) && html`<section class="pr-caja">
+          ${p.objetivo && html`<span class="pr-et">Objetivo</span><${Leer} t=${p.objetivo} lineas=${3} />`}
+          ${p.kpiExito && html`<span class="pr-et">KPI de éxito</span><${Leer} t=${p.kpiExito} lineas=${3} />`}
+          ${p.resultado && html`<span class="pr-et">Resultado actual</span><${Leer} t=${p.resultado} lineas=${3} />`}
+        </section>`}
+        ${p.actualizacion && html`<section class="pr-caja"><span class="pr-et">Actualización ejecutiva${p.fechaActualizacion ? html` · ${fmt(p.fechaActualizacion)}` : ''}</span><${Leer} t=${p.actualizacion} lineas=${6} /></section>`}
+      </div>`}
     </div>
 
     <div class="segmentado fm-tabs" role="tablist">${tabs.map(([k, t, n]) => html`<button key=${k} role="tab" aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}<span class="num pp-n">${n}</span></button>`)}</div>
@@ -211,4 +221,12 @@ export function DetalleProyecto({ id, ctx }) {
 
     ${p.deNotion && html`<p class="ca-nota">Los datos del proyecto y los riesgos vienen de Notion y se actualizan cada 15 minutos. Las tareas se editan aquí.</p>`}
   </div>`;
+}
+
+// Texto largo de Notion: se ven unas líneas y «Ver más» abre el resto (2 dic).
+function Leer({ t, lineas = 3 }) {
+  const [abierto, setAbierto] = useState(false);
+  const largo = (t || '').length > lineas * 90;
+  return html`<div class="pr-leer"><p class=${abierto || !largo ? '' : 'corto'} style=${`--l:${lineas}`}>${t}</p>
+    ${largo && html`<button class="enlace pr-mas" onClick=${() => setAbierto(!abierto)}>${abierto ? 'Ver menos' : 'Ver más'}</button>`}</div>`;
 }

@@ -3,12 +3,12 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612022350';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan } from './store.js?v=202612022350';
-import { colaborador } from './nube.js?v=202612022350';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612022350';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612022350';
-import { TarjetaBase } from './vistas-notion.js?v=202612022350';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031000';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan } from './store.js?v=202612031000';
+import { colaborador } from './nube.js?v=202612031000';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612031000';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031000';
+import { TarjetaBase } from './vistas-notion.js?v=202612031000';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';

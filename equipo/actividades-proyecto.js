@@ -3,12 +3,12 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031000';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan } from './store.js?v=202612031000';
-import { colaborador } from './nube.js?v=202612031000';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612031000';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031000';
-import { TarjetaBase } from './vistas-notion.js?v=202612031000';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031030';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas } from './store.js?v=202612031030';
+import { colaborador } from './nube.js?v=202612031030';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612031030';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031030';
+import { TarjetaBase } from './vistas-notion.js?v=202612031030';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -46,6 +46,10 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const [prio, setPrio] = useState('');
   const [ordenT, setOrdenT] = useState(guardado.orden || 'vencimiento');
   const [sobre, setSobre] = useState(null);
+  // Selección para acciones en bloque, renombrar en la fila y alta rápida dentro de cada grupo (2 dic).
+  const [sel, setSel] = useState(() => new Set());
+  const [editando, setEditando] = useState(null);
+  const [nueva, setNueva] = useState({});
   const guardar = (c) => guardarPrefs(yo, { actProyecto: { ...(prefsDe(yo).actProyecto || {}), ...c } });
   const elegirAgrupar = (v) => { setAgrupar(v); guardar({ agrupar: v }); };
   // Kanban por defecto con los estados de Master Tasks (spec 2 dic); se puede cambiar con «Ver por».
@@ -144,6 +148,43 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   };
   const lapiz = (k) => renombrable(k) && html`<button class="ap-renom" title="Cambiar el nombre en todos los proyectos" aria-label=${`Cambiar el nombre de ${k}`} onClick=${(e) => renombrar(k, e)}>${I('editar')}</button>`;
 
+  const marcar = (id) => setSel((x) => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const renombrarTarea = (a, t) => { setEditando(null); const v = (t || '').trim(); if (v && v !== a.titulo) { actualizar(a.id, { titulo: v }, yo); ctx.toast('Nombre cambiado'); } };
+  // Alta rápida: la tarea nace dentro del grupo (fase, frente, estatus, persona o prioridad), en este proyecto y sin fecha.
+  const crearEn = (k, titulo) => {
+    const t = (titulo || '').trim(); if (!t) return;
+    const campo = CAMPO[agrupar], v = valorDe(k);
+    const extra = { titulo: t, cliente: p.cliente, proyecto: p.id, sinFecha: true, prioridad: agrupar === 'prioridad' ? v : 'media' };
+    if (agrupar === 'fase' || agrupar === 'frente') extra[campo] = v;
+    if (agrupar === 'fase' && !v) extra.fasePlan = null;
+    if (agrupar === 'estatus' && v) extra.estatus = v;
+    const a = crear(nuevaVacia(agrupar === 'persona' && v ? v : yo, extra), yo);
+    setNueva((x) => ({ ...x, [k || '_']: '' }));
+    ctx.toast(`Tarea creada en ${nombreDe(k)}`);
+    return a;
+  };
+  const altaRapida = (k) => html`<form class="ap-alta" onSubmit=${(e) => { e.preventDefault(); crearEn(k, nueva[k || '_']); }}>
+    ${I('mas')}<input class="control sutil" placeholder=${`Agregar tarea en ${nombreDe(k)}`} value=${nueva[k || '_'] || ''} onInput=${(e) => setNueva((x) => ({ ...x, [k || '_']: e.target.value }))} aria-label=${`Agregar tarea en ${nombreDe(k)}`} />
+    ${(nueva[k || '_'] || '').trim() && html`<button class="btn chico prim">Agregar</button>`}</form>`;
+  // Barra de acciones en bloque.
+  const elegidas = tareas.filter((a) => sel.has(a.id));
+  const enBloque = (f, msj) => { elegidas.forEach(f); ctx.toast(msj); };
+  const bloque = elegidas.length > 0 && html`<div class="ap-bloque" role="toolbar" aria-label="Acciones con las tareas seleccionadas">
+    <b>${elegidas.length} ${elegidas.length === 1 ? 'seleccionada' : 'seleccionadas'}</b>
+    ${conPlan && html`<select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; enBloque((a) => actualizar(a.id, { fasePlan: v === '-' ? null : v }, yo), `Movidas a ${v === '-' ? 'Sin fase' : v}`); e.target.value = ''; }}>
+      <option value="">Mover a fase…</option>${opcionesPlan().fases.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}<option value="-">Sin fase</option></select>`}
+    <select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; enBloque((a) => actualizar(a.id, { responsable: v, colaboradores: (a.colaboradores || []).filter((x) => x !== v) }, yo), `Asignadas a ${per(v)?.corto}`); e.target.value = ''; }}>
+      <option value="">Asignar a…</option>${personasUnicas(yo).map((x) => html`<option key=${x.id} value=${x.id}>${x.corto}</option>`)}</select>
+    <select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; let fallo = 0; elegidas.forEach((a) => { const r = cambiarEstatus(a.id, v, yo); if (!r.ok) fallo++; }); ctx.toast(fallo ? `${fallo} no se pudieron cambiar (En pausa pide motivo: hazlo una por una)` : 'Estatus cambiado'); e.target.value = ''; }}>
+      <option value="">Estatus…</option>${ESTATUS.filter((x) => x.id !== 'bloqueado').map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>
+    <select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; enBloque((a) => actualizar(a.id, { prioridad: v === '-' ? null : v }, yo), 'Prioridad cambiada'); e.target.value = ''; }}>
+      <option value="">Prioridad…</option>${PRIORIDADES.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}<option value="-">Sin prioridad</option></select>
+    <button class="btn chico peligro" onClick=${() => { if (!confirm(`¿Mandar ${elegidas.length} ${elegidas.length === 1 ? 'tarea' : 'tareas'} a la papelera? Se pueden recuperar desde la papelera, y en Notion quedan archivadas.`)) return; const ids = elegidas.map((a) => a.id); ids.forEach((id) => archivar(id, yo)); setSel(new Set()); ctx.toast(`${ids.length} ${ids.length === 1 ? 'tarea enviada' : 'tareas enviadas'} a la papelera`); }}>${I('basura')}Papelera</button>
+    <button class="enlace" onClick=${() => setSel(new Set())}>Quitar selección</button>
+  </div>`;
+  const todasDe = (l) => l.every((a) => sel.has(a.id));
+  const marcarGrupo = (l) => setSel((x) => { const n = new Set(x); const todas = l.every((a) => n.has(a.id)); l.forEach((a) => (todas ? n.delete(a.id) : n.add(a.id))); return n; });
+
   let cuerpo;
   if (!visibles.length) cuerpo = vacio;
   else if (modo === 'tablero') {
@@ -156,6 +197,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
       <h3><span class="vn-col-t">${nombreDe(c.k)}</span><span class="num">${c.lista.length}</span>${lapiz(c.k)}</h3>
       <div class="pc-lista">${c.lista.length ? c.lista.map((a) => html`<div key=${a.id} class="ap-arr" ...${arrastrable(a)}><${TarjetaBase} color=${a.estatus === 'hecho' ? 'var(--verde)' : a.prioridad === 'alta' ? 'var(--chispa)' : null} arriba=${extra(a)} titulo=${a.titulo} onClick=${() => ctx.abrir(a.id)}
         abajo=${html`<${Avatar} p=${per(a.responsable)} /><span>${per(a.responsable)?.corto || 'Sin responsable'}</span>${fechaDe(a)}`} /></div>`) : html`<div class="pc-vacia">Arrastra tareas aquí</div>`}</div>
+      ${altaRapida(c.k)}
     </section>`)}</div>`;
   } else {
     const muchas = visibles.length > 60;
@@ -164,16 +206,24 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
       const sf = g.lista.filter((a) => a.estatus !== 'hecho' && a.sinFecha).length;
       return html`<details key=${g.k || 'sin'} class=${'ap-grupo' + (sobre === g.k ? ' sobre' : '')} open=${!muchas || i === 0 || !!fase} ...${zona(g.k)}>
         <summary>${agrupar === 'estatus' ? html`<${Anillo} estatus=${g.k} />` : agrupar === 'persona' && g.k ? html`<${Avatar} p=${per(g.k)} />` : null}
+          <input type="checkbox" class="ap-check" checked=${todasDe(g.lista)} onClick=${(e) => e.stopPropagation()} onChange=${() => marcarGrupo(g.lista)} aria-label=${`Seleccionar todas las de ${nombreDe(g.k)}`} />
           <b>${nombreDe(g.k)}</b>${lapiz(g.k)}<span class="num ap-n">${g.lista.length}</span>
           ${av.total > 0 && html`<span class="ap-barra" title=${`${av.hechas} de ${av.total} terminadas`}><i style=${`width:${pct}%`}></i></span><small class="tenue">${pct}%</small>`}
           ${sf ? html`<small class="ap-sf">${sf} sin fecha</small>` : null}</summary>
-        <ul class="ca-lista">${orden(g.lista).map((a) => html`<li key=${a.id} ...${arrastrable(a)}><button onClick=${() => ctx.abrir(a.id)}>
-          ${agrupar !== 'estatus' ? html`<${Anillo} estatus=${estatusVisible(a)} />` : null}
-          <span class="cl-t">${a.titulo}</span>${extra(a) && html`<span class="ap-chip">${extra(a)}</span>`}
-          ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}</button></li>`)}</ul>
+        <ul class="ca-lista">${orden(g.lista).map((a) => html`<li key=${a.id} class=${'ap-fila' + (sel.has(a.id) ? ' sel' : '')} ...${editando === a.id ? {} : arrastrable(a)}>
+          <input type="checkbox" class="ap-check" checked=${sel.has(a.id)} onChange=${() => marcar(a.id)} aria-label=${`Seleccionar «${a.titulo}»`} />
+          ${editando === a.id
+            ? html`<input class="control ap-renombrar" value=${a.titulo} autofocus onKeyDown=${(e) => { if (e.key === 'Enter') renombrarTarea(a, e.target.value); if (e.key === 'Escape') setEditando(null); }} onBlur=${(e) => renombrarTarea(a, e.target.value)} aria-label="Nuevo nombre de la tarea" />`
+            : html`<button class="ap-abrir" onClick=${() => ctx.abrir(a.id)}>
+              ${agrupar !== 'estatus' ? html`<${Anillo} estatus=${estatusVisible(a)} />` : null}
+              <span class="cl-t">${a.titulo}</span>${extra(a) && html`<span class="ap-chip">${extra(a)}</span>`}
+              ${a.prioridad && html`<span class=${'pri-txt pri-' + a.prioridad}>${PRI[a.prioridad]}</span>`}<${Avatar} p=${per(a.responsable)} />${fechaDe(a)}</button>
+              <button class="ap-lapiz" title="Cambiar el nombre aquí mismo" aria-label=${`Cambiar el nombre de «${a.titulo}»`} onClick=${() => setEditando(a.id)}>${I('editar')}</button>`}
+        </li>`)}</ul>
+        ${altaRapida(g.k)}
       </details>`;
     });
   }
 
-  return html`<div class="ap">${ruta}${barra}${cuerpo}</div>`;
+  return html`<div class="ap">${ruta}${barra}${cuerpo}${bloque}</div>`;
 }

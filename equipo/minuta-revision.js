@@ -3,9 +3,9 @@
 // Modificar (responsable, cliente/proyecto, fecha y prioridad) · Descartar (no se crea tarea).
 // «Guardar borrador» permite revisar en varias sesiones; «Crear N tareas y archivar minuta» la cierra.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612031030';
-import { PRIORIDADES } from './datos.js?v=202612031030';
-import { revisorDe, puedeRevisar, avanceRevision, decidirAcuerdo, archivarMinuta, organizadorDe, personasUnicas, minutaPrivada } from './store.js?v=202612031030';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612031040';
+import { PRIORIDADES } from './datos.js?v=202612031040';
+import { revisorDe, puedeRevisar, avanceRevision, decidirAcuerdo, archivarMinuta, organizadorDe, personasUnicas, minutaPrivada } from './store.js?v=202612031040';
 
 const OPCIONES = [['aceptar', 'Aceptar'], ['reformular', 'Reformular'], ['modificar', 'Modificar'], ['descartar', 'Descartar']];
 

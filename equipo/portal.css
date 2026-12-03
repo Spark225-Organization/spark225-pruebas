@@ -787,3 +787,6 @@
 .ap-bloque b { font-size: 13px; margin-right: 4px; }
 .ap-bloque .btn .i { width: 14px; height: 14px; }
 @media (max-width: 640px) { .ap-lapiz { opacity: 1; } }
+.ca-lista .ap-fila > .ap-lapiz { width: auto; display: inline-grid; place-items: center; }
+.ca-lista .ap-fila > .ap-abrir { width: auto; flex: 1; }
+.ap-fila .cl-f { white-space: nowrap; }

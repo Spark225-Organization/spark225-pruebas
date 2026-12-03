@@ -3,15 +3,15 @@
 // Panel «Mis reportes directos» para quien tiene gente a cargo en la base Team.
 // Tablero de área: equipo, KPIs del área y por persona, desempeño por cuenta, orgánico, tareas, acciones por cerrar y recursos.
 // Un bloque sin datos dice «no aplica» o «sin datos»; nunca un 0 % engañoso.
-import { reglas } from './store.js?v=202612040110';
-import { Composicion } from './bloques.js?v=202612040110';
+import { reglas } from './store.js?v=202612040230';
+import { Composicion } from './bloques.js?v=202612040230';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612040110';
-import { hoyISO, sumarDias } from './datos.js?v=202612040110';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612040230';
+import { hoyISO, sumarDias } from './datos.js?v=202612040230';
 import { vigentes, visiblePara, participa, esAdmin, mismaPersona, evaluarEntrega, guardarPrefs, equipoDe, scorecardDe, areasDePersona, configEquipo,
-  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612040110';
-import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612040110';
-import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612040110';
+  reportesDirectos, miembrosArea, porRevisar, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612040230';
+import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612040230';
+import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612040230';
 
 const fmtFecha = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : null);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };

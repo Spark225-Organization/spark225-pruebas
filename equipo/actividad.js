@@ -1,10 +1,11 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040110';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612040110';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040110';
-import { colaborador } from './nube.js?v=202612040110';
-import { LoQueNecesita } from './necesita.js?v=202612040110';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040230';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612040230';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040230';
+import { colaborador } from './nube.js?v=202612040230';
+import { LoQueNecesita } from './necesita.js?v=202612040230';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612040230';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -104,7 +105,9 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
       toast(r.pendiente ? 'Enviado a aprobación de tu manager' : 'Guardado'); cerrar();
     });
     if (cambios.fecha) return pedirMotivo((m) => { actualizar(b.id, cambios, yo, m); toast('Guardado'); cerrar(); });
-    actualizar(b.id, cambios, yo); toast('Guardado'); cerrar();
+    const aAprobar = cambios.estatus === 'hecho' && requiereAprobacion(b, yo);
+    actualizar(b.id, cambios, yo);
+    toast(aAprobar ? `Enviada a aprobación de ${db.personas.find((p) => p.id === b.aprobador)?.corto || 'quien aprueba'}` : 'Guardado'); cerrar();
   }
 
   const dias = [0, 1, 2, 3, 4].map((n) => sumarDias(hoy, n));
@@ -133,6 +136,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
             onInput=${(e) => set('titulo', e.target.value)} aria-label="Nombre de la tarea"></textarea>
           <span class="ct-lapiz" aria-hidden="true">${I('editar')}</span></label>
         ${aCargo}
+        <${Raci} b=${b} set=${set} db=${db} yo=${yo} />
         <div class="cajon-resumen">
           <span class="cr-dato">${I('semana')}${b.sinFecha ? 'Sin fecha' : fechaCorta(b.fecha)}</span>
           ${b.fasePlan && html`<span class="cr-dato">${I('columnas')}${b.fasePlan}</span>`}
@@ -140,6 +144,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
       </div>
 
       <div class="cajon-cuerpo">
+        ${!esNueva && html`<${AvisoAprobacion} a=${original} db=${db} yo=${yo} toast=${toast} cerrar=${cerrar} />`}
 
         <div class="estatus-fila" role="radiogroup" aria-label="Estatus">
           ${ESTATUS.map((s) => html`<button key=${s.id} role="radio" aria-checked=${b.estatus === s.id} title=${s.nombre}

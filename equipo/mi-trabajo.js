@@ -1,11 +1,11 @@
 // Mi página › Mi trabajo (spec 28 nov · Fase 3). Solo tareas donde estás en «R- Responsable / Ejecutor».
 // Orden fijo Cliente › Proyecto; arriba lo vencido y «Por decidir». Lista o Kanban; todo se guarda en Notion.
-import { reglas, teEsperan } from './store.js?v=202612040110';
+import { reglas, teEsperan, porAprobar } from './store.js?v=202612040230';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612040110';
-import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612040110';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612040230';
+import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612040230';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, semaforoCliente, SEMAFORO, porDecidir, diasTarde, vecesReprogramada,
-  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612040110';
+  reprogramacionPendiente, reprogramar, resolverReprogramacion, aprobacionesDe, esManager, managerDe, ponerEnEspera, descartar, cambiarEstatus } from './store.js?v=202612040230';
 
 const PRI = { alta: { n: 'Alta', o: 0 }, media: { n: 'Media', o: 1 }, baja: { n: 'Baja', o: 2 } };
 const COLS = [
@@ -93,6 +93,15 @@ export function MiTrabajo({ ctx }) {
             <button class="btn chico peligro" onClick=${() => setHoja({ tipo: 'descartar', a })}>Descartar</button>
           </span></li>`; })}</ul>
     </section>`}
+
+    ${(() => { // «Por aprobar» (4 dic, RACI): tareas que otros terminaron y esperan tu aprobación.
+      const l = porAprobar(yo); if (!l.length) return null;
+      const per = (id) => db.personas.find((p) => p.id === id)?.corto || '';
+      return html`<section class="mt-esperan mt-aprobar" aria-label="Por aprobar">
+        <h3>${I('check')}Por aprobar <span class="num">${l.length}</span></h3>
+        <ul>${l.map((a) => html`<li key=${a.id}><button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${a.titulo}</b>
+          <small>${per(a.aprobacion?.pidio || a.responsable)} la terminó · ábrela para aprobarla o regresarla</small></button></li>`)}</ul>
+      </section>`; })()}
 
     ${(() => { // «Te están esperando» (3 dic): tareas de otros detenidas por las tuyas e insumos que te piden.
       const { tareas, insumos } = teEsperan(yo); const n = tareas.length + insumos.length;

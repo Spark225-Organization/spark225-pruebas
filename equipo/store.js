@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612040110';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612040230';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -161,6 +161,42 @@ export function creariaCiclo(id, dep) {
   }
   return false;
 }
+// ---------- RACI (4 dic): A aprueba (una persona), C consultados, I informados ----------
+// Con Aprobador, la tarea no se termina sola: pasa a «En revisión» hasta que el Aprobador la aprueba.
+export const requiereAprobacion = (a, uId) => !!a?.aprobador && a.aprobador !== uId && a.aprobacion?.estado !== 'aprobada';
+export const esperaAprobacion = (a) => !!a?.aprobador && a.estatus === 'esperando' && a.aprobacion?.estado === 'pendiente';
+export function porAprobar(uId) {
+  return estado.actividades.filter((x) => !x.archivada && !x.borrado && x.aprobador === uId && esperaAprobacion(x));
+}
+export function aprobarTarea(id, uId, comentario) {
+  const a = act(id); if (!a) return { ok: false, motivo: 'No encontré la tarea.' };
+  if (a.aprobador !== uId && !esAdmin(uId)) return { ok: false, motivo: 'Solo el Aprobador la aprueba.' };
+  a.aprobacion = { estado: 'aprobada', por: uId, cuando: ahora(), comentario: comentario || null };
+  log(a, uId, 'la aprobó', comentario);
+  if (a.responsable && a.responsable !== uId) avisar(a.responsable, `${persona(uId)?.corto} aprobó «${a.titulo}». Quedó terminada.`, a.id, 'aprobacion');
+  actualizar(id, { estatus: 'hecho' }, uId);
+  return { ok: true };
+}
+export function regresarTarea(id, uId, comentario) {
+  const a = act(id); if (!a) return { ok: false, motivo: 'No encontré la tarea.' };
+  if (a.aprobador !== uId && !esAdmin(uId)) return { ok: false, motivo: 'Solo el Aprobador la regresa.' };
+  if (!(comentario || '').trim()) return { ok: false, motivo: 'Escribe qué falta para aprobarla.' };
+  a.aprobacion = { estado: 'regresada', por: uId, cuando: ahora(), comentario: comentario.trim() };
+  log(a, uId, 'la regresó sin aprobar', comentario.trim());
+  if (a.responsable && a.responsable !== uId) avisar(a.responsable, `${persona(uId)?.corto} regresó «${a.titulo}»: ${comentario.trim()}`, a.id, 'aprobacion');
+  actualizar(id, { estatus: 'en_curso' }, uId);
+  return { ok: true };
+}
+function avisarRaci(a, antes, uId) {
+  const nuevos = (campo) => (a[campo] || []).filter((p) => !(antes?.[campo] || []).includes(p));
+  if (a.aprobador && a.aprobador !== antes?.aprobador) {
+    log(a, uId, `puso a ${persona(a.aprobador)?.corto} como Aprobador`);
+    if (a.aprobador !== uId) avisar(a.aprobador, `${persona(uId)?.corto} te puso como Aprobador de «${a.titulo}». Te llegará cuando esté lista para aprobar.`, a.id, 'raci');
+  }
+  nuevos('consultados').forEach((p) => { if (p !== uId) avisar(p, `Te van a consultar en «${a.titulo}» (${persona(uId)?.corto} te puso en Consultados).`, a.id, 'raci'); });
+  if (a.raciValidado && !antes?.raciValidado) log(a, uId, 'validó el RACI');
+}
+
 export const insumosPendientes = (a) => (a?.insumos || []).filter((n) => !n.recibido);
 // Lo que otros esperan de mí: tareas suyas detenidas por las mías e insumos que me piden.
 export function teEsperan(uId) {
@@ -239,6 +275,7 @@ export function crear(borrador, uId) {
   if (a.responsable !== uId) avisar(a.responsable, `${persona(uId)?.corto} te asignó «${a.titulo}».`, a.id, 'asignacion');
   avisarEtiquetas(a, null, uId);
   if (a.insumos?.length) avisarInsumos(a, [], uId);
+  if (a.aprobador || a.consultados?.length) avisarRaci(a, null, uId);
   estado.actividades = [...estado.actividades, a];
   guardar();
   return a;
@@ -247,6 +284,13 @@ export function crear(borrador, uId) {
 // Guarda cambios de edición. Si cambia la fecha límite, exige motivo (se valida en la interfaz).
 export function actualizar(id, cambios, uId, motivoFecha) {
   const a = act(id); if (!a) return;
+  // RACI: con Aprobador, «Terminada» pasa a «En revisión» y espera su aprobación.
+  if (cambios.estatus === 'hecho' && a.estatus !== 'hecho' && requiereAprobacion({ ...a, ...cambios }, uId)) {
+    cambios = { ...cambios, estatus: 'esperando', aprobacion: { estado: 'pendiente', pidio: uId, cuando: ahora() } };
+    const ap = cambios.aprobador !== undefined ? cambios.aprobador : a.aprobador;
+    avisar(ap, `${persona(uId)?.corto} terminó «${a.titulo}» y espera tu aprobación.`, a.id, 'aprobacion');
+    log(a, uId, `la mandó a aprobación de ${persona(ap)?.corto}`);
+  }
   const antes = { ...a };
   Object.assign(a, cambios);
   if (cambios.fecha && a.sinFecha) delete a.sinFecha; // ya tiene fecha compromiso
@@ -270,6 +314,7 @@ export function actualizar(id, cambios, uId, motivoFecha) {
     a.dependeDe = null; // todo vive en «dependencias»
   }
   if (cambios.insumos) avisarInsumos(a, antes.insumos || [], uId);
+  if (cambios.aprobador !== undefined || cambios.consultados || cambios.raciValidado !== undefined) avisarRaci(a, antes, uId);
   if (cambios.estatus && cambios.estatus !== antes.estatus) aplicarEstatus(a, antes.estatus, cambios.estatus, uId);
   estado.actividades = [...estado.actividades];
   guardar();
@@ -307,7 +352,9 @@ function aplicarEstatus(a, de, a_, uId) {
     if (a.asignadaPor && a.asignadaPor !== uId) avisar(a.asignadaPor, `${persona(uId)?.corto} cerró «${a.titulo}».`, a.id, 'cierre');
     if (a.repeticion && a.repeticion.tipo !== 'no') crearSiguiente(a, uId);
     avisarDesbloqueo(a, uId);
+    (a.informados || []).forEach((p) => { if (p !== uId) avisar(p, `Para tu información: «${a.titulo}» se terminó.`, a.id, 'raci'); });
   } else if (de === 'hecho') {
+    if (a.aprobacion) a.aprobacion = null; // si se reabre, la siguiente vez se vuelve a aprobar
     a.cerrada = null;
     if (a.cierreAuto) { a.entregaReal = null; a.cierreAuto = false; } // si la eligieron a mano, se respeta
   }
@@ -541,7 +588,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612040110';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612040230';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);

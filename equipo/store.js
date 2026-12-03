@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032035';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032150';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -38,7 +38,7 @@ function migrar(e) {
 function reparar(e) {
   const base = semilla();
   ['personas', 'clientes', 'proyectos', 'actividades', 'avisos', 'correos', 'minutas', 'eventos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = base[k]; });
-  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
+  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'medicos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
   ['personal', 'layouts', 'prefs'].forEach((k) => { if (!e[k] || typeof e[k] !== 'object') e[k] = {}; });
   if (!e.chat || !Array.isArray(e.chat.mensajes)) e.chat = base.chat;
   if (!e.personas.length) e.personas = base.personas;
@@ -47,7 +47,7 @@ function reparar(e) {
   const personas = new Set(e.personas.map((p) => p.id));
   e.actividades = e.actividades.filter((a) => a && a.id && typeof a.titulo === 'string').map((a) => ({
     colaboradores: [], checklist: [], enlaces: [], notas: '', historial: [], repeticion: { tipo: 'no', cada: 7 }, esfuerzo: 'S', estatus: 'pendiente', ...a,
-    cliente: clientes.has(a.cliente) ? a.cliente : 'interno',
+    cliente: !e.clientes.length || clientes.has(a.cliente) ? a.cliente : 'interno', // la cuenta de médico no recibe clientes: no se toca
     responsable: !a.responsable ? null : personas.has(a.responsable) ? a.responsable : e.personas[0].id, // sin nadie = «Por asignar» (3 dic)
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(a.fecha || '') ? a.fecha : hoyISO(),
   }));
@@ -453,7 +453,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032035';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032150';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -503,7 +503,9 @@ export async function conectarNube(perfil) {
   const y = perfil.id;
   const e = {
     version: 5, creado: hoyISO(), papeleraDias: 30, nube: true,
-    personas: perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes, suspendido, creado, bienvenida }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [], suspendido: !!suspendido, creado: creado || null, bienvenida: bienvenida || null })),
+    // El médico (cuenta más limitada) no sale en las listas del equipo; solo se ve a sí mismo como persona.
+    medicos: perfiles.filter((p) => p.permiso === 'medico').map(({ id, nombre, corto, puesto, color, foto }) => ({ id, nombre, corto, puesto, color, foto: foto || null, permiso: 'medico' })),
+    personas: perfiles.filter((p) => p.permiso !== 'pendiente' && (p.permiso !== 'medico' || p.id === y)).map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes, suspendido, creado, bienvenida }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [], suspendido: !!suspendido, creado: creado || null, bienvenida: bienvenida || null })),
     pendientes: perfiles.filter((p) => p.permiso === 'pendiente'),
     clientes: por('clientes'), proyectos: por('proyectos'), actividades: por('actividades'), minutas: por('minutas').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')),
     avisos: por('avisos').sort((a, b) => b.cuando.localeCompare(a.cuando)), eventos: por('eventos').sort((a, b) => b.cuando.localeCompare(a.cuando)),
@@ -532,7 +534,8 @@ function detenerNube() {
   nube.activa = false; nube.yo = null; foto = new Map();
 }
 export function refrescarPersonas(perfiles) {
-  estado.personas = perfiles.filter((p) => p.permiso !== 'pendiente').map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes, suspendido, creado, bienvenida }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [], suspendido: !!suspendido, creado: creado || null, bienvenida: bienvenida || null }));
+  estado.medicos = perfiles.filter((p) => p.permiso === 'medico').map(({ id, nombre, corto, puesto, color, foto }) => ({ id, nombre, corto, puesto, color, foto: foto || null, permiso: 'medico' }));
+  estado.personas = perfiles.filter((p) => p.permiso !== 'pendiente' && (p.permiso !== 'medico' || p.id === nube.yo)).map(({ id, nombre, corto, puesto, permiso, color, email, foto, comparte_notion_de, poderes, suspendido, creado, bienvenida }) => ({ id, nombre, corto, puesto, permiso, color, email, foto: foto || null, espejoDe: comparte_notion_de || null, poderes: poderes || [], suspendido: !!suspendido, creado: creado || null, bienvenida: bienvenida || null }));
   estado.pendientes = perfiles.filter((p) => p.permiso === 'pendiente');
   oyentes.forEach((f) => f(estado));
 }
@@ -556,6 +559,12 @@ async function subirAhora() {
   for (const [k, s] of foto) {
     const [col, ...r] = k.split(':');
     if (!vistos.has(k) && !SIN_BORRADO.has(col) && !(col === 'equipo' && !equipoEditable(r.join(':')))) { const d = JSON.parse(s); filas.push({ coleccion: col, id: r.join(':'), datos: d, visible_para: visibleParaDoc(col, d), borrado: true, _k: k, _s: null }); }
+  }
+  // Cuenta de médico: solo sube lo que la base le permite (sus tareas, avisos y eventos); lo demás se ignora
+  // para que un cambio automático no bloquee el guardado de lo suyo.
+  if (estado.personas.find((p) => p.id === nube.yo)?.permiso === 'medico') {
+    const ok = (f) => !f.borrado && (f.coleccion === 'avisos' || f.coleccion === 'eventos' || (f.coleccion === 'actividades' && (f.datos.medicos || []).includes(nube.yo)));
+    filas.splice(0, filas.length, ...filas.filter(ok));
   }
   const aj = JSON.stringify(ajustesPropios());
   nube.pendientes = filas.length + (aj !== fotoAjustes ? 1 : 0);
@@ -1308,4 +1317,25 @@ export function organizarFases(pid, filas, quitar, uId) {
   evento(uId, `organizó las fases de ${p.nombre}`, { cliente: p.cliente });
   guardar();
   return { movidas };
+}
+
+// ---------- Cuenta de médico (3 dic): ve y marca solo las tareas donde lo pusieron como médico ----------
+export const medicos = () => estado.medicos || [];
+export function tareasMedico(uId) { return vigentes().filter((a) => (a.medicos || []).includes(uId)); }
+export function listoMedico(id, uId, listo) {
+  const a = act(id); if (!a) return;
+  a.medicoListo = { ...(a.medicoListo || {}), [uId]: listo ? ahora() : null };
+  log(a, uId, listo ? 'marcó como lista su parte (médico)' : 'reabrió su parte (médico)');
+  if (listo) [a.responsable, a.asignadaPor].filter((x, i, l) => x && x !== uId && l.indexOf(x) === i)
+    .forEach((p) => avisar(p, `${persona(uId)?.corto || 'El médico'} terminó su parte de «${a.titulo}».`, a.id, 'cierre'));
+  estado.actividades = [...estado.actividades];
+  guardar();
+}
+export function comentarMedico(id, uId, texto) {
+  const a = act(id); const t = (texto || '').trim(); if (!a || !t) return;
+  log(a, uId, 'dejó un comentario', t.slice(0, 600));
+  [a.responsable, a.asignadaPor].filter((x, i, l) => x && x !== uId && l.indexOf(x) === i)
+    .forEach((p) => avisar(p, `${persona(uId)?.corto || 'El médico'} comentó en «${a.titulo}»: ${t.slice(0, 120)}`, a.id, 'mencion'));
+  estado.actividades = [...estado.actividades];
+  guardar();
 }

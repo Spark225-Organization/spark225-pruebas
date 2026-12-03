@@ -1,9 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032035';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto } from './store.js?v=202612032035';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032035';
-import { colaborador } from './nube.js?v=202612032035';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032150';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos } from './store.js?v=202612032150';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032150';
+import { colaborador } from './nube.js?v=202612032150';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -196,6 +196,14 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
                   ${dentro && html`<span class="ac-x" aria-hidden="true">×</span>`}</button>`; })}</div>
               ${errores.responsable && html`<p class="ac-error">${errores.responsable}</p>`}
             </div></div>`; })()}
+
+        ${medicos().length > 0 && html`<div class="fila-ico" title="Médico">
+          ${I('salud')}
+          <div class="ac-caja"><p class="ac-ayuda">Médico <small>· solo ve esta tarea en su cuenta</small></p>
+            <div class="ac-chips">${medicos().map((m) => { const dentro = (b.medicos || []).includes(m.id);
+              return html`<button key=${m.id} class="per-op ac-op" aria-pressed=${dentro} onClick=${() => set('medicos', dentro ? (b.medicos || []).filter((x) => x !== m.id) : [...(b.medicos || []), m.id])}>
+                <${Avatar} p=${m} />${m.corto}${dentro && html`<span class="ac-x" aria-hidden="true">×</span>`}${dentro && b.medicoListo?.[m.id] ? html`<small class="tenue"> · listo</small>` : null}</button>`; })}</div></div>
+        </div>`}
 
         <div class="fila-ico arriba" title="Pasos">
           ${I('lista')}

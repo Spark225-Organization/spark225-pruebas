@@ -1,8 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031130';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031130';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031130';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031200';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031200';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031200';
+import { colaborador } from './nube.js?v=202612031200';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -100,6 +101,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
         </div>
         ${(errores.estatus || depAbierta) && html`<div class="aviso-dep">${I('cadena')}<span>${errores.estatus || depAbierta.titulo}</span></div>`}
         ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
+        ${!esNueva && html`<${DetalleTarea} a=${original} b=${b} set=${set} db=${db} />`}
         ${!esNueva && original.fecha && vecesReprogramada(original) >= 1 && managerDe(original.responsable) && html`<p class="aviso-repro">${I('alerta')}Ya se reprogramó ${vecesReprogramada(original)} ${vecesReprogramada(original) === 1 ? 'vez' : 'veces'}: si cambias la fecha, queda pendiente hasta que la apruebe el manager.</p>`}
 
         <div class="fila-ico" title="Cliente">
@@ -207,7 +209,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
             <input class="control sutil" placeholder="+ Pega un enlace de Drive" value=${nuevoEnlace} onInput=${(e) => setNuevoEnlace(e.target.value)}
               onKeyDown=${(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const u = nuevoEnlace.trim(); if (!/^https?:\/\//i.test(u)) return toast('Pega un enlace https://'); set('enlaces', [...b.enlaces, { id: uid(), titulo: u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), url: u }]); setNuevoEnlace(''); }} /></div></div>
           ${b.estatus === 'hecho' && html`<label class="campo"><span>Entrega real</span><input type="date" class="control" value=${b.entregaReal || ''} onInput=${(e) => set('entregaReal', e.target.value || null)} /></label>`}
-          <label class="campo"><span>Notas</span><textarea class="control" rows="3" placeholder="Escribe @nombre para avisarle" value=${b.notas} onInput=${(e) => set('notas', e.target.value)}></textarea></label>
+          ${esNueva && html`<label class="campo"><span>Descripción</span><textarea class="control" rows="3" placeholder="De qué trata la tarea. Escribe @nombre para avisarle" value=${b.notas} onInput=${(e) => set('notas', e.target.value)}></textarea></label>`}
           ${!esNueva && html`<div class="campo"><span>Historial</span><ul class="historial">${[...(original.historial || [])].reverse().map((h, i) => {
             const p = db.personas.find((x) => x.id === h.quien);
             return html`<li key=${i}><b>${p?.corto || '—'}</b> ${h.que}${h.motivo && html`<span class="motivo">${h.motivo}</span>`}<span class="cuando">${haceCuanto(h.cuando)}</span></li>`;
@@ -236,4 +238,54 @@ export function HojaMotivo({ cancelar, elegir }) {
       <div class="hoja-t">¿Por qué se mueve?</div>
       <div class="opciones-motivo">${MOTIVOS_FECHA.map((m) => html`<button key=${m} onClick=${() => elegir(m)}>${m}</button>`)}</div>
     </div>`;
+}
+
+// ---------- Detalle de la tarea (3 dic): de qué trata, datos del plan y el contenido de su página en Notion ----------
+const cacheNotion = new Map();
+function DetalleTarea({ a, b, set, db }) {
+  const [editar, setEditar] = useState(false);
+  const [notion, setNotion] = useState(() => cacheNotion.get(a.id) || null);
+  const [cargando, setCargando] = useState(false);
+  const [verTodo, setVerTodo] = useState(false);
+  useEffect(() => {
+    if (!a.notion || cacheNotion.has(a.id)) return;
+    setCargando(true);
+    colaborador('notion_detalle', { tarea: a.id }).then((r) => { const v = r?.ok ? r : { error: r?.error || 'No se pudo leer Notion.' }; cacheNotion.set(a.id, v); setNotion(v); })
+      .catch(() => setNotion({ error: 'No se pudo leer Notion.' })).finally(() => setCargando(false));
+  }, [a.id]);
+  const minuta = a.minuta && db.minutas.find((m) => m.id === a.minuta);
+  const datos = [
+    a.fasePlan && ['Fase', a.fasePlan], a.frente && ['Frente', a.frente], a.tipoActividad && ['Tipo', a.tipoActividad],
+    a.diaPlan !== null && a.diaPlan !== undefined && ['Día del plan', `D+${a.diaPlan}`], a.origen && ['Origen', a.origen],
+    minuta && ['Minuta', minuta.titulo], a.creada && ['Creada', haceCuanto(a.creada)],
+  ].filter(Boolean);
+  const bloques = notion?.bloques || [];
+  const muchos = bloques.length > 12;
+  const visibles = verTodo ? bloques : bloques.slice(0, 12);
+  const enlaceNotion = (a.enlaces || []).find((e) => e.id === 'notion')?.url || notion?.url;
+  return html`<section class="dt">
+    <div class="dt-cab"><span class="dt-et">De qué trata</span>
+      ${!editar && html`<button class="enlace" onClick=${() => setEditar(true)}>${b.notas ? 'Editar' : 'Agregar descripción'}</button>`}</div>
+    ${editar
+      ? html`<textarea class="control dt-edit" rows="5" autofocus placeholder="De qué trata, qué se entrega y cómo se sabe que está lista. Escribe @nombre para avisarle." value=${b.notas || ''} onInput=${(e) => set('notas', e.target.value)}></textarea>
+        <button class="enlace" onClick=${() => setEditar(false)}>Listo (se guarda con «Guardar»)</button>`
+      : b.notas ? html`<p class="dt-txt">${b.notas}</p>` : html`<p class="dt-vacio">Sin descripción.</p>`}
+    ${datos.length > 0 && html`<dl class="dt-datos">${datos.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`}
+    ${a.notion && html`<div class="dt-notion">
+      <div class="dt-cab"><span class="dt-et">En la página de Notion</span>${enlaceNotion && html`<a class="enlace" href=${enlaceNotion} target="_blank" rel="noopener">Abrir en Notion ${I('externo')}</a>`}</div>
+      ${cargando ? html`<p class="dt-vacio">Leyendo Notion…</p>`
+        : notion?.error ? html`<p class="dt-vacio">${notion.error}</p>`
+        : !bloques.length ? html`<p class="dt-vacio">La página no tiene contenido aparte de sus propiedades.</p>`
+        : html`<div class="dt-bloques">${visibles.map((x, i) => {
+            const pad = `--n:${x.n || 0}`;
+            if (x.t === 'divider') return html`<hr key=${i} />`;
+            if (/^heading/.test(x.t)) return html`<p key=${i} class="dt-h" style=${pad}>${x.x}</p>`;
+            if (x.t === 'to_do') return html`<p key=${i} class=${'dt-li dt-todo' + (x.hecho ? ' hecho' : '')} style=${pad}>${x.hecho ? '☑' : '☐'} ${x.x}</p>`;
+            if (x.t === 'bulleted_list_item' || x.t === 'numbered_list_item' || x.t === 'toggle') return html`<p key=${i} class="dt-li" style=${pad}>• ${x.x}</p>`;
+            if (x.t === 'callout' || x.t === 'quote') return html`<p key=${i} class="dt-nota" style=${pad}>${x.x}</p>`;
+            return html`<p key=${i} class="dt-p" style=${pad}>${x.x}</p>`;
+          })}
+          ${muchos && html`<button class="enlace" onClick=${() => setVerTodo(!verTodo)}>${verTodo ? 'Ver menos' : `Ver todo (${bloques.length})`}</button>`}</div>`}
+    </div>`}
+  </section>`;
 }

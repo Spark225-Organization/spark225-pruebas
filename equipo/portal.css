@@ -813,3 +813,23 @@
 .menu-crear .mc-aqui { background: color-mix(in srgb, var(--chispa) 10%, transparent); }
 .mc-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-txt b { font-weight: 600; }
+/* Detalle de la tarea (3 dic) */
+.dt { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; padding: 12px 14px; border-radius: 12px; background: var(--carbon); border: 1px solid var(--trazo); }
+.dt-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dt-et { font-size: 12px; font-weight: 600; color: var(--tinta-3); }
+.dt-txt { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+.dt-vacio { margin: 0; font-size: 13px; color: var(--tinta-3); }
+.dt-edit { width: 100%; }
+.dt-datos { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; }
+.dt-datos div { display: inline-flex; gap: 5px; align-items: baseline; padding: 3px 9px; border-radius: 999px; background: var(--grafito); font-size: 12px; }
+.dt-datos dt { color: var(--tinta-3); }
+.dt-datos dd { margin: 0; color: var(--tinta); }
+.dt-notion { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--trazo); }
+.dt-notion .enlace { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.dt-notion .enlace .i { width: 12px; height: 12px; }
+.dt-bloques { display: flex; flex-direction: column; gap: 4px; }
+.dt-bloques p { margin: 0; padding-left: calc(var(--n, 0) * 16px); font-size: 13.5px; line-height: 1.5; white-space: pre-line; }
+.dt-bloques .dt-h { font-weight: 600; margin-top: 6px; }
+.dt-bloques .dt-todo.hecho { color: var(--tinta-3); text-decoration: line-through; }
+.dt-bloques .dt-nota { padding: 6px 10px; border-radius: 8px; background: var(--grafito); }
+.dt-bloques hr { border: 0; border-top: 1px solid var(--trazo); margin: 4px 0; }

@@ -850,5 +850,5 @@
 
 /* Fecha de cierre en la tarea (3 dic) */
 .fc-cierre { align-items: center; gap: 10px; flex-wrap: wrap; }
-.fc-caja { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tinta-2, inherit); }
-.fc-cierre small { font-size: 12px; }
+.fc-caja { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--tinta-2, inherit); }
+.fc-cierre small { font-size: 12px; flex-basis: 100%; padding-left: 32px; }

@@ -2,9 +2,9 @@
 // El cambio lo hace la función «colaborador» y queda también en Notion (Fase en Master Proyectos, Etapa en Clients).
 // Archivar solo lo oculta en el Portal. La papelera manda la página de Notion a su papelera (se recupera 30 días).
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612031400';
-import { esAdmin, tienePoder } from './store.js?v=202612031400';
-import { colaborador } from './nube.js?v=202612031400';
+import { I, Avatar } from './ui.js?v=202612031410';
+import { esAdmin, tienePoder } from './store.js?v=202612031410';
+import { colaborador } from './nube.js?v=202612031410';
 
 const OPC = {
   proyecto: [

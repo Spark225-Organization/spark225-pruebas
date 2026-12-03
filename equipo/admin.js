@@ -2,15 +2,16 @@
 // Poderes aparte del puesto, que la base hace cumplir (tiene_poder + RLS). Todo lo que se haga con ellos
 // queda en la bitácora, que solo ven quienes tienen poderes y que nadie edita ni borra desde el Portal.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612032150';
-import { tienePoder, refrescarPersonas, reasignarTareas, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
+import { I, Avatar } from './ui.js?v=202612032245';
+import { tienePoder, refrescarPersonas, trabajoDe, vigentes, restaurar, borrarDefinitivo, masivoReasignar, masivoFecha, masivoArchivar,
   cambiarRevisor, archivarSinTareas, reabrirMinuta, porRevisar, revisorDe, avanceRevision, anuncioActual, anuncioVigente, publicarAnuncio, mantenimiento, ponerMantenimiento, mismaPersona, configEquipo, guardarConfigEquipo,
-  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612032150';
-import { hoyISO, sumarDias } from './datos.js?v=202612032150';
-import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612032150';
-import { EditorObjetivos } from './inicio-portal.js?v=202612032150';
-import { AREAS_PORTAL } from './portal-nav.js?v=202612032150';
-import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona, papeleraCuentas, colaborador } from './nube.js?v=202612032150';
+  uiActiva, uiBorrador, uiPublicado, normalizarUI, guardarBorradorUI, publicarUI, versionesUI, restaurarVersionUI, descartarBorradorUI, borradorPendiente, TEMA_BASE, composicionDe, REGLAS_BASE, REGLAS_INFO, DICCIONARIO } from './store.js?v=202612032245';
+import { hoyISO, sumarDias } from './datos.js?v=202612032245';
+import { TIPOS_BLOQUE, ESTADOS_TAREA, EMBEBIBLES } from './bloques.js?v=202612032245';
+import { EditorObjetivos } from './inicio-portal.js?v=202612032245';
+import { SalidaEquipo } from './salida-equipo.js?v=202612032245';
+import { AREAS_PORTAL } from './portal-nav.js?v=202612032245';
+import { leerAuditoria, saludPortal, reintentarCola, sincronizarNotion, sincronizarProyectos, cargarTodo, cambiarPerfilAdmin, rechazarPersona, aprobarPersona, invitarPersona, papeleraCuentas, colaborador } from './nube.js?v=202612032245';
 
 export const MODOS = {
   administrador: { nombre: 'Modo administrador', ruta: '#/admin', ico: 'ajustes', texto: 'Control total del Portal. Todo lo que hagas queda en la bitácora.' },
@@ -117,6 +118,7 @@ function PersonasAccesos({ ctx }) {
   const [q, setQ] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [alta, setAlta] = useState({ nombre: '', correo: '' });
+  const [saliendo, setSaliendo] = useState(null);
   const recargar = async () => { const { perfiles } = await cargarTodo(); refrescarPersonas(perfiles); };
   // Cada acción: se pide la base (que decide si se puede), se registra en la bitácora y se recarga.
   const hacer = async (accion, objeto, fn, extra = {}) => {
@@ -135,14 +137,10 @@ function PersonasAccesos({ ctx }) {
     hacer(`personas: ${p.poderes.includes(k) ? 'quitó' : 'dio'} poder ${k}`, p.email, () => cambiarPerfilAdmin(p.id, { poderes: nuevos }), { antes: { poderes: p.poderes }, despues: { poderes: nuevos } });
   };
   const suspender = (p) => {
+    // Si todavía tiene trabajo abierto, primero se reparte (no se deja nada huérfano).
+    if (!p.suspendido) { const t = trabajoDe(p.id); if (t.responsable.length || t.colabora.length || t.proyectos.length || t.clientes.length) return setSaliendo(p); }
     const m = motivo(p.suspendido ? `Reactivar a ${p.corto}` : `Suspender a ${p.corto}`); if (!m) return;
     hacer(`personas: ${p.suspendido ? 'reactivó' : 'suspendió'} acceso`, p.email, () => cambiarPerfilAdmin(p.id, { suspendido: !p.suspendido }), { motivo: m, antes: { suspendido: p.suspendido }, despues: { suspendido: !p.suspendido } });
-  };
-  const reasignar = (p, a) => {
-    if (!a) return; const n = abiertas(p.id); const dest = db.personas.find((x) => x.id === a);
-    if (!confirm(`¿Pasar ${n} tareas abiertas de ${p.corto} a ${dest?.corto}? Se quedan en su proyecto y a ${dest?.corto} le llega un aviso por cada una.`)) return;
-    const m = motivo('Reasignar trabajo'); if (!m) return;
-    const hechas = reasignarTareas(p.id, a, yo); ctx.registrar('personas: reasignó tareas', { objeto: p.email, motivo: m, despues: { a: dest?.email, tareas: hechas } }); toast(`${hechas} tareas reasignadas`);
   };
   const invitar = (e) => {
     e.preventDefault();
@@ -166,13 +164,14 @@ function PersonasAccesos({ ctx }) {
         <span class="pd-poderes">${['administrador', 'programador'].map((k) => html`<label key=${k} class="pd-chk" title=${yoMismo && k === 'administrador' ? 'No te puedes quitar este poder a ti mismo' : ''}><input type="checkbox" checked=${p.poderes.includes(k)} disabled=${ocupado || (yoMismo && k === 'administrador')} onChange=${() => poder(p, k)} />${k === 'administrador' ? 'Admin' : 'Programador'}</label>`)}</span>
         <span class="pd-acc">
           ${!yoMismo && html`<button class="btn chico" disabled=${ocupado} onClick=${() => { const m = motivo(`Ver el Portal como ${p.corto}`); if (m) ctx.verComo(p.id, m); }}>Ver como</button>`}
-          ${n > 0 && html`<select class="control chico" value="" disabled=${ocupado} onChange=${(e) => reasignar(p, e.target.value)} aria-label="Reasignar trabajo"><option value="">Reasignar…</option>${db.personas.filter((x) => x.id !== p.id && !x.suspendido && !x.espejoDe).map((x) => html`<option key=${x.id} value=${x.id}>a ${x.corto}</option>`)}</select>`}
+          ${!yoMismo && p.permiso !== 'dueno' && html`<button class="btn chico" disabled=${ocupado} onClick=${() => setSaliendo(p)}>Se va del equipo…</button>`}
           ${!yoMismo && html`<button class=${'btn chico' + (p.suspendido ? '' : ' peligro')} disabled=${ocupado} onClick=${() => suspender(p)}>${p.suspendido ? 'Reactivar' : 'Suspender'}</button>`}
         </span></div>`; })}</div>
     <form class="pd-alta" onSubmit=${invitar}><b>Dar de alta</b>
       <input class="control chico" placeholder="Nombre" value=${alta.nombre} onInput=${(e) => setAlta({ ...alta, nombre: e.target.value })} />
       <input class="control chico" type="email" placeholder="correo@spark225.com" value=${alta.correo} onInput=${(e) => setAlta({ ...alta, correo: e.target.value })} />
       <button class="btn chico" type="submit" disabled=${ocupado}>${I('mas')}Dar de alta</button></form>
+    ${saliendo && html`<${SalidaEquipo} p=${saliendo} ctx=${ctx} cerrar=${() => setSaliendo(null)} alTerminar=${recargar} />`}
     <p class="pt-nota">Suspender corta su acceso en la base (no ve ni escribe nada) sin borrar su perfil ni sus tareas. «Ver como» es solo lectura: lo privado de esa persona sigue oculto y nada se guarda.</p>
   </section>`;
 }

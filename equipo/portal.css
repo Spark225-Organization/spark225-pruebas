@@ -910,3 +910,21 @@
 .md-acc { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .md-vacio { display: flex; align-items: center; gap: 8px; color: var(--tinta-2); padding: 24px; border: 1px dashed var(--trazo-fuerte); border-radius: 14px; }
 .md-ver { margin: 20px 0 10px; }
+
+/* «Se va del equipo» (3 dic) */
+.hoja.se .hoja-t { display: flex; align-items: center; gap: 8px; }
+.se-general { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; margin: 6px 0 4px; }
+.se-general > span { font-weight: 600; font-size: 13px; }
+.se-general small { grid-column: 2; }
+.se-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--trazo); }
+.se-lista, .se-tareas { list-style: none; margin: 6px 0 0; padding: 0; }
+.se-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; }
+.se-fila select { flex: 0 0 auto; max-width: 240px; }
+.se-nom { display: inline-flex; align-items: center; gap: 6px; text-align: left; color: var(--tinta); }
+.se-nom small { margin-left: 2px; }
+.se-tit { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-tareas { margin: 0 0 6px 22px; border-left: 2px solid var(--trazo); padding-left: 10px; }
+.se-nota { display: block; margin: 0 0 4px 22px; font-size: 12px; }
+.se-chk { display: flex; align-items: baseline; gap: 8px; font-size: 13px; margin: 4px 0; }
+.se-motivo { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
+.se-motivo > span { font-weight: 600; }

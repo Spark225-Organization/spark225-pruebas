@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032150';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612032245';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -453,7 +453,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032150';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612032245';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -821,6 +821,47 @@ export function reasignarTareas(de, a, uId) {
   evento(uId, `reasignó ${abiertas.length} tareas de ${persona(de)?.corto} a ${persona(a)?.corto}`);
   guardar();
   return abiertas.length;
+}
+
+// «Se va del equipo» (3 dic): todo el trabajo abierto de una persona, para repartirlo de una vez.
+// Las terminadas y archivadas no se tocan (quedan a su nombre como historial).
+export function trabajoDe(pid) {
+  const abiertas = vigentes().filter((a) => a.estatus !== 'hecho');
+  return {
+    responsable: abiertas.filter((a) => a.responsable === pid),
+    colabora: abiertas.filter((a) => a.responsable !== pid && (a.colaboradores || []).includes(pid)),
+    proyectos: estado.proyectos.filter((p) => p.responsable === pid && p.fase !== 'terminado' && !p.archivado),
+    clientes: estado.clientes.filter((c) => c.responsable === pid && !c.archivado),
+  };
+}
+// destinos: { idTarea: idPersona }. quitarColabora: lo saca de las tareas donde solo colabora.
+// Un solo aviso por persona que recibe trabajo (no uno por tarea).
+export function salidaEquipo(de, destinos, quitarColabora, uId, motivo) {
+  const quien = persona(de)?.corto || de;
+  const porDestino = {};
+  let movidas = 0, quitadas = 0;
+  for (const [id, a_] of Object.entries(destinos)) {
+    const a = act(id); if (!a || !a_ || a.responsable !== de) continue;
+    a.responsable = a_;
+    a.colaboradores = (a.colaboradores || []).filter((c) => c !== a_ && c !== de);
+    log(a, uId, `reasignó a ${persona(a_)?.corto} (${quien} dejó el equipo)`, motivo);
+    porDestino[a_] = (porDestino[a_] || 0) + 1; movidas++;
+  }
+  if (quitarColabora) {
+    for (const a of estado.actividades) {
+      if (a.archivada || a.estatus === 'hecho' || a.responsable === de || !(a.colaboradores || []).includes(de)) continue;
+      a.colaboradores = a.colaboradores.filter((c) => c !== de);
+      log(a, uId, `quitó a ${quien} de colaboradores (dejó el equipo)`, motivo);
+      quitadas++;
+    }
+  }
+  for (const [para, n] of Object.entries(porDestino)) {
+    if (para !== uId) avisar(para, `Recibiste ${n} ${n === 1 ? 'tarea' : 'tareas'} de ${quien}, que dejó el equipo. Ya están en tu lista.`, null, 'asignacion');
+  }
+  evento(uId, `repartió el trabajo de ${quien}: ${movidas} tareas reasignadas, salió de ${quitadas} como colaborador`);
+  estado.actividades = [...estado.actividades];
+  guardar();
+  return { movidas, quitadas };
 }
 
 // ---------- Objetivos 2027 (banner de Inicio) ----------

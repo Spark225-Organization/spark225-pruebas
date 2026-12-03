@@ -1,15 +1,15 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612031100';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612031130';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612031100';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612031100';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612031100';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612031100';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612031100';
-import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612031100';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612031100';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612031130';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612031130';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612031130';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612031130';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612031130';
+import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612031130';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612031130';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -177,7 +177,6 @@ export function DetalleProyecto({ id, ctx }) {
         <span>El proyecto arrancó el ${fd(p.fechaArranque)}: cada una toma su Día del plan desde esa fecha (${pf.slice(0, 3).map((a) => `D+${a.diaPlan} → ${fd(sumarDias(p.fechaArranque, Number(a.diaPlan)))}`).join(' · ')}${pf.length > 3 ? '…' : ''}).</span></div>
         ${puede ? html`<button class="btn prim chico" onClick=${() => { if (!confirm(`¿Poner fecha a ${pf.length} ${pf.length === 1 ? 'tarea' : 'tareas'}? También se actualiza en Notion.`)) return; const r = fecharPorPlan(p.id, yo); ctx.toast(r.ok ? `Listo: ${r.n} ${r.n === 1 ? 'tarea con fecha' : 'tareas con fecha'}` : r.motivo); }}>Poner fechas del plan</button>`
           : html`<small class="tenue">Las pone el Administrador o el responsable del proyecto.</small>`}</section>`; })()}
-    <button class="pr-fab" onClick=${() => ctx.crear('tarea', { cliente: p.cliente, proyecto: p.id })} title=${`Nueva tarea en ${p.nombre}`} aria-label=${`Nueva tarea en ${p.nombre}`}>${I('mas')}<span>Tarea</span></button>
     <div class="pr-res">
       <section class=${'pr-pulso sp-' + s.salud}>
         <div class="pr-pulso-s"><span class="pr-et">Salud <${Info} t=${T_SALUD()} /></span><${ChipSalud} s=${s.salud} />${s.razones.length ? html`<small>${s.razones.join(' · ')}</small>` : null}</div>

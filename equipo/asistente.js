@@ -1,9 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031100';
-import { crear, nuevaVacia, crearCliente, crearProyecto } from './store.js?v=202612031100';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031100';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031130';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente } from './store.js?v=202612031130';
+import { colaborador } from './nube.js?v=202612031130';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031130';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -180,6 +181,8 @@ export function AsistenteCliente({ ctx, cerrar }) {
       opciones: db.personas.map((p) => ({ id: p.id, nombre: p.id === yo ? 'Yo' : p.corto, sub: p.puesto, persona: p })), resumen: (x) => db.personas.find((p) => p.id === x)?.corto },
     { id: 'etapa', tipo: 'opciones', corto: 'Etapa', pregunta: '¿En qué etapa está?', ayuda: 'El semáforo se calcula solo con la entrega a tiempo.',
       opciones: ETAPAS_CLIENTE.map((e) => ({ id: e.id, nombre: e.nombre, sub: e.ayuda })), resumen: (x) => ETAPAS_CLIENTE.find((e) => e.id === x)?.nombre },
+    { id: 'tipo', tipo: 'opciones', corto: 'Tipo', pregunta: '¿Qué tipo de cliente es?', ayuda: 'Es el campo «Type» de Clients en Notion.',
+      opciones: [{ id: 'PHARMA', nombre: 'Farmacéutica' }, { id: 'Médico', nombre: 'Médico' }, { id: 'Clínica', nombre: 'Clínica' }], resumen: (x) => ({ PHARMA: 'Farmacéutica', 'Médico': 'Médico', 'Clínica': 'Clínica' })[x] },
     { id: 'satisfaccion', tipo: 'caritas', corto: 'Satisfacción', pregunta: '¿Qué tan contento está?', ayuda: 'Lo puedes actualizar cada mes desde su ficha.', resumen: (x) => (x ? html`<${Carita} n=${x} tam=${18} />` : 'Aún no sé') },
   ];
   const Vista = ({ v }) => html`<div class="cli-card mini" style=${`--c:${v.color}`}><${LogoCliente} c=${{ nombre: v.nombre || '?', color: v.color }} /><b>${v.nombre}</b></div>`;
@@ -188,7 +191,13 @@ export function AsistenteCliente({ ctx, cerrar }) {
     alCrear=${(v) => {
       if (db.clientes.some((c) => c.nombre.toLowerCase() === v.nombre.trim().toLowerCase())) { ctx.toast('Ya existe un cliente con ese nombre'); return false; }
       const c = crearCliente(v, yo);
-      ctx.toast(`${c.nombre} ya está en Clientes`, { texto: 'Abrir', f: () => { location.hash = '#/cliente/' + c.id; } });
+      ctx.toast(`${c.nombre} ya está en Clientes. Creándolo en Notion…`, { texto: 'Abrir', f: () => { location.hash = '#/cliente/' + c.id; } });
+      // También en Clients de Notion (Name, Etapa, Type, Account Owner); si ya existía con ese nombre, solo se liga.
+      colaborador('cliente_nuevo', { nombre: c.nombre, etapa: v.etapa, tipo: v.tipo, responsable: v.responsable }).then((r) => {
+        if (!r?.ok) return ctx.toast(`${c.nombre} quedó en el Portal, pero no en Notion: ${r?.error || 'sin respuesta'}`);
+        actualizarCliente(c.id, { notion: r.notion }, yo);
+        ctx.toast(r.existia ? `${c.nombre} ya estaba en Notion: quedaron ligados` : `${c.nombre} también quedó en Notion`);
+      }).catch(() => ctx.toast(`${c.nombre} quedó en el Portal, pero no se pudo crear en Notion`));
     }} />`;
 }
 
@@ -209,7 +218,7 @@ export function AsistenteProyecto({ ctx, inicial = {}, cerrar }) {
 }
 
 // ---------- Menú del botón +: qué quieres crear ----------
-export function MenuCrear({ elegir, cerrar }) {
+export function MenuCrear({ elegir, cerrar, proyecto = null, cliente = null }) {
   const ref = useRef();
   useEffect(() => {
     ref.current?.querySelector('button')?.focus();
@@ -219,8 +228,14 @@ export function MenuCrear({ elegir, cerrar }) {
     addEventListener('keydown', k);
     return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', k); };
   }, []);
-  const ops = [['tarea', 'lista', 'Tarea', 'N'], ['proyecto', 'proyectos', 'Proyecto'], ['cliente', 'carpeta', 'Cliente']];
+  // Lo de aquí primero: dentro de un proyecto, «Tarea en este proyecto»; dentro de un cliente, «Proyecto de este cliente».
+  const ops = [
+    ...(proyecto ? [['tarea-aqui', 'lista', html`Tarea en <b>${proyecto.nombre}</b>`]] : []),
+    ...(cliente && !proyecto ? [['proyecto-aqui', 'proyectos', html`Proyecto de <b>${cliente.nombre}</b>`]] : []),
+    ['tarea', 'lista', proyecto ? 'Otra tarea' : 'Tarea', 'N'], ['cliente', 'carpeta', 'Cliente'], ['proyecto', 'proyectos', 'Proyecto'],
+  ];
   return html`<div class="menu-crear" ref=${ref} role="menu" aria-label="Crear">
-    ${ops.map(([id, ico, t, kbd]) => html`<button key=${id} role="menuitem" onClick=${() => elegir(id)}><span class="mc-ico">${I(ico)}</span><span>${t}</span>${kbd && html`<kbd>${kbd}</kbd>`}</button>`)}
+    <p class="mc-t">Crear</p>
+    ${ops.map(([id, ico, t, kbd]) => html`<button key=${id} role="menuitem" class=${id.endsWith('-aqui') ? 'mc-aqui' : ''} onClick=${() => elegir(id)}><span class="mc-ico">${I(ico)}</span><span class="mc-txt">${t}</span>${kbd && html`<kbd>${kbd}</kbd>`}</button>`)}
   </div>`;
 }

@@ -797,3 +797,19 @@
 .pr-fab .i { width: 18px; height: 18px; }
 .ap-bloque { margin-right: 140px; }
 @media (max-width: 760px) { .pr-fab { right: 16px; bottom: 84px; height: 52px; padding: 0 18px; } .ap-bloque { margin-right: 0; bottom: 148px; } }
+/* Botón «Crear» flotante (3 dic): en escritorio, abajo a la derecha; en celular sigue el «+» del dock */
+.fab-crear { display: none; }
+@media (min-width: 900px) {
+  .fab-crear { display: block; position: fixed; right: 28px; bottom: 28px; z-index: 36; }
+  .fab-mas { display: inline-flex; align-items: center; gap: 6px; height: 50px; padding: 0 22px 0 16px; border: 0; border-radius: 25px; background: var(--chispa); color: #fff; font: 600 14px Inter, sans-serif; cursor: pointer;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--chispa) 40%, transparent), var(--sombra-pop); }
+  .fab-mas:hover { filter: brightness(1.05); }
+  .fab-mas:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+  .fab-mas .i { width: 20px; height: 20px; transition: transform .2s var(--ease); }
+  .fab-mas[aria-expanded="true"] .i { transform: rotate(45deg); }
+  .fab-crear .menu-crear { left: auto; right: 0; bottom: 62px; transform: none; width: 280px; }
+}
+.mc-t { margin: 4px 10px 4px; font-size: 12px; color: var(--tinta-3); }
+.menu-crear .mc-aqui { background: color-mix(in srgb, var(--chispa) 10%, transparent); }
+.mc-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-txt b { font-weight: 600; }

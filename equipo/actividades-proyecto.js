@@ -3,12 +3,12 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031510';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas } from './store.js?v=202612031510';
-import { colaborador } from './nube.js?v=202612031510';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612031510';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031510';
-import { TarjetaBase } from './vistas-notion.js?v=202612031510';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031850';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas } from './store.js?v=202612031850';
+import { colaborador } from './nube.js?v=202612031850';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612031850';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031850';
+import { TarjetaBase } from './vistas-notion.js?v=202612031850';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -51,6 +51,8 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const [sel, setSel] = useState(() => new Set());
   const [editando, setEditando] = useState(null);
   const [nueva, setNueva] = useState({});
+  // Una tarea creada mientras ves el proyecto abre su grupo, para que se vea que sí quedó guardada.
+  const [desde] = useState(() => new Date().toISOString());
   const guardar = (c) => guardarPrefs(yo, { actProyecto: { ...(prefsDe(yo).actProyecto || {}), ...c } });
   const elegirAgrupar = (v) => { setAgrupar(v); guardar({ agrupar: v }); };
   // Kanban por defecto con los estados de Master Tasks (spec 2 dic); se puede cambiar con «Ver por».
@@ -212,7 +214,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     cuerpo = grupos.map((g, i) => {
       const av = avance(g.k), pct = av.total ? Math.round((av.hechas / av.total) * 100) : 0;
       const sf = g.lista.filter((a) => a.estatus !== 'hecho' && a.sinFecha).length;
-      return html`<details key=${g.k || 'sin'} class=${'ap-grupo' + (sobre === g.k ? ' sobre' : '')} open=${!muchas || i === 0 || !!fase} ...${zona(g.k)}>
+      return html`<details key=${g.k || 'sin'} class=${'ap-grupo' + (sobre === g.k ? ' sobre' : '')} open=${!muchas || i === 0 || !!fase || g.lista.some((a) => (a.creada || '') > desde)} ...${zona(g.k)}>
         <summary>${agrupar === 'estatus' ? html`<${Anillo} estatus=${g.k} />` : agrupar === 'persona' && g.k ? html`<${Avatar} p=${per(g.k)} />` : null}
           <input type="checkbox" class="ap-check" checked=${todasDe(g.lista)} onClick=${(e) => e.stopPropagation()} onChange=${() => marcarGrupo(g.lista)} aria-label=${`Seleccionar todas las de ${nombreDe(g.k)}`} />
           <b>${nombreDe(g.k)}</b>${lapiz(g.k)}<span class="num ap-n">${g.lista.length}</span>

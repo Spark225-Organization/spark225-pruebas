@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031510';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente } from './store.js?v=202612031510';
-import { colaborador } from './nube.js?v=202612031510';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031510';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031850';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, vigentes, ordenFasePlan } from './store.js?v=202612031850';
+import { colaborador } from './nube.js?v=202612031850';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031850';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -136,6 +136,8 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
   const proyectosDe = (cid) => db.proyectos.filter((p) => p.cliente === cid);
   const esPersonal = (cid) => cid === 'personal' || !!db.clientes.find((c) => c.id === cid)?.privado;
   const nombreP = (id) => db.personas.find((p) => p.id === id)?.corto;
+  // Fases que ya usa el proyecto: si tiene, la tarea nueva se pone en una (si no, quedaba escondida en «Sin fase»).
+  const fasesDe = (pid) => [...new Set(vigentes().filter((a) => a.proyecto === pid && a.fasePlan).map((a) => a.fasePlan))].sort((a, b) => ordenFasePlan(a) - ordenFasePlan(b));
   const pasos = [
     { id: 'titulo', tipo: 'texto', corto: 'Tarea', pregunta: '¿Qué hay que hacer?', ayuda: 'Empieza con un verbo, así se entiende sola.', placeholder: 'Ej. Enviar el reporte de noviembre',
       sugerencias: ['Enviar', 'Revisar', 'Llamar a', 'Preparar'], falta: 'Escribe qué hay que hacer.', resumen: (x) => x?.trim() },
@@ -147,6 +149,10 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
       opciones: (v) => { const l = proyectosDe(v.cliente).filter((p) => p.fase !== 'terminado' && !p.id.startsWith('g-')).map((p) => ({ id: p.id, nombre: p.nombre }));
         return [...l, { id: '__nuevo', nombre: '+ Crear un proyecto nuevo' }]; },
       resumen: (x) => db.proyectos.find((p) => p.id === x)?.nombre },
+    { id: 'fasePlan', tipo: 'opciones', corto: 'Fase', pregunta: '¿En qué fase va?', ayuda: 'Así aparece dentro de esa fase en el proyecto.', falta: 'Elige la fase.',
+      si: (v) => !esPersonal(v.cliente) && fasesDe(v.proyecto).length > 0,
+      opciones: (v) => [...fasesDe(v.proyecto).map((f) => ({ id: f, nombre: f })), { id: '__sin', nombre: 'Sin fase' }],
+      resumen: (x) => (x === '__sin' ? 'Sin fase' : x) },
     { id: 'responsable', tipo: 'opciones', corto: 'Quién', pregunta: '¿Quién la hace?', ayuda: 'Le llega un aviso si no eres tú.',
       opciones: db.personas.map((p) => ({ id: p.id, nombre: p.id === yo ? 'Yo' : p.corto, sub: p.puesto, persona: p })), resumen: (x) => (x === yo ? 'Yo' : nombreP(x)) },
     { id: 'fecha', tipo: 'fecha', corto: 'Para cuándo', pregunta: '¿Para cuándo?', falta: 'Elige una fecha.', resumen: (x) => fechaRelativa(x) },
@@ -164,7 +170,8 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
     alCrear=${(v) => {
       if (v.proyecto === '__nuevo') { ctx.toast('Crea el proyecto y luego la tarea'); return setTimeout(() => ctx.crear('proyecto', { cliente: v.cliente }), 50); }
       const proyecto = v.proyecto && proyectosDe(v.cliente).some((p) => p.id === v.proyecto) ? v.proyecto : 'g-' + v.cliente;
-      const a = crear(nuevaVacia(v.responsable, { titulo: v.titulo.trim(), cliente: v.cliente, proyecto, fecha: v.fecha, prioridad: v.prioridad || 'media', esfuerzo: 'S', asignadaPor: yo }), yo);
+      const fasePlan = fasesDe(proyecto).includes(v.fasePlan) ? v.fasePlan : null;
+      const a = crear(nuevaVacia(v.responsable, { titulo: v.titulo.trim(), cliente: v.cliente, proyecto, fasePlan, fecha: v.fecha, prioridad: v.prioridad || 'media', esfuerzo: 'S', asignadaPor: yo }), yo);
       ctx.setUltimoCliente(v.cliente);
       ctx.toast(a.responsable === yo ? 'Tarea creada' : `Tarea creada para ${nombreP(a.responsable)}`, { texto: 'Ver', f: () => ctx.abrir(a.id) });
     }} />`;

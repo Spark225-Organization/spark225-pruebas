@@ -1,9 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031200';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031200';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031200';
-import { colaborador } from './nube.js?v=202612031200';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612031230';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612031230';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612031230';
+import { colaborador } from './nube.js?v=202612031230';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -247,12 +247,30 @@ function DetalleTarea({ a, b, set, db }) {
   const [notion, setNotion] = useState(() => cacheNotion.get(a.id) || null);
   const [cargando, setCargando] = useState(false);
   const [verTodo, setVerTodo] = useState(false);
-  useEffect(() => {
-    if (!a.notion || cacheNotion.has(a.id)) return;
+  const [editaN, setEditaN] = useState(null); // texto en edición del contenido de Notion
+  const [guardando, setGuardando] = useState(false);
+  const cargar = (forzar) => {
+    if (!a.notion || (!forzar && cacheNotion.has(a.id))) return;
     setCargando(true);
     colaborador('notion_detalle', { tarea: a.id }).then((r) => { const v = r?.ok ? r : { error: r?.error || 'No se pudo leer Notion.' }; cacheNotion.set(a.id, v); setNotion(v); })
       .catch(() => setNotion({ error: 'No se pudo leer Notion.' })).finally(() => setCargando(false));
-  }, [a.id]);
+  };
+  useEffect(() => cargar(false), [a.id]);
+  // Bloques → texto editable (un renglón por bloque; 2 espacios por nivel).
+  const aTexto = (bl) => bl.map((x) => '  '.repeat(x.n || 0) + (x.t === 'divider' ? '---' : x.t === 'heading_1' ? '# ' : x.t === 'heading_2' ? '## ' : x.t === 'heading_3' ? '### '
+    : x.t === 'to_do' ? (x.hecho ? '[x] ' : '[ ] ') : x.t === 'bulleted_list_item' ? '- ' : x.t === 'numbered_list_item' ? '1. ' : x.t === 'quote' || x.t === 'callout' ? '> ' : '') + (x.t === 'divider' ? '' : x.x)).join('\n');
+  const guardarN = async () => {
+    setGuardando(true);
+    const r = await colaborador('notion_guardar_detalle', { tarea: a.id, texto: editaN }).catch((e) => ({ ok: false, error: e.message }));
+    setGuardando(false);
+    if (!r?.ok) return alert(r?.error || 'No se pudo guardar en Notion.');
+    setEditaN(null); cacheNotion.delete(a.id); cargar(true);
+  };
+  const marcar = async (x) => {
+    const antes = x.hecho; x.hecho = !antes; setNotion({ ...notion });
+    const r = await colaborador('notion_marcar', { tarea: a.id, bloque: x.id, hecho: !antes }).catch(() => null);
+    if (!r?.ok) { x.hecho = antes; setNotion({ ...notion }); }
+  };
   const minuta = a.minuta && db.minutas.find((m) => m.id === a.minuta);
   const datos = [
     a.fasePlan && ['Fase', a.fasePlan], a.frente && ['Frente', a.frente], a.tipoActividad && ['Tipo', a.tipoActividad],
@@ -272,15 +290,24 @@ function DetalleTarea({ a, b, set, db }) {
       : b.notas ? html`<p class="dt-txt">${b.notas}</p>` : html`<p class="dt-vacio">Sin descripción.</p>`}
     ${datos.length > 0 && html`<dl class="dt-datos">${datos.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`}
     ${a.notion && html`<div class="dt-notion">
-      <div class="dt-cab"><span class="dt-et">En la página de Notion</span>${enlaceNotion && html`<a class="enlace" href=${enlaceNotion} target="_blank" rel="noopener">Abrir en Notion ${I('externo')}</a>`}</div>
-      ${cargando ? html`<p class="dt-vacio">Leyendo Notion…</p>`
+      <div class="dt-cab"><span class="dt-et">Contenido de la tarea <small>(se guarda en Notion)</small></span>
+        <span class="dt-acc">${notion && !notion.error && editaN === null && (notion.editable !== false
+          ? html`<button class="enlace" onClick=${() => setEditaN(aTexto(bloques))}>${bloques.length ? 'Editar' : 'Escribir'}</button>`
+          : html`<small class="tenue" title="Tiene tablas, imágenes u otros bloques que el Portal no puede reescribir sin perderlos">Tiene tablas o imágenes</small>`)}
+        ${enlaceNotion && html`<a class="enlace" href=${enlaceNotion} target="_blank" rel="noopener">Notion ${I('externo')}</a>`}</span></div>
+      ${editaN !== null ? html`<div class="dt-editor">
+          <textarea class="control dt-edit" rows=${Math.min(22, Math.max(6, editaN.split('\n').length + 2))} value=${editaN} onInput=${(e) => setEditaN(e.target.value)} disabled=${guardando}></textarea>
+          <p class="dt-ayuda">Un renglón por punto. <code>- </code> viñeta · <code>[ ] </code> pendiente · <code>[x] </code> hecho · <code># </code> título · <code>> </code> nota · dos espacios al inicio para meterlo un nivel.</p>
+          <div class="dt-botones"><button class="btn chico prim" disabled=${guardando} onClick=${guardarN}>${guardando ? 'Guardando en Notion…' : 'Guardar en Notion'}</button>
+            <button class="btn chico" disabled=${guardando} onClick=${() => setEditaN(null)}>Cancelar</button></div></div>`
+      : cargando ? html`<p class="dt-vacio">Leyendo Notion…</p>`
         : notion?.error ? html`<p class="dt-vacio">${notion.error}</p>`
-        : !bloques.length ? html`<p class="dt-vacio">La página no tiene contenido aparte de sus propiedades.</p>`
+        : !bloques.length ? html`<p class="dt-vacio">Aún no tiene contenido. Toca «Escribir» para agregarlo.</p>`
         : html`<div class="dt-bloques">${visibles.map((x, i) => {
             const pad = `--n:${x.n || 0}`;
             if (x.t === 'divider') return html`<hr key=${i} />`;
             if (/^heading/.test(x.t)) return html`<p key=${i} class="dt-h" style=${pad}>${x.x}</p>`;
-            if (x.t === 'to_do') return html`<p key=${i} class=${'dt-li dt-todo' + (x.hecho ? ' hecho' : '')} style=${pad}>${x.hecho ? '☑' : '☐'} ${x.x}</p>`;
+            if (x.t === 'to_do') return html`<p key=${i} class=${'dt-li dt-todo' + (x.hecho ? ' hecho' : '')} style=${pad}><button class="dt-caja" title=${x.hecho ? 'Desmarcar' : 'Marcar como hecho'} onClick=${() => marcar(x)}>${x.hecho ? '☑' : '☐'}</button> ${x.x}</p>`;
             if (x.t === 'bulleted_list_item' || x.t === 'numbered_list_item' || x.t === 'toggle') return html`<p key=${i} class="dt-li" style=${pad}>• ${x.x}</p>`;
             if (x.t === 'callout' || x.t === 'quote') return html`<p key=${i} class="dt-nota" style=${pad}>${x.x}</p>`;
             return html`<p key=${i} class="dt-p" style=${pad}>${x.x}</p>`;

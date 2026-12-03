@@ -878,3 +878,12 @@
 .fp-q { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; font-size: 13px; }
 .fp-q span { flex: 1; min-width: 200px; }
 .fp-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* Panel de la tarea: nombre y responsable siempre arriba (3 dic) */
+.cajon-tit { padding: 6px 20px 10px; border-bottom: 1px solid var(--trazo); display: grid; gap: 8px; }
+.cajon-tit .titulo-campo { font-size: 20px; }
+.cajon-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--tinta-2); }
+.cr-quien { display: inline-flex; align-items: center; gap: 6px; }
+.cr-quien b { color: var(--tinta); font-weight: 600; }
+.cr-dato { display: inline-flex; align-items: center; gap: 5px; }
+.cr-dato .i { width: 15px; height: 15px; color: var(--tinta-3); }

@@ -1,9 +1,9 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032010';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan } from './store.js?v=202612032010';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032010';
-import { colaborador } from './nube.js?v=202612032010';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612032035';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto } from './store.js?v=202612032035';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612032035';
+import { colaborador } from './nube.js?v=202612032035';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -46,6 +46,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
   function guardar() {
     // Una tarea sin tamaño (las de alta rápida antes del 3 dic) se guarda como chica en vez de bloquearse.
     if (!b.esfuerzo) b.esfuerzo = 'S';
+    // Un paso escrito sin dar Enter también se guarda.
+    if (nuevoCheck.trim()) { b.checklist = [...b.checklist, { id: uid(), texto: nuevoCheck.trim(), hecho: false }]; setNuevoCheck(''); }
     const e = validar(b);
     if (!esNueva && !b.responsable) delete e.responsable; // una tarea «Por asignar» se puede editar sin asignarla todavía
     if (depAbierta && (b.estatus === 'en_curso' || b.estatus === 'hecho') && b.estatus !== original.estatus) e.estatus = `Espera a «${depAbierta.titulo}»`;
@@ -94,9 +96,20 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
         <button class="icon-btn" onClick=${intentarCerrar} aria-label="Cerrar">${I('x')}</button>
       </div>
 
-      <div class="cajon-cuerpo">
+      <div class="cajon-tit">
         <textarea ref=${titulo} class=${'titulo-campo' + (errores.titulo ? ' error' : '')} rows="2" placeholder="Nueva actividad" value=${b.titulo}
-          onInput=${(e) => set('titulo', e.target.value)} aria-label="Título"></textarea>
+          onInput=${(e) => set('titulo', e.target.value)} aria-label="Nombre de la tarea"></textarea>
+        ${(() => { // Siempre a la vista: quién la tiene, para cuándo y en qué fase (3 dic).
+          const prin = db.personas.find((p) => p.id === b.responsable);
+          const mas = (b.colaboradores || []).map((id) => db.personas.find((p) => p.id === id)).filter(Boolean);
+          return html`<div class="cajon-resumen">
+            <span class="cr-quien">${prin ? html`<${Avatar} p=${prin} />` : null}<b>${prin ? prin.corto || prin.nombre : 'Por asignar'}</b>${mas.length ? html`<small class="tenue">+ ${mas.map((p) => p.corto).join(', ')}</small>` : null}</span>
+            <span class="cr-dato">${I('semana')}${b.sinFecha ? 'Sin fecha' : fechaCorta(b.fecha)}</span>
+            ${b.fasePlan && html`<span class="cr-dato">${I('columnas')}${b.fasePlan}</span>`}
+          </div>`; })()}
+      </div>
+
+      <div class="cajon-cuerpo">
 
         <div class="estatus-fila" role="radiogroup" aria-label="Estatus">
           ${ESTATUS.map((s) => html`<button key=${s.id} role="radio" aria-checked=${b.estatus === s.id} title=${s.nombre}
@@ -152,7 +165,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo }) {
           return html`<div class="fila-ico" title="Plan del proyecto">
             ${I('columnas')}
             <div class="duo plan-duo">
-              <label class="campo-mini"><span>Fase</span><select class="control" value=${b.fasePlan || ''} onChange=${(e) => set('fasePlan', e.target.value || null)}><option value="">Sin fase</option>${op.fases.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
+              <label class="campo-mini"><span>Fase</span><select class="control" value=${b.fasePlan || ''} onChange=${(e) => set('fasePlan', e.target.value || null)}><option value="">Sin fase</option>${(() => { const l = fasesProyecto(b.proyecto).map((f) => f.nombre); return b.fasePlan && !l.includes(b.fasePlan) ? [...l, b.fasePlan] : l; })().map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
               <label class="campo-mini"><span>Frente</span><select class="control" value=${b.frente || ''} onChange=${(e) => set('frente', e.target.value || null)}><option value="">Sin frente</option>${op.frentes.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}</select></label>
             </div></div>`; })()}
 

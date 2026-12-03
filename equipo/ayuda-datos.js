@@ -2,7 +2,7 @@
 // y un recorrido guiado. Escrito como lo explicaría alguien del equipo. Para agregar un tema, copia uno y cambia sus campos:
 // claves = palabras con las que la gente lo pregunta; frases = preguntas de ejemplo; r = la respuesta; pasos = cómo se hace;
 // ojo = la advertencia; ir = a dónde te lleva; demo = animación (ESCENAS); recorrido = guía en pantalla (RECORRIDOS); ver = temas relacionados.
-import { reglas, txtSaludProyecto } from './store.js?v=202612032010';
+import { reglas, txtSaludProyecto } from './store.js?v=202612032035';
 
 export const CATEGORIAS = ['Empezar', 'Tareas', 'Inicio y vistas', 'Pipeline y minutas', 'Clients y proyectos', 'Bases Master y Notion', 'Tablero y Focus Map', 'Reportes', 'Chat, avisos y búsqueda', 'Perfil y app', 'RH', 'Reglas'];
 

@@ -3,12 +3,12 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031230';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas } from './store.js?v=202612031230';
-import { colaborador } from './nube.js?v=202612031230';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612031230';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031230';
-import { TarjetaBase } from './vistas-notion.js?v=202612031230';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031330';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas } from './store.js?v=202612031330';
+import { colaborador } from './nube.js?v=202612031330';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612031330';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031330';
+import { TarjetaBase } from './vistas-notion.js?v=202612031330';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -44,6 +44,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const [fase, setFase] = useState('');
   const [hechas, setHechas] = useState(false);
   const [prio, setPrio] = useState('');
+  const [q, setQ] = useState('');
   const [ordenT, setOrdenT] = useState(guardado.orden || 'vencimiento');
   const [sobre, setSobre] = useState(null);
   // Selección para acciones en bloque, renombrar en la fila y alta rápida dentro de cada grupo (2 dic).
@@ -61,8 +62,12 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const enPersona = (a, ids) => ids.includes(a.responsable) || (a.colaboradores || []).some((c) => ids.includes(c));
 
   // Filtros de persona y área (sin el de fase): la ruta del plan cuenta sobre esto.
-  const base = tareas.filter((a) => (!persona || enPersona(a, [persona])) && (!deArea || enPersona(a, deArea)) && (!prio || (prio === 'sin' ? !a.prioridad : a.prioridad === prio)));
-  const visibles = base.filter((a) => (hechas || a.estatus !== 'hecho') && (!fase || (a.fasePlan || SIN_FASE) === fase));
+  // Buscador: título, notas y nombre de quien la tiene, sin importar acentos ni mayúsculas.
+  const plano = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const palabras = plano(q).split(/\s+/).filter(Boolean);
+  const coincide = (a) => { if (!palabras.length) return true; const txt = plano([a.titulo, a.notas, ...[a.responsable, ...(a.colaboradores || [])].map((id) => per(id)?.nombre)].join(' ')); return palabras.every((w) => txt.includes(w)); };
+  const base = tareas.filter((a) => coincide(a) && (!persona || enPersona(a, [persona])) && (!deArea || enPersona(a, deArea)) && (!prio || (prio === 'sin' ? !a.prioridad : a.prioridad === prio)));
+  const visibles = base.filter((a) => (hechas || palabras.length || a.estatus !== 'hecho') && (!fase || (a.fasePlan || SIN_FASE) === fase));
 
   // Grupos según «Ver por».
   const llave = llaveDe[agrupar];
@@ -104,6 +109,8 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   })}</ol>`;
 
   const barra = html`<div class="ap-barra-f">
+    <label class="ap-buscar">${I('buscar')}<input type="search" placeholder="Buscar tarea, nota o persona" aria-label="Buscar en las tareas del proyecto" value=${q}
+      onInput=${(e) => setQ(e.target.value)} onKeyDown=${(e) => e.key === 'Escape' && setQ('')} />${q && html`<small class="tenue">${visibles.length} ${visibles.length === 1 ? 'tarea' : 'tareas'}</small>`}</label>
     <div class="ap-ctrl"><span class="ap-et">Ver por</span><div class="segmentado chico" role="group" aria-label="Ver por">${AGRUPAR.filter((g) => conPlan || !['fase', 'frente'].includes(g.id)).map((g) => html`<button key=${g.id} aria-pressed=${agrupar === g.id} title=${g.ayuda} onClick=${() => elegirAgrupar(g.id)}>${g.nombre}</button>`)}</div></div>
     <div class="segmentado chico" role="group" aria-label="Cómo verlo">${[['lista', 'Lista', 'lista'], ['tablero', 'Kanban', 'columnas']].map(([k, t, ico]) => html`<button key=${k} aria-pressed=${modo === k} onClick=${() => elegirModo(k)}>${I(ico)}<span>${t}</span></button>`)}</div>
     <select class="control chico" aria-label="Persona" value=${persona} onChange=${(e) => setPersona(e.target.value)}><option value="">Todas las personas</option>${gente.map((g) => html`<option key=${g.id} value=${g.id}>${g.id === yo ? 'Yo' : g.corto || g.nombre}</option>`)}</select>
@@ -115,8 +122,8 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
 
   if (!tareas.length) return html`<div class="ls-vacia"><p>Este proyecto aún no tiene tareas.</p><button class="btn prim" onClick=${() => ctx.crear('tarea', { cliente: p.cliente, proyecto: p.id })}>Agregar tarea</button></div>`;
 
-  const filtrosActivos = persona || area || fase || prio;
-  const vacio = html`<div class="ls-vacia"><p>${filtrosActivos ? 'Nada con estos filtros.' : 'Todo está terminado.'}</p>${filtrosActivos ? html`<button class="btn" onClick=${() => { setPersona(''); setArea(''); setFase(''); setPrio(''); }}>Quitar filtros</button>` : !hechas && html`<button class="btn" onClick=${() => setHechas(true)}>Ver terminadas</button>`}</div>`;
+  const filtrosActivos = q || persona || area || fase || prio;
+  const vacio = html`<div class="ls-vacia"><p>${q ? `Ninguna tarea coincide con «${q}».` : filtrosActivos ? 'Nada con estos filtros.' : 'Todo está terminado.'}</p>${filtrosActivos ? html`<button class="btn" onClick=${() => { setQ(''); setPersona(''); setArea(''); setFase(''); setPrio(''); }}>Quitar filtros</button>` : !hechas && html`<button class="btn" onClick=${() => setHechas(true)}>Ver terminadas</button>`}</div>`;
 
   // Mover una tarea a otro grupo (arrastrando): cambia la fase, el frente, el estatus, el responsable o la prioridad. Se guarda también en Notion.
   const CAMPO = { fase: 'fasePlan', frente: 'frente', estatus: 'estatus', persona: 'responsable', prioridad: 'prioridad' };

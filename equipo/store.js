@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612031905';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612031940';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -453,7 +453,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612031905';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612031940';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1277,3 +1277,35 @@ export function opcionesPlan() {
 export function ordenFasePlan(f) { return f === 'Completado previo al plan' ? -1 : f === 'Pendiente de definición' ? 98 : /^\d/.test(f) ? parseInt(f, 10) : 50; }
 // Recuerda un cambio de nombre hecho en esta sesión para que la opción vieja no reaparezca en las listas.
 export function recordarNombrePlan(campo, de, a) { estado.planNombres = { ...(estado.planNombres || {}), [campo]: { ...((estado.planNombres || {})[campo] || {}), [de]: a } }; }
+
+// ---------- Fases de cada proyecto (3 dic): orden, nombres y fechas propios ----------
+// Se guardan en el proyecto como fases: [{ nombre, inicio, fin }]. Si el proyecto aún no las organizó,
+// salen de las tareas, ordenadas por el número del nombre. Una fase que usa una tarea y no está en la lista va al final.
+export function fasesProyecto(pid) {
+  const p = estado.proyectos.find((x) => x.id === pid);
+  const usadas = [...new Set(vigentes().filter((a) => a.proyecto === pid && a.fasePlan).map((a) => a.fasePlan))];
+  const propias = (p?.fases || []).filter((f) => f && f.nombre);
+  const nombres = new Set(propias.map((f) => f.nombre));
+  const extra = usadas.filter((f) => !nombres.has(f)).sort((a, b) => ordenFasePlan(a) - ordenFasePlan(b)).map((nombre) => ({ nombre, inicio: null, fin: null }));
+  return [...propias.map((f) => ({ nombre: f.nombre, inicio: f.inicio || null, fin: f.fin || null })), ...extra];
+}
+// Aplica de una vez lo que se editó en «Organizar fases».
+// filas: [{ nombre, orig, inicio, fin }] en el orden nuevo (orig = nombre anterior, null si es nueva).
+// quitar: [{ nombre, destino }]: las tareas de esa fase pasan a destino (null = Sin fase).
+export function organizarFases(pid, filas, quitar, uId) {
+  const p = estado.proyectos.find((x) => x.id === pid); if (!p) return { movidas: 0 };
+  const tareas = vigentes().filter((a) => a.proyecto === pid);
+  const renombre = new Map(filas.filter((f) => f.orig && f.orig !== f.nombre).map((f) => [f.orig, f.nombre]));
+  const destino = new Map(quitar.map((q) => [q.nombre, renombre.get(q.destino) || q.destino || null]));
+  let movidas = 0;
+  tareas.forEach((a) => {
+    if (!a.fasePlan) return;
+    const nueva = destino.has(a.fasePlan) ? destino.get(a.fasePlan) : renombre.get(a.fasePlan);
+    if (nueva !== undefined && nueva !== a.fasePlan) { actualizar(a.id, { fasePlan: nueva }, uId); movidas++; }
+  });
+  p.fases = filas.map((f) => ({ nombre: f.nombre, inicio: f.inicio || null, fin: f.fin || null }));
+  estado.proyectos = [...estado.proyectos];
+  evento(uId, `organizó las fases de ${p.nombre}`, { cliente: p.cliente });
+  guardar();
+  return { movidas };
+}

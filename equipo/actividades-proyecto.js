@@ -3,12 +3,13 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031905';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas } from './store.js?v=202612031905';
-import { colaborador } from './nube.js?v=202612031905';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612031905';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031905';
-import { TarjetaBase } from './vistas-notion.js?v=202612031905';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612031940';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto } from './store.js?v=202612031940';
+import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612031940';
+import { colaborador } from './nube.js?v=202612031940';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612031940';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612031940';
+import { TarjetaBase } from './vistas-notion.js?v=202612031940';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -36,7 +37,13 @@ const llaveDe = {
 export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const hoy = hoyISO();
   const guardado = prefsDe(yo).actProyecto || {};
-  const conPlan = tareas.some((a) => a.fasePlan || a.frente);
+  // Fases de este proyecto en su orden (las organiza el admin o el responsable); lo demás va al final.
+  const fasesP = fasesProyecto(p.id);
+  const posFase = new Map(fasesP.map((f, i) => [f.nombre, i]));
+  const ordenF = (f) => (f === SIN_FASE ? 999 : posFase.has(f) ? posFase.get(f) : 500 + ordenFase(f));
+  const puedeFases = puedeAdministrar(yo) || p.responsable === yo;
+  const [verFases, setVerFases] = useState(false);
+  const conPlan = fasesP.length > 0 || tareas.some((a) => a.fasePlan || a.frente);
   const [agrupar, setAgrupar] = useState(guardado.agrupar && (conPlan || !['fase', 'frente'].includes(guardado.agrupar)) ? guardado.agrupar : conPlan ? 'fase' : 'estatus');
   const [modo, setModo] = useState(guardado.modo || 'lista');
   const [persona, setPersona] = useState('');
@@ -76,11 +83,13 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const llave = llaveDe[agrupar];
   const mapa = new Map();
   visibles.forEach((a) => { const k = llave(a); mapa.set(k, [...(mapa.get(k) || []), a]); });
+  // Por fase, también salen las fases del proyecto que aún no tienen tareas (para agregarles).
+  if (agrupar === 'fase' && !fase && !palabras.length) fasesP.forEach((f) => { if (!mapa.has(f.nombre)) mapa.set(f.nombre, []); });
   let grupos = [...mapa.entries()].map(([k, lista]) => ({ k, lista }));
   const nombreDe = (k) => (agrupar === 'estatus' ? ESTATUS.find((e) => e.id === k)?.nombre || k
     : agrupar === 'persona' ? (k ? per(k)?.corto || per(k)?.nombre || k : 'Por asignar')
     : agrupar === 'prioridad' ? (k ? PRI[k] || k : 'Sin prioridad') : k);
-  if (agrupar === 'fase') grupos.sort((a, b) => ordenFase(a.k) - ordenFase(b.k));
+  if (agrupar === 'fase') grupos.sort((a, b) => ordenF(a.k) - ordenF(b.k));
   else if (agrupar === 'estatus') grupos.sort((a, b) => ESTATUS.findIndex((e) => e.id === a.k) - ESTATUS.findIndex((e) => e.id === b.k));
   else if (agrupar === 'prioridad') grupos.sort((a, b) => (PRIORIDADES.find((x) => x.id === a.k)?.orden ?? 9) - (PRIORIDADES.find((x) => x.id === b.k)?.orden ?? 9));
   else grupos.sort((a, b) => (a.k === '' || a.k === SIN_FRENTE) - (b.k === '' || b.k === SIN_FRENTE) || b.lista.length - a.lista.length || nombreDe(a.k).localeCompare(nombreDe(b.k)));
@@ -98,15 +107,16 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     || (!!a.sinFecha) - (!!b.sinFecha) || (a.fecha || '').localeCompare(b.fecha || '') || (a.diaPlan ?? 999) - (b.diaPlan ?? 999));
 
   // Ruta del plan: solo si las tareas traen fase.
-  const fases = [...new Set(base.map((a) => a.fasePlan || SIN_FASE))].sort((a, b) => ordenFase(a) - ordenFase(b));
+  const fases = [...new Set([...fasesP.map((f) => f.nombre), ...base.map((a) => a.fasePlan || SIN_FASE)])].filter((f) => f !== SIN_FASE || base.some((a) => !a.fasePlan)).sort((a, b) => ordenF(a) - ordenF(b));
+  const botonFases = puedeFases && html`<button class="btn chico fantasma ap-org" onClick=${() => setVerFases(true)}>${I('ajustes')}Organizar fases</button>`;
   const ruta = conPlan && fases.some((f) => f !== SIN_FASE) && html`<ol class="ap-ruta" aria-label="Ruta del plan">${fases.map((f) => {
     const l = base.filter((a) => (a.fasePlan || SIN_FASE) === f);
     const h = l.filter((a) => a.estatus === 'hecho').length, sf = l.filter((a) => a.estatus !== 'hecho' && a.sinFecha).length;
     const pct = l.length ? Math.round((h / l.length) * 100) : 0;
     return html`<li key=${f}><button class=${'ap-paso' + (fase === f ? ' activo' : '') + (pct === 100 ? ' listo' : '')} aria-pressed=${fase === f} onClick=${() => setFase(fase === f ? '' : f)}
       title=${fase === f ? 'Quitar el filtro' : 'Ver solo esta fase'}>
-      <span class="ap-paso-n">${/^\d/.test(f) ? f.match(/^\d+/)[0] : f === 'Completado previo al plan' ? '✓' : '?'}</span>
-      <span class="ap-paso-t">${corta(f)}</span>
+      <span class="ap-paso-n">${f === 'Completado previo al plan' ? '✓' : posFase.has(f) ? posFase.get(f) + 1 : '?'}</span>
+      <span class="ap-paso-t">${corta(f)}</span>${rangoFase(fasesP[posFase.get(f)]) && html`<span class="ap-paso-r num">${rangoFase(fasesP[posFase.get(f)])}</span>`}
       <span class="ap-barra"><i style=${`width:${pct}%`}></i></span>
       <small>${h}/${l.length} hechas${sf ? ` · ${sf} sin fecha` : ''}</small></button></li>`;
   })}</ol>`;
@@ -143,7 +153,8 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     onDrop: (e) => { e.preventDefault(); setSobre(null); const id = e.dataTransfer.getData('text/plain'); if (id) mover(id, k); } });
   const arrastrable = (a) => ({ draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', a.id); e.dataTransfer.effectAllowed = 'move'; } });
   // Cambiar el nombre de una fase o frente: en TODA la Master Task Database y en el Portal. Solo el Administrador.
-  const renombrable = (k) => puedeAdministrar(yo) && ['fase', 'frente'].includes(agrupar) && k && k !== SIN_FASE && k !== SIN_FRENTE;
+  // Las fases se renombran en «Organizar fases» (solo en este proyecto); el lápiz queda para los frentes.
+  const renombrable = (k) => puedeAdministrar(yo) && agrupar === 'frente' && k && k !== SIN_FRENTE;
   const renombrar = async (k, e) => {
     e?.preventDefault(); e?.stopPropagation();
     const campo = CAMPO[agrupar], tipo = agrupar === 'fase' ? 'la fase' : 'el frente';
@@ -182,7 +193,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const bloque = elegidas.length > 0 && html`<div class="ap-bloque" role="toolbar" aria-label="Acciones con las tareas seleccionadas">
     <b>${elegidas.length} ${elegidas.length === 1 ? 'seleccionada' : 'seleccionadas'}</b>
     ${conPlan && html`<select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; enBloque((a) => actualizar(a.id, { fasePlan: v === '-' ? null : v }, yo), `Movidas a ${v === '-' ? 'Sin fase' : v}`); e.target.value = ''; }}>
-      <option value="">Mover a fase…</option>${opcionesPlan().fases.map((f) => html`<option key=${f} value=${f}>${f}</option>`)}<option value="-">Sin fase</option></select>`}
+      <option value="">Mover a fase…</option>${fasesP.map((f) => f.nombre).map((f) => html`<option key=${f} value=${f}>${f}</option>`)}<option value="-">Sin fase</option></select>`}
     <select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; enBloque((a) => actualizar(a.id, { responsable: v, colaboradores: (a.colaboradores || []).filter((x) => x !== v) }, yo), `Asignadas a ${per(v)?.corto}`); e.target.value = ''; }}>
       <option value="">Asignar a…</option>${personasUnicas(yo).map((x) => html`<option key=${x.id} value=${x.id}>${x.corto}</option>`)}</select>
     <select class="control chico" value="" onChange=${(e) => { const v = e.target.value; if (!v) return; let fallo = 0; elegidas.forEach((a) => { const r = cambiarEstatus(a.id, v, yo); if (!r.ok) fallo++; }); ctx.toast(fallo ? `${fallo} no se pudieron cambiar (En pausa pide motivo: hazlo una por una)` : 'Estatus cambiado'); e.target.value = ''; }}>
@@ -200,9 +211,9 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   else if (modo === 'tablero') {
     // Columnas: las que tienen tareas y, para fase y frente, también las vacías (para poder mover tareas ahí).
     const op = opcionesPlan();
-    const extras = agrupar === 'fase' ? [...op.fases, SIN_FASE] : agrupar === 'frente' ? [...op.frentes, SIN_FRENTE] : agrupar === 'estatus' ? ESTATUS.filter((e) => hechas || e.id !== 'hecho').map((e) => e.id) : agrupar === 'prioridad' ? [...PRIORIDADES.map((x) => x.id), ''] : [];
+    const extras = agrupar === 'fase' ? [...fasesP.map((f) => f.nombre), SIN_FASE] : agrupar === 'frente' ? [...op.frentes, SIN_FRENTE] : agrupar === 'estatus' ? ESTATUS.filter((e) => hechas || e.id !== 'hecho').map((e) => e.id) : agrupar === 'prioridad' ? [...PRIORIDADES.map((x) => x.id), ''] : [];
     const llaves = [...new Set([...grupos.map((g) => g.k), ...(fase && agrupar === 'fase' ? [] : extras)])];
-    const cols = (agrupar === 'fase' ? llaves.sort((a, b) => ordenFase(a) - ordenFase(b)) : llaves).map((k) => ({ k, lista: orden(grupos.find((g) => g.k === k)?.lista || []) }));
+    const cols = (agrupar === 'fase' ? llaves.sort((a, b) => ordenF(a) - ordenF(b)) : llaves).map((k) => ({ k, lista: orden(grupos.find((g) => g.k === k)?.lista || []) }));
     cuerpo = html`<div class="pipe-cols vn-kanban ap-tablero" style=${`--n:${cols.length}`}>${cols.map((c) => html`<section key=${c.k || 'sin'} class=${'pipe-col' + (sobre === c.k ? ' sobre' : '')} ...${zona(c.k)}>
       <h3><span class="vn-col-t">${nombreDe(c.k)}</span><span class="num">${c.lista.length}</span>${lapiz(c.k)}</h3>
       <div class="pc-lista">${c.lista.length ? c.lista.map((a) => html`<div key=${a.id} class="ap-arr" ...${arrastrable(a)}><${TarjetaBase} color=${a.estatus === 'hecho' ? 'var(--verde)' : a.prioridad === 'alta' ? 'var(--chispa)' : null} arriba=${extra(a)} titulo=${a.titulo} onClick=${() => ctx.abrir(a.id)}
@@ -235,5 +246,6 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     });
   }
 
-  return html`<div class="ap">${ruta}${barra}${cuerpo}${bloque}</div>`;
+  return html`<div class="ap">${(ruta || botonFases) && html`<div class="ap-ruta-cab">${botonFases}</div>`}${ruta}${barra}${cuerpo}${bloque}
+    ${verFases && html`<${OrganizarFases} p=${p} yo=${yo} toast=${ctx.toast} cerrar=${() => setVerFases(false)} />`}</div>`;
 }

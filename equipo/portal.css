@@ -852,3 +852,29 @@
 .fc-cierre { align-items: center; gap: 10px; flex-wrap: wrap; }
 .fc-caja { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--tinta-2, inherit); }
 .fc-cierre small { font-size: 12px; flex-basis: 100%; padding-left: 32px; }
+
+/* Organizar fases del proyecto (3 dic) */
+.ap-ruta-cab { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.ap-paso-r { grid-column: 1 / -1; font-size: 11px; color: var(--tinta-2); }
+.hoja.fp { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow: auto; }
+.fp-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fp-cab .hoja-t { margin: 0; }
+.fp-lista { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.fp-fila { display: grid; grid-template-columns: 14px 22px minmax(0, 1fr) auto auto; grid-template-areas: 'asa n nombre cuenta acc' '. . fechas fechas fechas'; align-items: center; gap: 6px 8px; padding: 8px 10px; border: 1px solid var(--trazo); border-radius: 10px; background: var(--carbon); }
+.fp-asa { grid-area: asa; } .fp-n { grid-area: n; } .fp-nombre { grid-area: nombre; } .fp-cuenta { grid-area: cuenta; } .fp-acc { grid-area: acc; }
+.fp-fechas { grid-area: fechas; display: flex; gap: 14px; flex-wrap: wrap; }
+.fp-fechas input { width: 150px; }
+.fp-fila.arrastra { opacity: .5; border-style: dashed; }
+.fp-asa { cursor: grab; color: var(--tinta-3); font-size: 12px; letter-spacing: -2px; user-select: none; }
+.fp-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--grafito); color: var(--tinta-2); }
+.fp-nombre { min-width: 0; }
+.fp-fecha { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--tinta-3); white-space: nowrap; }
+.fp-cuenta { font-size: 11px; text-align: right; white-space: nowrap; }
+.fp-acc { display: flex; gap: 2px; }
+.fp-acc .icon-btn:disabled { opacity: .3; }
+.fp-nueva { display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--tinta-3); }
+.fp-nueva input { flex: 1; }
+.fp-quitadas { border-top: 1px solid var(--trazo); margin-top: 8px; }
+.fp-q { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; font-size: 13px; }
+.fp-q span { flex: 1; min-width: 200px; }
+.fp-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

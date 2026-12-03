@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031905';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, vigentes, ordenFasePlan } from './store.js?v=202612031905';
-import { colaborador } from './nube.js?v=202612031905';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031905';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612031940';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto } from './store.js?v=202612031940';
+import { colaborador } from './nube.js?v=202612031940';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612031940';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -140,7 +140,7 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
   const esPersonal = (cid) => cid === 'personal' || !!db.clientes.find((c) => c.id === cid)?.privado;
   const nombreP = (id) => db.personas.find((p) => p.id === id)?.corto;
   // Fases que ya usa el proyecto: si tiene, la tarea nueva se pone en una (si no, quedaba escondida en «Sin fase»).
-  const fasesDe = (pid) => [...new Set(vigentes().filter((a) => a.proyecto === pid && a.fasePlan).map((a) => a.fasePlan))].sort((a, b) => ordenFasePlan(a) - ordenFasePlan(b));
+  const fasesDe = (pid) => fasesProyecto(pid).map((f) => f.nombre);
   const pasos = [
     { id: 'titulo', tipo: 'texto', corto: 'Tarea', pregunta: '¿Qué hay que hacer?', ayuda: 'Empieza con un verbo, así se entiende sola.', placeholder: 'Ej. Enviar el reporte de noviembre',
       sugerencias: ['Enviar', 'Revisar', 'Llamar a', 'Preparar'], falta: 'Escribe qué hay que hacer.', resumen: (x) => x?.trim() },

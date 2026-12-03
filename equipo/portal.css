@@ -790,3 +790,10 @@
 .ca-lista .ap-fila > .ap-lapiz { width: auto; display: inline-grid; place-items: center; }
 .ca-lista .ap-fila > .ap-abrir { width: auto; flex: 1; }
 .ap-fila .cl-f { white-space: nowrap; }
+/* Botón «+ Tarea» siempre a la mano dentro del proyecto (3 dic) */
+.pr-fab { position: fixed; right: 28px; bottom: 28px; z-index: 35; display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: var(--chispa); color: #fff; font: 600 14px Inter, sans-serif; box-shadow: 0 8px 24px color-mix(in srgb, var(--chispa) 40%, transparent), var(--sombra-pop); cursor: pointer; }
+.pr-fab:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.pr-fab:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+.pr-fab .i { width: 18px; height: 18px; }
+.ap-bloque { margin-right: 140px; }
+@media (max-width: 760px) { .pr-fab { right: 16px; bottom: 84px; height: 52px; padding: 0 18px; } .ap-bloque { margin-right: 0; bottom: 148px; } }

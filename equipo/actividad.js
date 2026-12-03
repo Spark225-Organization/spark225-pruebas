@@ -1,10 +1,10 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040040';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612040040';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040040';
-import { colaborador } from './nube.js?v=202612040040';
-import { LoQueNecesita } from './necesita.js?v=202612040040';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612040110';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612040110';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612040110';
+import { colaborador } from './nube.js?v=202612040110';
+import { LoQueNecesita } from './necesita.js?v=202612040110';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -147,15 +147,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
         </div>
         ${(errores.estatus || depAbierta) && html`<div class="aviso-dep">${I('cadena')}<span>${errores.estatus || depAbierta.titulo}</span></div>`}
         ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
-        ${!esNueva && html`<${DetalleTarea} a=${original} b=${b} set=${set} db=${db} />`}
-        <${LoQueNecesita} b=${b} set=${set} db=${db} yo=${yo} abrir=${abrir} />
         ${!esNueva && original.fecha && vecesReprogramada(original) >= 1 && managerDe(original.responsable) && html`<p class="aviso-repro">${I('alerta')}Ya se reprogramó ${vecesReprogramada(original)} ${vecesReprogramada(original) === 1 ? 'vez' : 'veces'}: si cambias la fecha, queda pendiente hasta que la apruebe el manager.</p>`}
-
-        <div class="fila-ico" title="Cliente">
-          ${I('clientes')}
-          <div class="chips-scroll">${db.clientes.filter((c) => !c.privado || b.responsable === yo).map((c) => html`<button key=${c.id} class="cli-op" style=${`--c:${c.color}`} aria-pressed=${b.cliente === c.id}
-            onClick=${() => { setB((x) => ({ ...x, cliente: c.id, proyecto: db.proyectos.some((p) => p.id === x.proyecto && p.cliente === c.id) ? x.proyecto : 'g-' + c.id })); }}><i></i>${c.nombre}</button>`)}</div>
-        </div>
 
         <div class="fila-ico" title="Fecha">
           ${I('semana')}
@@ -209,6 +201,15 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
                 <${Avatar} p=${m} />${m.corto}${dentro && html`<span class="ac-x" aria-hidden="true">×</span>`}${dentro && b.medicoListo?.[m.id] ? html`<small class="tenue"> · listo</small>` : null}</button>`; })}</div></div>
         </div>`}
 
+
+        <div class="fila-ico" title="Cliente">
+          ${I('clientes')}
+          <div class="chips-scroll">${db.clientes.filter((c) => !c.privado || b.responsable === yo).map((c) => html`<button key=${c.id} class="cli-op" style=${`--c:${c.color}`} aria-pressed=${b.cliente === c.id}
+            onClick=${() => { setB((x) => ({ ...x, cliente: c.id, proyecto: db.proyectos.some((p) => p.id === x.proyecto && p.cliente === c.id) ? x.proyecto : 'g-' + c.id })); }}><i></i>${c.nombre}</button>`)}</div>
+        </div>
+
+        <${LoQueNecesita} b=${b} set=${set} db=${db} yo=${yo} abrir=${abrir} />
+
         <div class="fila-ico arriba" title="Pasos">
           ${I('lista')}
           <div style="flex:1;min-width:0">
@@ -245,6 +246,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
             return html`<li key=${i}><b>${p?.corto || '—'}</b> ${h.que}${h.motivo && html`<span class="motivo">${h.motivo}</span>`}<span class="cuando">${haceCuanto(h.cuando)}</span></li>`;
           })}</ul></div>`}
         </div>`}
+
+        ${!esNueva && html`<div class="cajon-final"><${DetalleTarea} a=${original} b=${b} set=${set} db=${db} /></div>`}
       </div>
 
       <div class="cajon-pie">

@@ -3,13 +3,13 @@
 // se ven en lista o en tablero y se filtran por persona o área. Fase y frente vienen de Notion
 // («Fase del plan» y «Frente de trabajo»). Arriba va la ruta del plan: cada fase con su avance.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612040040';
-import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto, fueraDeFase, rangoDeFase, textoRangoFase, dependenciasAbiertas, insumosPendientes } from './store.js?v=202612040040';
-import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612040040';
-import { colaborador } from './nube.js?v=202612040040';
-import { puedeAdministrar } from './estado-cuenta.js?v=202612040040';
-import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612040040';
-import { TarjetaBase } from './vistas-notion.js?v=202612040040';
+import { hoyISO, ESTATUS, PRIORIDADES } from './datos.js?v=202612040110';
+import { estatusVisible, prefsDe, guardarPrefs, areasVigentes, actualizar, vigentes, opcionesPlan, recordarNombrePlan, crear, nuevaVacia, archivar, restaurar, cambiarEstatus, personasUnicas, fasesProyecto, fueraDeFase, rangoDeFase, textoRangoFase, dependenciasAbiertas, insumosPendientes, organizarFases } from './store.js?v=202612040110';
+import { OrganizarFases, rangoFase } from './fases-proyecto.js?v=202612040110';
+import { colaborador } from './nube.js?v=202612040110';
+import { puedeAdministrar } from './estado-cuenta.js?v=202612040110';
+import { I, Anillo, Avatar, fechaRelativa } from './ui.js?v=202612040110';
+import { TarjetaBase } from './vistas-notion.js?v=202612040110';
 
 const PRI = Object.fromEntries(PRIORIDADES.map((p) => [p.id, p.nombre]));
 const SIN_FASE = 'Sin fase';
@@ -53,6 +53,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
   const ordenF = (f) => (f === SIN_FASE ? 999 : posFase.has(f) ? posFase.get(f) : 500 + ordenFase(f));
   const puedeFases = puedeAdministrar(yo) || p.responsable === yo;
   const [verFases, setVerFases] = useState(false);
+  const [renF, setRenF] = useState(null); // fase que se está renombrando aquí mismo
   const conPlan = fasesP.length > 0 || tareas.some((a) => a.fasePlan || a.frente);
   const [agrupar, setAgrupar] = useState(guardado.agrupar && (conPlan || !['fase', 'frente'].includes(guardado.agrupar)) ? guardado.agrupar : conPlan ? 'fase' : 'estatus');
   const [modo, setModo] = useState(guardado.modo || 'lista');
@@ -118,12 +119,36 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
 
   // Ruta del plan: solo si las tareas traen fase.
   const fases = [...new Set([...fasesP.map((f) => f.nombre), ...base.map((a) => a.fasePlan || SIN_FASE)])].filter((f) => f !== SIN_FASE || base.some((a) => !a.fasePlan)).sort((a, b) => ordenF(a) - ordenF(b));
-  const botonFases = puedeFases && html`<button class="btn chico fantasma ap-org" onClick=${() => setVerFases(true)}>${I('ajustes')}Organizar fases</button>`;
+  const botonFases = puedeFases && html`<span class="ap-org-cab"><small class="tenue">Arrastra las fases para ordenarlas · lápiz para renombrar</small>
+    <button class="btn chico ap-org" onClick=${() => setVerFases(true)}>${I('ajustes')}Editar fases y fechas</button></span>`;
+  // Fases editadas aquí mismo (3 dic): renombrar con el lápiz y ordenar arrastrando (ruta o encabezados). Solo en este proyecto.
+  const aplicarFases = (orden, renombre = {}) => {
+    const filas = orden.map((f) => ({ nombre: renombre[f.nombre] || f.nombre, orig: f.nombre, inicio: f.inicio, fin: f.fin }));
+    const { movidas } = organizarFases(p.id, filas, [], yo);
+    return movidas;
+  };
+  const moverFase = (de, a) => {
+    const i = fasesP.findIndex((f) => f.nombre === de), j = fasesP.findIndex((f) => f.nombre === a);
+    if (i < 0 || j < 0 || i === j) return;
+    const l = [...fasesP]; const [x] = l.splice(i, 1); l.splice(j, 0, x);
+    aplicarFases(l); ctx.toast(`«${de}» ahora va en el paso ${j + 1}`);
+  };
+  const renombrarFase = (de, nuevo) => {
+    setRenF(null);
+    const v = (nuevo || '').trim(); if (!v || v === de) return;
+    if (fasesP.some((f) => f.nombre !== de && f.nombre.toLowerCase() === v.toLowerCase())) return ctx.toast(`Ya hay una fase «${v}» en este proyecto.`);
+    const n = aplicarFases(fasesP, { [de]: v });
+    if (fase === de) setFase(v);
+    ctx.toast(`Listo: la fase se llama «${v}»${n ? ` (${n} ${n === 1 ? 'tarea' : 'tareas'}, también en Notion)` : ''}.`);
+  };
+  const faseMovible = (f) => puedeFases && posFase.has(f);
+  const arrastreFase = (f) => (faseMovible(f) ? { draggable: true, onDragStart: (e) => { e.stopPropagation(); e.dataTransfer.setData('text/plain', 'fase:' + f); e.dataTransfer.effectAllowed = 'move'; } } : {});
   const ruta = conPlan && fases.some((f) => f !== SIN_FASE) && html`<ol class="ap-ruta" aria-label="Ruta del plan">${fases.map((f) => {
     const l = base.filter((a) => (a.fasePlan || SIN_FASE) === f);
     const h = l.filter((a) => a.estatus === 'hecho').length, sf = l.filter((a) => a.estatus !== 'hecho' && a.sinFecha).length;
     const pct = l.length ? Math.round((h / l.length) * 100) : 0;
-    return html`<li key=${f}><button class=${'ap-paso' + (fase === f ? ' activo' : '') + (pct === 100 ? ' listo' : '')} aria-pressed=${fase === f} onClick=${() => setFase(fase === f ? '' : f)}
+    return html`<li key=${f} ...${arrastreFase(f)} onDragOver=${(e) => faseMovible(f) && e.preventDefault()}
+      onDrop=${(e) => { const d = e.dataTransfer.getData('text/plain'); if (d.startsWith('fase:') && faseMovible(f)) { e.preventDefault(); moverFase(d.slice(5), f); } }}><button class=${'ap-paso' + (fase === f ? ' activo' : '') + (pct === 100 ? ' listo' : '')} aria-pressed=${fase === f} onClick=${() => setFase(fase === f ? '' : f)}
       title=${fase === f ? 'Quitar el filtro' : 'Ver solo esta fase'}>
       <span class="ap-paso-n">${f === 'Completado previo al plan' ? '✓' : posFase.has(f) ? posFase.get(f) + 1 : '?'}</span>
       <span class="ap-paso-t">${corta(f)}</span>${rangoFase(fasesP[posFase.get(f)]) && html`<span class="ap-paso-r num">${rangoFase(fasesP[posFase.get(f)])}</span>`}
@@ -160,7 +185,7 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     ctx.toast(`«${a.titulo}» pasó a ${nombreDe(k)}`);
   };
   const zona = (k) => ({ onDragOver: (e) => { e.preventDefault(); if (sobre !== k) setSobre(k); }, onDragLeave: () => setSobre(null),
-    onDrop: (e) => { e.preventDefault(); setSobre(null); const id = e.dataTransfer.getData('text/plain'); if (id) mover(id, k); } });
+    onDrop: (e) => { e.preventDefault(); setSobre(null); const id = e.dataTransfer.getData('text/plain'); if (id?.startsWith('fase:')) { if (agrupar === 'fase' && faseMovible(k)) moverFase(id.slice(5), k); return; } if (id) mover(id, k); } });
   const arrastrable = (a) => ({ draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', a.id); e.dataTransfer.effectAllowed = 'move'; } });
   // Cambiar el nombre de una fase o frente: en TODA la Master Task Database y en el Portal. Solo el Administrador.
   // Las fases se renombran en «Organizar fases» (solo en este proyecto); el lápiz queda para los frentes.
@@ -177,7 +202,8 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
     if (fase === k) setFase(a.trim());
     ctx.toast(`Listo: «${k}» ahora se llama «${a.trim()}» (${r.tareas} ${r.tareas === 1 ? 'tarea' : 'tareas'}).`);
   };
-  const lapiz = (k) => renombrable(k) && html`<button class="ap-renom" title="Cambiar el nombre en todos los proyectos" aria-label=${`Cambiar el nombre de ${k}`} onClick=${(e) => renombrar(k, e)}>${I('editar')}</button>`;
+  const lapizFase = (k) => agrupar === 'fase' && faseMovible(k) && html`<button class="ap-renom" title="Cambiar el nombre de esta fase (solo en este proyecto)" aria-label=${`Cambiar el nombre de la fase ${k}`} onClick=${(e) => { e.preventDefault(); e.stopPropagation(); setRenF(k); }}>${I('editar')}</button>`;
+  const lapiz = (k) => lapizFase(k) || renombrable(k) && html`<button class="ap-renom" title="Cambiar el nombre en todos los proyectos" aria-label=${`Cambiar el nombre de ${k}`} onClick=${(e) => renombrar(k, e)}>${I('editar')}</button>`;
 
   const marcar = (id) => setSel((x) => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const renombrarTarea = (a, t) => { setEditando(null); const v = (t || '').trim(); if (v && v !== a.titulo) { actualizar(a.id, { titulo: v }, yo); ctx.toast('Nombre cambiado'); } };
@@ -241,7 +267,10 @@ export function ActividadesProyecto({ p, tareas, ctx, yo, per }) {
       return html`<details key=${g.k || 'sin'} class=${'ap-grupo' + (sobre === g.k ? ' sobre' : '')} open=${!muchas || i === 0 || !!fase || g.lista.some((a) => (a.creada || '') > desde)} ...${zona(g.k)}>
         <summary>${agrupar === 'estatus' ? html`<${Anillo} estatus=${g.k} />` : agrupar === 'persona' && g.k ? html`<${Avatar} p=${per(g.k)} />` : null}
           <input type="checkbox" class="ap-check" checked=${todasDe(g.lista)} onClick=${(e) => e.stopPropagation()} onChange=${() => marcarGrupo(g.lista)} aria-label=${`Seleccionar todas las de ${nombreDe(g.k)}`} />
-          <b>${nombreDe(g.k)}</b>${lapiz(g.k)}<span class="num ap-n">${g.lista.length}</span>
+          ${renF && renF === g.k ? html`<input class="control chico ap-renfase" autofocus value=${g.k} aria-label="Nuevo nombre de la fase"
+              onClick=${(e) => { e.preventDefault(); e.stopPropagation(); }} onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); renombrarFase(g.k, e.target.value); } if (e.key === 'Escape') { e.preventDefault(); setRenF(null); } }}
+              onBlur=${(e) => renombrarFase(g.k, e.target.value)} />`
+            : html`<b ...${agrupar === 'fase' ? arrastreFase(g.k) : {}} class=${agrupar === 'fase' && faseMovible(g.k) ? 'ap-fase-asa' : ''} title=${agrupar === 'fase' && faseMovible(g.k) ? 'Arrastra para cambiar el orden' : ''}>${nombreDe(g.k)}</b>${lapiz(g.k)}`}<span class="num ap-n">${g.lista.length}</span>
           ${av.total > 0 && html`<span class="ap-barra" title=${`${av.hechas} de ${av.total} terminadas`}><i style=${`width:${pct}%`}></i></span><small class="tenue">${pct}%</small>`}
           ${sf ? html`<small class="ap-sf">${sf} sin fecha</small>` : null}
           ${rg && html`<small class="tenue num">${textoRangoFase(rg)}</small>`}${nf ? html`<small class="ap-fuera">${nf} fuera de fechas</small>` : null}</summary>

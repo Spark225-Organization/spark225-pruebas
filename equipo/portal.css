@@ -974,3 +974,8 @@
 .ac-arriba { margin: 0; }
 .ac-arriba .ac-ayuda { margin-bottom: 4px; }
 .cajon-tit .ac-chips { max-height: 76px; overflow-y: auto; }
+.cajon-final { margin-top: 14px; }
+.ap-org-cab { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-ruta li[draggable="true"] { cursor: grab; }
+.ap-fase-asa { cursor: grab; }
+.ap-renfase { max-width: 260px; font-weight: 600; }

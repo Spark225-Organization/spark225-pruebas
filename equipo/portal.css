@@ -1004,3 +1004,9 @@
 .rc-regresar { flex: 1 1 100%; }
 .rc-regresar .control { flex: 1; }
 .ap-aprobar { background: color-mix(in srgb, var(--chispa, #E47739) 15%, transparent); }
+
+/* Reportes por cliente y por proyecto (4 dic) */
+.rp-alcance { display: grid; gap: 12px; }
+.rp-campo { display: grid; gap: 4px; max-width: 420px; }
+.rp-campo .rp-etq { margin: 0; }
+.rp-audiencia { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }

@@ -2,10 +2,10 @@
 // cada quien edita títulos, textos y gráficas, y lo presenta o lo descarga en PDF, PowerPoint o Excel.
 // Reglas: sin precios ni cotizaciones de Spark225, sin datos de pacientes, y armar un reporte nunca cambia datos.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO } from './datos.js?v=202612040230';
-import { reportesGuardados, crearReporte, actualizarReporte, quitarReporte, esAdmin, areasVigentes, nube } from './store.js?v=202612040230';
-import { I, Avatar, Info, haceCuanto } from './ui.js?v=202612040230';
-import { PERIODOS, rangoDe, textoPeriodo, AREAS_REPORTE, nombreArea, FUENTES, reporteNuevo, bloqueNuevo, calcularBloque, tituloBloque, graficaBloque } from './reportes-datos.js?v=202612040230';
+import { hoyISO } from './datos.js?v=202612041030';
+import { reportesGuardados, crearReporte, actualizarReporte, quitarReporte, esAdmin, areasVigentes, nube } from './store.js?v=202612041030';
+import { I, Avatar, Info, haceCuanto } from './ui.js?v=202612041030';
+import { PERIODOS, rangoDe, textoPeriodo, AREAS_REPORTE, nombreArea, FUENTES, reporteNuevo, reporteAlcance, AUDIENCIAS, etiquetaReporte, fuentesPara, bloqueNuevo, calcularBloque, tituloBloque, graficaBloque } from './reportes-datos.js?v=202612041030';
 
 // ---------- Colores (la hoja del reporte siempre es clara, como un documento) ----------
 const MARCA = '#E47739';
@@ -22,12 +22,21 @@ export function ListaReportes({ ctx }) {
   const miArea = areasVigentes().find((a) => (a.personas || []).includes(yo))?.id;
   const [area, setArea] = useState(AREAS_REPORTE.some((a) => a.id === miArea) ? miArea : 'direccion');
   const [periodo, setPeriodo] = useState('mes');
+  // 4 dic: además de por área, por cliente o por proyecto, para el cliente o interno.
+  const [tipo, setTipo] = useState('area');
+  const [cliSel, setCliSel] = useState('');
+  const [proySel, setProySel] = useState('');
+  const [audiencia, setAudiencia] = useState('cliente');
+  const clientes = db.clientes.filter((c) => !c.privado && c.id !== 'interno' && c.id !== 'personal' && (c.etapa || 'activo') === 'activo').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const proyectosCli = db.proyectos.filter((p) => !p.id.startsWith('g-') && (p.fase || 'en_curso') !== 'terminado' && (!cliSel || p.cliente === cliSel)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const [libre, setLibre] = useState(() => rangoDe('libre'));
   const guardados = reportesGuardados();
   const rango = periodo === 'libre' ? libre : rangoDe(periodo);
   const armar = () => {
     if (rango.desde > rango.hasta) { ctx.toast?.('La fecha inicial va antes que la final.'); return; }
-    const r = crearReporte(reporteNuevo(area, periodo, rango, yo), yo);
+    if (tipo !== 'area' && !(tipo === 'cliente' ? cliSel : proySel)) { ctx.toast?.(tipo === 'cliente' ? 'Elige el cliente.' : 'Elige el proyecto.'); return; }
+    const base = tipo === 'area' ? reporteNuevo(area, periodo, rango, yo) : reporteAlcance({ tipo, id: tipo === 'cliente' ? cliSel : proySel }, audiencia, periodo, rango);
+    const r = crearReporte(base, yo);
     location.hash = '#/reporte/' + r.id;
   };
   const per = (id) => db.personas.find((p) => p.id === id);
@@ -37,18 +46,28 @@ export function ListaReportes({ ctx }) {
 
     <section class="ca-panel rp-nuevo">
       <h2>Nuevo reporte</h2>
-      <fieldset class="rp-areas"><legend>Área</legend>
+      <div class="rp-periodo"><span class="rp-etq">De qué</span>
+        <div class="segmentado chico rp-seg">${[['area', 'Área'], ['cliente', 'Cliente'], ['proyecto', 'Proyecto']].map(([k, t]) => html`<button key=${k} aria-pressed=${tipo === k} onClick=${() => setTipo(k)}>${t}</button>`)}</div></div>
+      ${tipo !== 'area' && html`<div class="rp-alcance">
+        <label class="rp-campo"><span class="rp-etq">Cliente</span><select class="control" value=${cliSel} onChange=${(e) => { setCliSel(e.target.value); setProySel(''); }}>
+          <option value="">${tipo === 'cliente' ? 'Elige el cliente…' : 'Todos los clientes'}</option>${clientes.map((c) => html`<option key=${c.id} value=${c.id}>${c.nombre}</option>`)}</select></label>
+        ${tipo === 'proyecto' && html`<label class="rp-campo"><span class="rp-etq">Proyecto</span><select class="control" value=${proySel} onChange=${(e) => { setProySel(e.target.value); const p = db.proyectos.find((x) => x.id === e.target.value); if (p && !cliSel) setCliSel(p.cliente); }}>
+          <option value="">Elige el proyecto…</option>${proyectosCli.map((p) => html`<option key=${p.id} value=${p.id}>${p.nombre}${cliSel ? '' : ` · ${db.clientes.find((c) => c.id === p.cliente)?.nombre || ''}`}</option>`)}</select></label>`}
+        <fieldset class="rp-audiencia"><legend class="rp-etq">Para quién</legend>${AUDIENCIAS.map((a) => html`<label key=${a.id} class=${'rp-area' + (audiencia === a.id ? ' on' : '')}>
+          <input type="radio" name="rp-aud" checked=${audiencia === a.id} onChange=${() => setAudiencia(a.id)} /><span class="rp-area-ico">${I(a.id === 'cliente' ? 'clientes' : 'equipo')}</span><b>${a.nombre}</b><small>${a.ayuda}</small></label>`)}</fieldset>
+      </div>`}
+      ${tipo === 'area' && html`<fieldset class="rp-areas"><legend>Área</legend>
         ${AREAS_REPORTE.map((a) => html`<label key=${a.id} class=${'rp-area' + (area === a.id ? ' on' : '')}>
           <input type="radio" name="rp-area" value=${a.id} checked=${area === a.id} onChange=${() => setArea(a.id)} />
           <span class="rp-area-ico">${I(a.icono)}</span><b>${a.nombre}</b><small>${a.ayuda}</small></label>`)}
-      </fieldset>
+      </fieldset>`}
       <div class="rp-periodo"><span class="rp-etq">Periodo</span>
         <div class="segmentado chico rp-seg">${PERIODOS.map((p) => html`<button key=${p.id} aria-pressed=${periodo === p.id} onClick=${() => setPeriodo(p.id)}>${p.nombre}</button>`)}</div>
         ${periodo === 'libre' && html`<span class="rp-fechas"><input type="date" class="control chico" value=${libre.desde} onInput=${(e) => setLibre({ ...libre, desde: e.target.value })} aria-label="Desde" />
           <span>a</span><input type="date" class="control chico" value=${libre.hasta} onInput=${(e) => setLibre({ ...libre, hasta: e.target.value })} aria-label="Hasta" /></span>`}
         <span class="tenue rp-rango">${textoPeriodo(rango)}</span>
       </div>
-      <button class="btn prim" onClick=${armar}>${I('grafica')}Armar reporte de ${nombreArea(area)}</button>
+      <button class="btn prim" onClick=${armar}>${I('grafica')}${tipo === 'area' ? `Armar reporte de ${nombreArea(area)}` : `Armar reporte ${audiencia === 'interno' ? 'interno' : 'para el cliente'}`}</button>
     </section>
 
     ${nube.sinRH && html`<p class="ca-nota">Los reportes se guardan en este navegador hasta activar el guardado en la base (un paso de una vez).</p>`}
@@ -56,8 +75,8 @@ export function ListaReportes({ ctx }) {
       <h2>Guardados <span class="num tenue">${guardados.length}</span></h2>
       ${guardados.length === 0 ? html`<div class="ls-vacia"><p>Aún no hay reportes. Elige un área y un periodo y toca «Armar reporte».</p></div>` : html`<ul class="ca-lista">${guardados.map((r) => html`<li key=${r.id}>
         <a href=${'#/reporte/' + r.id} class="rp-g">
-          <span class="rp-g-ico">${I(AREAS_REPORTE.find((a) => a.id === r.area)?.icono || 'documento')}</span>
-          <span class="cl-t">${r.titulo}<small class="tenue">${nombreArea(r.area)} · ${textoPeriodo(r.periodo)}</small></span>
+          <span class="rp-g-ico">${I(r.alcance ? (r.alcance.tipo === 'cliente' ? 'clientes' : 'foco') : AREAS_REPORTE.find((a) => a.id === r.area)?.icono || 'documento')}</span>
+          <span class="cl-t">${r.titulo}<small class="tenue">${etiquetaReporte(r)} · ${textoPeriodo(r.periodo)}</small></span>
           <${Avatar} p=${per(r.autor)} /><span class="num cl-f">${haceCuanto(r.editado)}</span></a>
         ${(r.autor === yo || esAdmin(yo)) && html`<button class="icon-btn peligro" aria-label=${`Quitar ${r.titulo}`} title="Quitar" onClick=${() => { if (confirm(`¿Quitar «${r.titulo}»? No se puede deshacer.`)) quitarReporte(r.id, yo); }}>${I('papelera')}</button>`}
       </li>`)}</ul>`}
@@ -101,7 +120,7 @@ export function EditorReporte({ id, ctx }) {
       </span>
       <span class="rp-acc">
         <span class="rel"><button class="btn chico" onClick=${() => setMenu(menu === 'agregar' ? null : 'agregar')} aria-expanded=${menu === 'agregar'}>${I('mas')}Agregar bloque</button>
-          ${menu === 'agregar' && html`<div class="rp-menu" role="menu">${Object.entries(FUENTES).map(([k, f]) => html`<button key=${k} role="menuitem" onClick=${() => agregar(k)}>${I(ICONO_GRAFICA[f.graficas[0]] || 'lista')}${f.nombre}</button>`)}</div>`}</span>
+          ${menu === 'agregar' && html`<div class="rp-menu" role="menu">${fuentesPara(r).map(([k, f]) => html`<button key=${k} role="menuitem" onClick=${() => agregar(k)}>${I(ICONO_GRAFICA[f.graficas[0]] || 'lista')}${f.nombre}</button>`)}</div>`}</span>
         <button class="btn chico" onClick=${() => setPresentando(true)}>${I('externo')}Presentar</button>
         <span class="rel"><button class="btn prim chico" onClick=${() => setMenu(menu === 'descargar' ? null : 'descargar')} aria-expanded=${menu === 'descargar'} disabled=${!!ocupado}>${I('subir', 'rot-180')}${ocupado || 'Descargar'}</button>
           ${menu === 'descargar' && html`<div class="rp-menu der" role="menu">
@@ -115,7 +134,7 @@ export function EditorReporte({ id, ctx }) {
       <${Portada} r=${r} autor=${autor} editar=${(t) => cambiar({ titulo: t || r.titulo })} />
       ${r.bloques.map((b, i) => html`<${Bloque} key=${b.id} b=${b} d=${calc[b.id]} primero=${i === 0} ultimo=${i === r.bloques.length - 1}
         cambiar=${(c) => cambiarBloque(b.id, c)} subir=${() => mover(i, -1)} bajar=${() => mover(i, 1)} quitar=${() => quitar(b.id)} />`)}
-      <footer class="rp-pie">Spark225 · ${nombreArea(r.area)} · ${textoPeriodo(r.periodo)} · Preparado con los datos del Portal de colaboradores</footer>
+      <footer class="rp-pie">Spark225 · ${etiquetaReporte(r)} · ${textoPeriodo(r.periodo)}${r.audiencia === 'cliente' ? '' : ' · Preparado con los datos del Portal de colaboradores'}</footer>
     </article>
     ${presentando && html`<${Presentacion} r=${r} calc=${calc} autor=${autor} cerrar=${() => setPresentando(false)} />`}
   </div>`;
@@ -125,7 +144,7 @@ function Portada({ r, autor, editar, diapo }) {
   return html`<header class=${'rp-portada' + (diapo ? ' diapo' : '')}>
     <div class="rp-marca"><img src="./icons/iso.png" alt="" width="40" height="40" /><b>Spark225</b></div>
     ${editar ? html`<${Editable} valor=${r.titulo} clase="rp-titulo" etiqueta="Título del reporte" onCambio=${editar} />` : html`<h1 class="rp-titulo">${r.titulo}</h1>`}
-    <p class="rp-meta">${nombreArea(r.area)} · ${textoPeriodo(r.periodo)}${autor ? ` · Preparado por ${autor.nombre || autor.corto}` : ''} · ${new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p>
+    <p class="rp-meta">${etiquetaReporte(r)} · ${textoPeriodo(r.periodo)}${autor ? ` · Preparado por ${autor.nombre || autor.corto}` : ''} · ${new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p>
     <i class="rp-franja" aria-hidden="true"></i>
   </header>`;
 }
@@ -292,7 +311,7 @@ function Presentacion({ r, calc, autor, cerrar }) {
         <h2 class="rp-h2">${tituloBloque(b)}</h2>
         ${(b.texto ?? calc[b.id].resumen) && html`<p class="rp-texto">${b.texto ?? calc[b.id].resumen}</p>`}
         <div class="rp-diapo-v">${FUENTES[b.fuente]?.captura ? html`<${Tabla} t=${calc[b.id].tabla} max=${8} />` : graficaBloque(b) === 'tabla' || (!calc[b.id].serie && calc[b.id].tabla) ? html`<${Tabla} t=${calc[b.id].tabla || { cols: [], filas: [] }} max=${8} />` : html`<${Visual} tipo=${graficaBloque(b)} d=${calc[b.id]} />`}</div>
-        <span class="rp-diapo-pie">Spark225 · ${nombreArea(r.area)} · ${textoPeriodo(r.periodo)}</span>
+        <span class="rp-diapo-pie">Spark225 · ${etiquetaReporte(r)} · ${textoPeriodo(r.periodo)}</span>
       </section>`}
     </div>
     <div class="rp-pres-ctrl">
@@ -332,13 +351,13 @@ export async function exportarPPT(r, calc, autor, probar) {
   pptx.title = r.titulo; pptx.company = 'Spark225'; pptx.author = autor?.nombre || 'Spark225';
   const tit = { fontFace: 'Sora', bold: true, color: '1E2329' }, cuerpo = { fontFace: 'Inter', color: '52514E' };
   const franja = (s) => { s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.12, fill: { color: 'F5C245' }, line: { color: 'F5C245' } }); s.addShape(pptx.ShapeType.rect, { x: 6.66, y: 0, w: 6.67, h: 0.12, fill: { color: 'E47739' }, line: { color: 'E47739' } }); };
-  const pie = (s) => s.addText(`Spark225 · ${nombreArea(r.area)} · ${textoPeriodo(r.periodo)}`, { x: 0.6, y: 7.0, w: 12, h: 0.3, fontSize: 10, ...cuerpo, color: '898781' });
+  const pie = (s) => s.addText(`Spark225 · ${etiquetaReporte(r)} · ${textoPeriodo(r.periodo)}`, { x: 0.6, y: 7.0, w: 12, h: 0.3, fontSize: 10, ...cuerpo, color: '898781' });
   // Portada
   const p = pptx.addSlide(); franja(p);
   try { p.addImage({ path: new URL('./icons/iso.png', location.href).href, x: 0.6, y: 0.7, w: 0.8, h: 0.8 }); } catch (_) { /* sin logo */ }
   p.addText('Spark225', { x: 1.55, y: 0.85, w: 4, h: 0.5, fontSize: 18, ...tit });
   p.addText(r.titulo, { x: 0.6, y: 2.4, w: 12, h: 1.6, fontSize: 36, ...tit, valign: 'top' });
-  p.addText(`${nombreArea(r.area)} · ${textoPeriodo(r.periodo)}${autor ? ` · Preparado por ${autor.nombre || autor.corto}` : ''}`, { x: 0.6, y: 4.2, w: 12, h: 0.5, fontSize: 16, ...cuerpo });
+  p.addText(`${etiquetaReporte(r)} · ${textoPeriodo(r.periodo)}${autor ? ` · Preparado por ${autor.nombre || autor.corto}` : ''}`, { x: 0.6, y: 4.2, w: 12, h: 0.5, fontSize: 16, ...cuerpo });
   for (const b of r.bloques.filter((x) => !x.oculto)) {
     const d = calc[b.id], g = graficaBloque(b), texto = b.texto ?? d.resumen;
     const s = pptx.addSlide(); franja(s); pie(s);
@@ -386,7 +405,7 @@ export async function exportarExcel(r, calc, autor, probar) {
   await cargarScript(XLSX_URL);
   const X = window.XLSX;
   const wb = X.utils.book_new();
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([[r.titulo], ['Área', nombreArea(r.area)], ['Periodo', textoPeriodo(r.periodo)], ['Del', r.periodo.desde], ['Al', r.periodo.hasta], ['Preparado por', autor?.nombre || autor?.corto || ''], ['Generado', hoyISO()], [], ['Datos del Portal de colaboradores de Spark225. Sin precios ni datos de pacientes.']]), 'Resumen');
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([[r.titulo], ['Reporte', etiquetaReporte(r)], ['Periodo', textoPeriodo(r.periodo)], ['Del', r.periodo.desde], ['Al', r.periodo.hasta], ['Preparado por', autor?.nombre || autor?.corto || ''], ['Generado', hoyISO()], [], ['Datos del Portal de colaboradores de Spark225. Sin precios ni datos de pacientes.']]), 'Resumen');
   const usados = new Set(['Resumen']);
   for (const b of r.bloques.filter((x) => !x.oculto && x.fuente !== 'texto')) {
     const d = calc[b.id];

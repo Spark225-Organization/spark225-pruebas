@@ -1,8 +1,8 @@
 // Reportes: de dónde sale cada número. Cada «fuente» lee los datos del Portal para un área y un periodo
 // y devuelve indicadores, una serie para graficar, una tabla y un resumen escrito. Nada de aquí modifica datos.
-import { reglas } from './store.js?v=202612040230';
-import { hoyISO, sumarDias } from './datos.js?v=202612040230';
-import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap } from './store.js?v=202612040230';
+import { reglas } from './store.js?v=202612041030';
+import { hoyISO, sumarDias } from './datos.js?v=202612041030';
+import { store, vigentes, evaluarEntrega, saludProyecto, areasVigentes, datosFocusMap, fasesProyecto, esperaAprobacion } from './store.js?v=202612041030';
 
 // ---------- Periodos ----------
 const lunes = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -134,6 +134,176 @@ function focusMapEn(area, r) {
 
 // ---------- Fuentes ----------
 // tipo de gráfica: 'kpis' (indicadores), 'barras', 'linea', 'dona', 'tabla'. La primera de «graficas» es la de arranque.
+// ---------- Reportes por proyecto y por cliente (4 dic) ----------
+// alcance: { tipo: 'proyecto' | 'cliente', id }. audiencia: 'cliente' (presentable, sin nombres del equipo ni puntualidad) o 'interno'.
+export const AUDIENCIAS = [
+  { id: 'cliente', nombre: 'Para el cliente', ayuda: 'Avance, entregas y lo que necesitamos. Sin nombres del equipo ni indicadores internos.' },
+  { id: 'interno', nombre: 'Interno', ayuda: 'Lo mismo, más quién lleva qué, lo vencido y lo que espera aprobación.' },
+];
+const proyectosDeAlcance = (al) => {
+  const ps = store.get().proyectos;
+  if (al.tipo === 'proyecto') return ps.filter((p) => p.id === al.id);
+  return ps.filter((p) => p.cliente === al.id && !p.id.startsWith('g-') && (p.fase || 'en_curso') !== 'terminado');
+};
+function tareasAlcance(al) {
+  const ids = new Set(proyectosDeAlcance(al).map((p) => p.id));
+  return vigentes().filter((a) => a.cliente !== 'personal' && !a.personal && !a.descartada && (ids.has(a.proyecto) || (al.tipo === 'cliente' && a.cliente === al.id)));
+}
+export function nombreAlcance(al) {
+  if (!al) return '';
+  const db = store.get();
+  return al.tipo === 'proyecto' ? db.proyectos.find((p) => p.id === al.id)?.nombre || 'Proyecto' : db.clientes.find((c) => c.id === al.id)?.nombre || 'Cliente';
+}
+export const etiquetaReporte = (r) => (r.alcance ? `${r.alcance.tipo === 'proyecto' ? 'Proyecto' : 'Cliente'} ${nombreAlcance(r.alcance)} · ${r.audiencia === 'interno' ? 'Interno' : 'Para el cliente'}` : nombreArea(r.area));
+const nombreProyecto = (id) => store.get().proyectos.find((p) => p.id === id)?.nombre || 'Sin proyecto';
+// Avance de cada fase del plan: tareas, terminadas y estado contra sus fechas.
+function fasesConAvance(p, tareas, hoy) {
+  const ts = tareas.filter((a) => a.proyecto === p.id);
+  const fs = fasesProyecto(p.id);
+  const nombres = [...fs.map((x) => x.nombre), ...(ts.some((a) => !a.fasePlan) ? [null] : [])];
+  return nombres.map((n) => {
+    const fz = fs.find((x) => x.nombre === n) || {};
+    const l = ts.filter((a) => (a.fasePlan || null) === n);
+    const h = l.filter((a) => a.estatus === 'hecho').length;
+    const av = l.length ? Math.round((h / l.length) * 100) : null;
+    const estado = l.length && h === l.length ? 'Terminada' : fz.fin && fz.fin < hoy ? 'Atrasada' : fz.inicio && fz.inicio <= hoy ? 'En curso' : fz.inicio ? 'Por iniciar' : h ? 'En curso' : 'Sin fechas';
+    return { p, nombre: n || 'Sin fase', inicio: fz.inicio || null, fin: fz.fin || null, n: l.length, h, av, estado };
+  }).filter((x) => x.n || x.inicio);
+}
+const TONO_FASE = { Terminada: 'bien_fuerte', 'En curso': 'bien', Atrasada: 'riesgo', 'Por iniciar': 'neutro', 'Sin fechas': 'neutro' };
+const rangoFase = (x) => (x.inicio || x.fin ? `${fechaCorta(x.inicio)} – ${fechaCorta(x.fin)}` : 'Sin fechas');
+const faseActual = (fases, hoy) => fases.filter((x) => x.inicio && x.inicio <= hoy && (!x.fin || x.fin >= hoy));
+const varios = (al) => al.tipo === 'cliente';
+const conResp = (rep) => rep?.audiencia === 'interno';
+
+const FUENTES_PROYECTO = {
+  pr_resumen: {
+    nombre: 'Resumen del proyecto', graficas: ['kpis'], proyecto: true,
+    calcular({ reporte, hoy }) {
+      const al = reporte.alcance, ps = proyectosDeAlcance(al), t = tareasAlcance(al);
+      const fases = ps.flatMap((p) => fasesConAvance(p, t, hoy));
+      const act = faseActual(fases, hoy);
+      const hechas = t.filter((a) => a.estatus === 'hecho').length;
+      const avance = pct(hechas, t.length);
+      const atrasadas = fases.filter((x) => x.estado === 'Atrasada');
+      const p = ps[0];
+      const sig = ps.map((x) => x.proximoHito && `${x.proximoHito}${x.fechaProximoHito ? ` (${fechaCorta(x.fechaProximoHito)})` : ''}`).filter(Boolean);
+      return {
+        kpis: [
+          { etq: 'Avance general', valor: avance === null ? '—' : `${avance} %`, sub: `${hechas} de ${plural(t.length, 'tarea', 'tareas')} terminadas` },
+          { etq: varios(al) ? 'Proyectos activos' : 'Fase actual', valor: varios(al) ? ps.length : act.length ? act.map((x) => x.nombre).join(' y ') : '—', sub: varios(al) ? ps.map((x) => x.nombre).join(', ') : act.length ? act.map(rangoFase).join(' · ') : 'Sin fase en curso según sus fechas' },
+          { etq: 'Fases atrasadas', valor: atrasadas.length, tono: atrasadas.length ? 'riesgo' : 'bien', sub: atrasadas.length ? atrasadas.map((x) => x.nombre).join(', ') : 'Todas dentro de sus fechas' },
+        ],
+        resumen: [
+          !varios(al) && p?.objetivo ? `Objetivo: ${p.objetivo.trim()}` : null,
+          act.length ? `Vamos en ${act.map((x) => `«${x.nombre}» (${rangoFase(x)}, ${x.av ?? 0} % de avance)`).join(' y ')}.` : null,
+          sig.length ? `Próximo hito: ${sig.join('; ')}.` : null,
+        ].filter(Boolean).join(' '),
+      };
+    },
+  },
+  pr_fases: {
+    nombre: 'Avance por fase', graficas: ['barras', 'tabla'], proyecto: true,
+    calcular({ reporte, hoy }) {
+      const al = reporte.alcance, t = tareasAlcance(al);
+      const fases = proyectosDeAlcance(al).flatMap((p) => fasesConAvance(p, t, hoy));
+      const etq = (x) => (varios(al) ? `${x.p.nombre} · ${x.nombre}` : x.nombre);
+      return {
+        serie: { unidad: '% terminado', max: 100, estados: true, puntos: fases.map((x) => ({ etq: etq(x), valor: x.av ?? 0, tono: TONO_FASE[x.estado] })) },
+        tabla: { cols: [...(varios(al) ? ['Proyecto'] : []), 'Fase', 'Fechas', 'Tareas', 'Terminadas', 'Avance', 'Estado'],
+          filas: fases.map((x) => [...(varios(al) ? [x.p.nombre] : []), x.nombre, rangoFase(x), x.n, x.h, x.av === null ? '—' : `${x.av} %`, x.estado]) },
+        resumen: fases.length ? `${plural(fases.length, 'fase', 'fases')}: ${[['Terminada', 'terminada', 'terminadas'], ['En curso', 'en curso', 'en curso'], ['Atrasada', 'atrasada', 'atrasadas'], ['Por iniciar', 'por iniciar', 'por iniciar']].map(([e, uno, va]) => { const k = fases.filter((x) => x.estado === e).length; return k ? `${k} ${k === 1 ? uno : va}` : null; }).filter(Boolean).join(', ')}.` : 'El proyecto aún no tiene fases.',
+      };
+    },
+  },
+  pr_hecho: {
+    nombre: 'Lo que hicimos en el periodo', graficas: ['tabla', 'barras'], proyecto: true,
+    calcular({ reporte, r }) {
+      const al = reporte.alcance;
+      const l = tareasAlcance(al).filter((a) => enRango(entregaDe(a), r)).sort((a, b) => entregaDe(a).localeCompare(entregaDe(b)));
+      const porFase = {}; l.forEach((a) => { const k = a.fasePlan || 'Sin fase'; porFase[k] = (porFase[k] || 0) + 1; });
+      return {
+        serie: { unidad: 'tareas terminadas', puntos: Object.entries(porFase).map(([etq, valor]) => ({ etq, valor })) },
+        tabla: { cols: [...(varios(al) ? ['Proyecto'] : []), 'Fase', 'Tarea', 'Terminada', ...(conResp(reporte) ? ['Responsable'] : [])],
+          filas: l.map((a) => [...(varios(al) ? [nombreProyecto(a.proyecto)] : []), a.fasePlan || 'Sin fase', a.titulo, fechaCorta(entregaDe(a)), ...(conResp(reporte) ? [nombrePersona(a.responsable)] : [])]) },
+        resumen: l.length ? `En el periodo ${seEntrego(l.length)}${Object.keys(porFase).length > 1 ? `, en ${Object.keys(porFase).length} fases` : ''}.` : 'En el periodo no se terminaron tareas.',
+      };
+    },
+  },
+  pr_sigue: {
+    nombre: 'Lo que sigue', graficas: ['tabla'], proyecto: true,
+    calcular({ reporte, r, hoy }) {
+      const al = reporte.alcance, t = tareasAlcance(al);
+      const ps = proyectosDeAlcance(al);
+      const actuales = new Set(ps.flatMap((p) => faseActual(fasesConAvance(p, t, hoy), hoy).map((x) => p.id + '|' + x.nombre)));
+      const tope = sumarDias(r.hasta > hoy ? r.hasta : hoy, 14);
+      const l = t.filter((a) => a.estatus !== 'hecho' && ((!a.sinFecha && a.fecha && a.fecha <= tope) || actuales.has(a.proyecto + '|' + a.fasePlan)))
+        .sort((a, b) => (a.sinFecha - b.sinFecha) || (a.fecha || '').localeCompare(b.fecha || ''));
+      const vencidas = l.filter((a) => !a.sinFecha && a.fecha < hoy);
+      const est = { pendiente: 'Por iniciar', en_curso: 'En curso', esperando: 'En revisión', bloqueado: 'En pausa' };
+      return {
+        tabla: { cols: [...(varios(al) ? ['Proyecto'] : []), 'Fase', 'Tarea', 'Fecha', 'Estado', ...(conResp(reporte) ? ['Responsable'] : [])],
+          filas: l.slice(0, 25).map((a) => [...(varios(al) ? [nombreProyecto(a.proyecto)] : []), a.fasePlan || 'Sin fase', a.titulo, a.sinFecha ? 'Por definir' : fechaCorta(a.fecha), est[a.estatus] || a.estatus, ...(conResp(reporte) ? [nombrePersona(a.responsable)] : [])]) },
+        resumen: l.length ? `${plural(l.length, 'tarea sigue', 'tareas siguen')} en la fase actual o en las próximas dos semanas${l.length > 25 ? ' (aquí van las primeras 25)' : ''}.${conResp(reporte) && vencidas.length ? ` ${plural(vencidas.length, 'ya está vencida', 'ya están vencidas')}.` : ''}` : 'No hay tareas abiertas para las próximas dos semanas.',
+      };
+    },
+  },
+  pr_bloqueos: {
+    nombre: 'Decisiones y bloqueos', graficas: ['tabla'], proyecto: true,
+    calcular({ reporte }) {
+      const al = reporte.alcance, ps = proyectosDeAlcance(al);
+      const filas = [];
+      ps.forEach((p) => {
+        if (p.decision) filas.push([...(varios(al) ? [p.nombre] : []), 'Decisión requerida', p.decision]);
+        if (p.bloqueo) filas.push([...(varios(al) ? [p.nombre] : []), 'Bloqueo', p.bloqueo]);
+      });
+      tareasAlcance(al).filter((a) => a.estatus === 'bloqueado').forEach((a) => filas.push([...(varios(al) ? [nombreProyecto(a.proyecto)] : []), 'En pausa', `${a.titulo}${a.motivo ? `: ${a.motivo}` : ''}`]));
+      return {
+        tabla: { cols: [...(varios(al) ? ['Proyecto'] : []), 'Tipo', 'Detalle'], filas },
+        resumen: filas.length ? `${plural(filas.length, 'tema necesita', 'temas necesitan')} atención o decisión.` : 'No hay decisiones pendientes ni bloqueos.',
+      };
+    },
+  },
+  pr_necesitamos: {
+    nombre: 'Lo que necesitamos del cliente', graficas: ['tabla'], proyecto: true,
+    calcular({ reporte, hoy }) {
+      const al = reporte.alcance;
+      const l = tareasAlcance(al).filter((a) => a.estatus !== 'hecho').flatMap((a) => (a.insumos || []).filter((n) => !n.recibido && n.externo).map((n) => ({ a, n })))
+        .sort((x, y) => (x.n.cuando || '').localeCompare(y.n.cuando || ''));
+      const dias = (iso) => (iso ? Math.max(0, Math.round((new Date(hoy + 'T12:00:00') - new Date(iso)) / 864e5)) : null);
+      return {
+        tabla: { cols: [...(varios(al) ? ['Proyecto'] : []), 'Qué necesitamos', 'De quién', 'Para la tarea', 'Pedido el', 'Días esperando'],
+          filas: l.map(({ a, n }) => [...(varios(al) ? [nombreProyecto(a.proyecto)] : []), n.texto, n.externo, a.titulo, fechaCorta(n.cuando), dias(n.cuando)]) },
+        resumen: l.length ? `${plural(l.length, 'insumo pendiente', 'insumos pendientes')} de parte del cliente${l.some(({ n }) => dias(n.cuando) > 7) ? '; algunos llevan más de una semana.' : '.'}` : 'No hay insumos pendientes del cliente. Se agregan en cada tarea, en «Lo que necesita», eligiendo «Alguien externo».',
+      };
+    },
+  },
+  pr_aprobacion: {
+    nombre: 'Por aprobar', graficas: ['tabla'], proyecto: true, interno: true,
+    calcular({ reporte }) {
+      const al = reporte.alcance;
+      const l = tareasAlcance(al).filter(esperaAprobacion);
+      return {
+        tabla: { cols: [...(varios(al) ? ['Proyecto'] : []), 'Tarea', 'Fase', 'Aprueba', 'Desde'], filas: l.map((a) => [...(varios(al) ? [nombreProyecto(a.proyecto)] : []), a.titulo, a.fasePlan || 'Sin fase', nombrePersona(a.aprobador), fechaCorta(a.aprobacion?.cuando)]) },
+        resumen: l.length ? `${plural(l.length, 'tarea espera', 'tareas esperan')} aprobación.` : 'Nada espera aprobación.',
+      };
+    },
+  },
+  pr_equipo: {
+    nombre: 'Carga y vencidas por persona', graficas: ['barras', 'tabla'], proyecto: true, interno: true,
+    calcular({ reporte, hoy }) {
+      const ab = tareasAlcance(reporte.alcance).filter((a) => a.estatus !== 'hecho');
+      const ids = [...new Set(ab.map((a) => a.responsable || null))];
+      const filas = ids.map((id) => { const l = ab.filter((a) => (a.responsable || null) === id); return { id, n: l.length, v: l.filter((a) => !a.sinFecha && a.fecha < hoy).length, sf: l.filter((a) => a.sinFecha || !a.fecha).length }; }).sort((a, b) => b.n - a.n);
+      return {
+        serie: { unidad: 'tareas abiertas', puntos: filas.map((x) => ({ etq: x.id ? nombrePersona(x.id) : 'Por asignar', valor: x.n })) },
+        tabla: { cols: ['Persona', 'Abiertas', 'Vencidas', 'Sin fecha'], filas: filas.map((x) => [x.id ? nombrePersona(x.id) : 'Por asignar', x.n, x.v, x.sf]) },
+        resumen: filas.length ? `${plural(ab.length, 'tarea abierta', 'tareas abiertas')}: ${filas.reduce((s, x) => s + x.v, 0)} vencidas y ${filas.reduce((s, x) => s + x.sf, 0)} sin fecha.` : 'No hay tareas abiertas.',
+      };
+    },
+  },
+};
+
 export const FUENTES = {
   entregas: {
     nombre: 'Entregas del periodo', graficas: ['kpis'],
@@ -352,6 +522,7 @@ export const FUENTES = {
       };
     },
   },
+  ...FUENTES_PROYECTO,
   texto: { nombre: 'Texto libre', graficas: ['texto'], calcular: () => ({ resumen: '' }) },
 };
 
@@ -370,6 +541,11 @@ export function bloqueNuevo(fuente, titulo = null) {
   if (fuente === 'texto') b.texto = '';
   return b;
 }
+const PLANTILLA_PROYECTO = ['pr_resumen', 'pr_fases', 'pr_hecho', 'pr_sigue', 'pr_bloqueos', 'pr_necesitamos', 'pr_aprobacion', 'pr_equipo', ['texto', 'Siguientes pasos y acuerdos']];
+export function reporteAlcance(alcance, audiencia, tipoPeriodo, rango) {
+  const bloques = PLANTILLA_PROYECTO.filter((x) => audiencia === 'interno' || !FUENTES[Array.isArray(x) ? x[0] : x].interno).map((x) => (Array.isArray(x) ? bloqueNuevo(x[0], x[1]) : bloqueNuevo(x)));
+  return { titulo: `${nombreAlcance(alcance)} · Reporte de avance · ${textoPeriodo(rango)}`, area: null, alcance, audiencia, periodo: { tipo: tipoPeriodo, ...rango }, bloques };
+}
 export function reporteNuevo(area, tipoPeriodo, rango, uId) {
   const bloques = PLANTILLAS[area].map((x) => (Array.isArray(x) ? bloqueNuevo(x[0], x[1]) : bloqueNuevo(x)));
   // Pauta: arranca con los clientes con los que trabajó el área en el periodo (se pueden agregar o quitar).
@@ -384,9 +560,12 @@ export function reporteNuevo(area, tipoPeriodo, rango, uId) {
 export function calcularBloque(reporte, bloque, hoy = hoyISO()) {
   const fu = FUENTES[bloque.fuente];
   if (!fu) return { resumen: '' };
-  try { return fu.calcular({ area: reporte.area, r: { desde: reporte.periodo.desde, hasta: reporte.periodo.hasta }, hoy, bloque }); }
+  if (fu.proyecto && !reporte.alcance) return { resumen: 'Este bloque es para reportes de proyecto o de cliente.' };
+  try { return fu.calcular({ area: reporte.area, r: { desde: reporte.periodo.desde, hasta: reporte.periodo.hasta }, hoy, bloque, reporte }); }
   catch (e) { console.warn('reporte', bloque.fuente, e); return { resumen: 'No se pudo calcular este bloque.' }; }
 }
+// Qué bloques se pueden agregar a un reporte: los de área o los de proyecto (y los internos solo en la versión interna).
+export const fuentesPara = (r) => Object.entries(FUENTES).filter(([k, f]) => k === 'texto' || (r.alcance ? f.proyecto && (r.audiencia === 'interno' || !f.interno) : !f.proyecto));
 export const tituloBloque = (b) => b.titulo || FUENTES[b.fuente]?.nombre || 'Bloque';
 export const graficaBloque = (b) => b.grafica || FUENTES[b.fuente]?.graficas[0] || 'tabla';
 

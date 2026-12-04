@@ -3,10 +3,10 @@
 // Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
 // Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612041530';
-import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612041530';
-import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612041530';
-import { Kanban } from './vistas-notion.js?v=202612041530';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612041830';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612041830';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, tipoEfectivo, cuentasDe, ESTADOS_CUENTA, puedeOrganizarCliente, guardarCuentas, cuentasSugeridas, personasUnicas } from './store.js?v=202612041830';
+import { Kanban } from './vistas-notion.js?v=202612041830';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };
@@ -16,7 +16,7 @@ const sinAcentos = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-
 
 // De qué tipo es el proyecto. Si Notion aún no tiene «Tipo», se deduce de la etapa del cliente.
 export function tipoProyecto(p, db) {
-  const t = p.tipo || p.tipoPortal;
+  const t = tipoEfectivo(p);
   if (t === 'ejecucion') return 'clientes';
   if (t === 'preventa') return 'preventa';
   if (t === 'interno') return 'internos';
@@ -163,32 +163,87 @@ export function ProyectosDeCliente({ cid, ctx }) {
   const { db, yo } = ctx;
   const hoy = hoyISO();
   const [concluidos, setConcluidos] = useState(false);
+  const [organizar, setOrganizar] = useState(false);
+  const c = db.clientes.find((x) => x.id === cid);
   const per = (id) => db.personas.find((x) => x.id === id);
   const vivas = vigentes().filter((a) => a.estatus !== 'hecho' && visiblePara(a, yo));
   const todos = db.proyectos.filter((p) => p.cliente === cid && !esGeneral(p) && !p.archivado);
   const esPrograma = (p) => db.proyectos.some((u) => u.programa === p.id);
   const visibles = todos.filter((p) => !esPrograma(p) && (concluidos || p.fase !== 'terminado'));
   const nConcl = todos.filter((p) => !esPrograma(p) && p.fase === 'terminado').length;
-  const grupos = new Map();
-  visibles.forEach((p) => { const k = p.programa || ''; grupos.set(k, [...(grupos.get(k) || []), p]); });
+  const cuentas = cuentasDe(cid);
+  const nombreDe = (id) => db.proyectos.find((p) => p.id === id)?.nombre || '';
   const estadoTxt = (p) => (p.cancelado ? 'Cancelado' : FASE[p.fase || 'en_curso']);
   const tarjeta = (p) => {
     const s = semaforoProyecto(p, hoy), t = vivas.filter((a) => a.proyecto === p.id), r = per(p.responsable);
     return html`<a key=${p.id} class=${'cp-card pc-card chica' + (p.fase === 'terminado' ? ' concluido' : '')} href=${'#/proyecto/' + p.id}>
       <div class="cp-card-cab"><b>${p.nombre}</b>${p.fase !== 'terminado' && html`<${Sema} s=${s} />`}</div>
-      <div class="pc-meta"><span class=${'pc-fase' + (p.cancelado ? ' ambar' : '')}>${estadoTxt(p)}</span>${p.esperaOC ? html`<span class="pc-fase ambar">Espera de OC</span>` : null}</div>
+      <div class="pc-meta"><span class=${'pc-fase' + (p.cancelado ? ' ambar' : '')}>${estadoTxt(p)}</span>${p.esperaOC ? html`<span class="pc-fase ambar">Espera de OC</span>` : null}${cuentas.length && p.programa ? html`<span class="pc-fase">${nombreDe(p.programa)}</span>` : null}</div>
       <div class="pc-resp">${r ? html`<${Avatar} p=${r} /><span>${r.corto}</span>` : html`<span class="tenue">Sin responsable</span>`}<span class="num tenue">${t.length} ${t.length === 1 ? 'tarea viva' : 'tareas vivas'}</span></div>
     </a>`;
   };
   const orden = (l) => [...l].sort((a, b) => (a.fase === 'terminado') - (b.fase === 'terminado') || a.nombre.localeCompare(b.nombre));
-  const nombreDe = (id) => db.proyectos.find((p) => p.id === id)?.nombre || '';
-  const claves = [...grupos.keys()].sort((a, b) => (a === '') - (b === '') || nombreDe(a).localeCompare(nombreDe(b)));
+  // Con cuentas: Cliente › Cuenta › Proyecto. Sin cuentas todavía: como antes, por programa.
+  let grupos;
+  if (cuentas.length) {
+    grupos = cuentas.map((k) => ({ k: k.id, cab: html`<p class="pc-sub-cab pc-cuenta">${I('carpeta')}<b>${k.nombre}</b>
+        ${k.estado !== 'activa' && html`<span class="pc-fase">${ESTADOS_CUENTA.find((e) => e.id === k.estado)?.nombre}</span>`}
+        ${per(k.responsable) && html`<${Avatar} p=${per(k.responsable)} />`}<span class="num tenue">${visibles.filter((p) => p.cuenta === k.id).length}</span></p>`,
+      lista: visibles.filter((p) => p.cuenta === k.id) }));
+    const sueltos = visibles.filter((p) => !cuentas.some((k) => k.id === p.cuenta));
+    if (sueltos.length) grupos.push({ k: 'sin', cab: html`<p class="pc-sub-cab">${I('carpeta')}<b>Sin cuenta</b><span class="num tenue">${sueltos.length}</span></p>`, lista: sueltos });
+  } else {
+    const porProg = new Map();
+    visibles.forEach((p) => { const k = p.programa || ''; porProg.set(k, [...(porProg.get(k) || []), p]); });
+    const claves = [...porProg.keys()].sort((a, b) => (a === '') - (b === '') || nombreDe(a).localeCompare(nombreDe(b)));
+    grupos = claves.map((k) => ({ k: k || 'directos', lista: porProg.get(k),
+      cab: k ? html`<a class="pc-sub-cab" href=${'#/proyecto/' + k}>${I('carpeta')}<b>${nombreDe(k)}</b><span class="num tenue">${porProg.get(k).length}</span></a>`
+        : claves.length > 1 ? html`<p class="pc-sub-cab">${I('carpeta')}<b>Otros proyectos</b></p>` : null }));
+  }
+  const puede = puedeOrganizarCliente(c, yo);
   return html`<div class="pc-cli">
-    <div class="pc-cli-barra"><label class="ls-hechas"><input type="checkbox" checked=${concluidos} onChange=${() => setConcluidos(!concluidos)} />Incluir concluidos${nConcl ? ` (${nConcl})` : ''}</label></div>
+    <div class="pc-cli-barra"><label class="ls-hechas"><input type="checkbox" checked=${concluidos} onChange=${() => setConcluidos(!concluidos)} />Incluir concluidos${nConcl ? ` (${nConcl})` : ''}</label>
+      ${puede && html`<button class="btn chico" onClick=${() => setOrganizar(true)}>${I('carpeta')}${cuentas.length ? 'Organizar cuentas' : 'Agrupar en cuentas'}</button>`}</div>
     ${!visibles.length ? html`<p class="pt-vacio">${nConcl ? 'No hay proyectos activos. Marca «Incluir concluidos» para ver el historial.' : 'Este cliente aún no tiene proyectos.'}</p>`
-      : claves.map((k) => html`<div key=${k || 'directos'} class="pc-sub">
-          ${k ? html`<a class="pc-sub-cab" href=${'#/proyecto/' + k}>${I('carpeta')}<b>${nombreDe(k)}</b><span class="num tenue">${grupos.get(k).length}</span></a>`
-            : claves.length > 1 ? html`<p class="pc-sub-cab">${I('carpeta')}<b>Otros proyectos</b></p>` : null}
-          <div class="cp-grid pc-grid">${orden(grupos.get(k)).map(tarjeta)}</div></div>`)}
+      : grupos.filter((g) => g.lista.length || cuentas.length).map((g) => html`<div key=${g.k} class="pc-sub">${g.cab}
+          ${g.lista.length ? html`<div class="cp-grid pc-grid">${orden(g.lista).map(tarjeta)}</div>` : html`<p class="pt-vacio">Sin proyectos activos en esta cuenta.</p>`}</div>`)}
+    ${organizar && html`<${OrganizarCuentas} c=${c} ctx=${ctx} cerrar=${() => setOrganizar(false)} />`}
+  </div>`;
+}
+
+// Organizar cuentas: crear, renombrar y quitar cuentas, y decir en cuál va cada proyecto.
+export function OrganizarCuentas({ c, ctx, cerrar }) {
+  const { db, yo } = ctx;
+  const ps = db.proyectos.filter((p) => p.cliente === c.id && !esGeneral(p) && !p.archivado).sort((a, b) => (a.fase === 'terminado') - (b.fase === 'terminado') || a.nombre.localeCompare(b.nombre));
+  const inicial = (c.cuentas || []).length ? { cuentas: c.cuentas.map((k) => ({ ...k })), asignacion: Object.fromEntries(ps.map((p) => [p.id, p.cuenta || ''])) } : cuentasSugeridas(c.id);
+  const [cuentas, setCuentas] = useState(inicial.cuentas.length ? inicial.cuentas : [{ id: 'k' + Math.random().toString(36).slice(2, 8), nombre: '', estado: 'activa', responsable: c.responsable || null }]);
+  const [asig, setAsig] = useState(() => Object.fromEntries(ps.map((p) => [p.id, inicial.asignacion[p.id] || ''])));
+  const gente = personasUnicas(yo).filter((p) => p.permiso !== 'medico');
+  const cambiar = (i, campo, v) => setCuentas(cuentas.map((k, j) => (j === i ? { ...k, [campo]: v } : k)));
+  const agregar = () => setCuentas([...cuentas, { id: 'k' + Math.random().toString(36).slice(2, 8), nombre: '', estado: 'activa', responsable: null }]);
+  const quitar = (i) => { const id = cuentas[i].id; setCuentas(cuentas.filter((_, j) => j !== i)); setAsig(Object.fromEntries(Object.entries(asig).map(([p, k]) => [p, k === id ? '' : k]))); };
+  const guardarTodo = () => {
+    const r = guardarCuentas(c.id, cuentas, asig, yo);
+    if (!r.ok) return ctx.toast(r.motivo);
+    ctx.toast('Cuentas guardadas'); cerrar();
+  };
+  const nombradas = cuentas.filter((k) => k.nombre.trim());
+  return html`<div class="velo alto" onClick=${cerrar}></div>
+  <div class="hoja oc-hoja" role="dialog" aria-modal="true" aria-label=${'Cuentas de ' + c.nombre}>
+    <div class="fp-cab"><div><div class="hoja-t">Cuentas de ${c.nombre}</div>
+      <p class="hoja-p">Una cuenta es una unidad, área o marca del cliente. Cada proyecto va en una cuenta. Una cuenta en «Prospecto» aún no la ganamos: sus proyectos salen en Pipeline.</p></div>
+      <button class="icon-btn chico" onClick=${cerrar} aria-label="Cerrar">${I('x')}</button></div>
+    ${!(c.cuentas || []).length && inicial.cuentas.length > 0 && html`<p class="oc-nota">${I('ayuda')}Te propongo una cuenta por cada programa que ya existe. Cámbiala como quieras antes de guardar.</p>`}
+    <div class="oc-cuentas">${cuentas.map((k, i) => html`<div key=${k.id} class="oc-fila">
+      <input class="control" placeholder="Nombre de la cuenta (p. ej. Oncología)" value=${k.nombre} onInput=${(e) => cambiar(i, 'nombre', e.target.value)} aria-label="Nombre de la cuenta" />
+      <select class="control chico" value=${k.estado} onChange=${(e) => cambiar(i, 'estado', e.target.value)} aria-label="Estado de la cuenta">${ESTADOS_CUENTA.map((e) => html`<option key=${e.id} value=${e.id}>${e.nombre}</option>`)}</select>
+      <select class="control chico" value=${k.responsable || ''} onChange=${(e) => cambiar(i, 'responsable', e.target.value || null)} aria-label="Responsable de la cuenta"><option value="">Responsable…</option>${gente.map((p) => html`<option key=${p.id} value=${p.id}>${p.corto}</option>`)}</select>
+      <button class="icon-btn chico" onClick=${() => quitar(i)} aria-label="Quitar cuenta" title="Quitar cuenta (sus proyectos quedan sin cuenta)">${I('x')}</button>
+    </div>`)}
+    <button class="enlace" onClick=${agregar}>${I('mas')}Agregar cuenta</button></div>
+    <div class="hoja-t chico">Proyectos <span class="num tenue">${ps.length}</span></div>
+    <ul class="oc-proys">${ps.map((p) => html`<li key=${p.id}><span class=${p.fase === 'terminado' ? 'tenue' : ''}>${p.nombre}${p.fase === 'terminado' ? ' · concluido' : ''}</span>
+      <select class="control chico" value=${asig[p.id] || ''} onChange=${(e) => setAsig({ ...asig, [p.id]: e.target.value })} aria-label=${'Cuenta de ' + p.nombre}><option value="">Sin cuenta</option>${nombradas.map((k) => html`<option key=${k.id} value=${k.id}>${k.nombre}</option>`)}</select></li>`)}</ul>
+    <div class="fp-pie"><button class="btn fantasma" onClick=${cerrar}>Cancelar</button><button class="btn prim" onClick=${guardarTodo}>Guardar cuentas</button></div>
   </div>`;
 }

@@ -1,8 +1,8 @@
 // «Lo que necesita» (3 dic): tareas ligadas (espera a que terminen) e insumos (qué hace falta y de quién).
 // Se edita en el borrador del panel y se guarda con «Guardar»; los avisos salen al guardar (store.actualizar).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612041530';
-import { vigentes, dependenciasDe, detieneA, creariaCiclo } from './store.js?v=202612041530';
+import { I, Avatar } from './ui.js?v=202612041830';
+import { vigentes, dependenciasDe, detieneA, creariaCiclo } from './store.js?v=202612041830';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 

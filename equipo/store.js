@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612041530';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612041830';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -593,7 +593,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612041530';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612041830';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1320,7 +1320,7 @@ export function ponerMantenimiento(activo, mensaje, uId) {
 }
 // Acciones masivas sobre tareas (cada una pasa por las funciones normales, así llega a Notion y queda en su historial).
 export function masivoReasignar(ids, a, uId) { let n = 0; ids.forEach((id) => { const x = act(id); if (x && x.responsable !== a) { actualizar(id, { responsable: a, colaboradores: (x.colaboradores || []).filter((c) => c !== a) }, uId); n++; } }); return n; }
-export function masivoFecha(ids, fecha, motivo, uId) { let n = 0; ids.forEach((id) => { const x = act(id); if (x && fecha && x.fecha !== fecha) { actualizar(id, { fecha }, uId, motivo); n++; } }); return n; }
+export function masivoFecha(ids, fecha, motivo, uId) { let n = 0; ids.forEach((id) => { const x = act(id); if (x && fecha && (x.sinFecha || x.fecha !== fecha)) { actualizar(id, { fecha }, uId, motivo); n++; } }); return n; }
 export function masivoArchivar(ids, uId) { let n = 0; ids.forEach((id) => { if (act(id)) { archivar(id, uId); n++; } }); return n; }
 // Minutas: cambiar a quién le toca revisar, archivar sin crear tareas y reabrir.
 export function cambiarRevisor(mid, pid, uId) {
@@ -1352,6 +1352,7 @@ export const MENU_BASE = [
   { id: 'proyectos', etq: 'Iniciativas estratégicas', corta: 'Iniciativas', href: '#/proyectos', ico: 'proyectos' }, // spec 2 dic: solo trabajo interno
   { id: 'pipeline', etq: 'Pipeline', href: '#/pipeline', ico: 'columnas' },
   { id: 'reportes', etq: 'Reportes', href: '#/reportes', ico: 'documento' },
+  { id: 'operacion', etq: 'Operación', href: '#/operacion', ico: 'grafica', roles: 'admin' }, // Daily 4 dic: tablero tipo Strategic Operations
   { id: 'areas', etq: 'Áreas', grupo: true },
   { id: 'consulta', etq: 'Consulta', grupo: true },
 ];
@@ -1365,7 +1366,9 @@ export function normalizarUI(u) {
   const base = MENU_BASE.map((b) => ({ ...b, ...propio(b), href: b.href, grupo: b.grupo }));
   const orden = guard.map((g) => g.id);
   const extras = guard.filter((g) => g.id.startsWith('l-'));
-  const todos = [...base, ...extras].sort((a, b) => { const ia = orden.indexOf(a.id), ib = orden.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+  // Lo nuevo del código que la versión guardada no conoce va junto a la opción que lo precede en la base.
+  const pos = (m) => { const i = orden.indexOf(m.id); if (i >= 0) return i; const k = MENU_BASE.findIndex((b) => b.id === m.id); for (let j = k - 1; j >= 0; j--) { const q = orden.indexOf(MENU_BASE[j].id); if (q >= 0) return q + 0.5; } return 999; };
+  const todos = [...base, ...extras].sort((a, b) => pos(a) - pos(b));
   return { menu: todos.map((m) => ({ roles: 'todos', oculto: false, ...m })), tema: { ...TEMA_BASE, ...(u?.tema || {}) },
     composicion: u?.composicion || {}, bloques: u?.bloques || {}, paginas: u?.paginas || [], reglas: u?.reglas || {}, textos: u?.textos || {} };
 }
@@ -1544,7 +1547,7 @@ export function fasesProyecto(pid) {
 // quitar: [{ nombre, destino }]: las tareas de esa fase pasan a destino (null = Sin fase).
 // Pre-venta desde el Portal (Daily 4 dic): una cuenta nueva de un cliente actual sale en
 // Pipeline › Clientes actuales. Manda «Tipo» de Notion si existe; si no, este valor del Portal (la sincronización lo conserva).
-export const tipoEfectivo = (p) => p?.tipo || p?.tipoPortal || null;
+export const tipoEfectivo = (p) => p?.tipo || p?.tipoPortal || (cuentaDe(p)?.estado === 'prospecto' ? 'preventa' : null);
 export function ponerTipoProyecto(pid, tipo, uId) {
   const p = estado.proyectos.find((x) => x.id === pid); if (!p || p.tipo) return { ok: false, motivo: 'El tipo de este proyecto se cambia en Notion.' };
   p.tipoPortal = tipo || null;
@@ -1589,4 +1592,88 @@ export function comentarMedico(id, uId, texto) {
     .forEach((p) => avisar(p, `${persona(uId)?.corto || 'El médico'} comentó en «${a.titulo}»: ${t.slice(0, 120)}`, a.id, 'mencion'));
   estado.actividades = [...estado.actividades];
   guardar();
+}
+
+// ---------- Cuentas (Daily 4 dic): Cliente › Cuenta › Proyecto › Tarea ----------
+// Las cuentas viven dentro del cliente (cliente.cuentas) y cada proyecto apunta a la suya (proyecto.cuenta).
+// La sincronización con Notion conserva ambos campos. Una cuenta «prospecto» es una cuenta nueva que aún no ganamos:
+// sus proyectos salen en Pipeline › Clientes actuales.
+export const ESTADOS_CUENTA = [
+  { id: 'activa', nombre: 'Activa' }, { id: 'prospecto', nombre: 'Prospecto' }, { id: 'pausa', nombre: 'En pausa' }, { id: 'sin_relacion', nombre: 'Sin relación activa' },
+];
+export const cuentasDe = (cid) => estado.clientes.find((c) => c.id === cid)?.cuentas || [];
+export const cuentaDe = (p) => (p?.cuenta ? cuentasDe(p.cliente).find((k) => k.id === p.cuenta) || null : null);
+export const puedeOrganizarCliente = (c, uId) => !!c && (esAdmin(uId) || mismaPersona(c.responsable, uId));
+export function guardarCuentas(cid, cuentas, asignacion, uId) {
+  const c = estado.clientes.find((x) => x.id === cid);
+  if (!puedeOrganizarCliente(c, uId)) return { ok: false, motivo: 'Solo el Administrador o el responsable del cliente organizan sus cuentas.' };
+  const limpias = cuentas.filter((k) => (k.nombre || '').trim()).map((k) => ({ id: k.id || uid('k'), nombre: k.nombre.trim().slice(0, 60), estado: k.estado || 'activa', responsable: k.responsable || null }));
+  const ids = new Set(limpias.map((k) => k.id));
+  Object.assign(c, { cuentas: limpias });
+  estado.clientes = [...estado.clientes];
+  let movidos = 0;
+  estado.proyectos.forEach((p) => {
+    if (p.cliente !== cid) return;
+    const nueva = Object.prototype.hasOwnProperty.call(asignacion || {}, p.id) ? asignacion[p.id] : p.cuenta;
+    const valida = nueva && ids.has(nueva) ? nueva : null;
+    if ((p.cuenta || null) !== valida) { p.cuenta = valida; movidos++; }
+  });
+  estado.proyectos = [...estado.proyectos];
+  evento(uId, `organizó las cuentas de ${c.nombre}`, { cliente: cid });
+  guardar();
+  return { ok: true, movidos };
+}
+// Propuesta inicial: cada programa (Programa padre en Notion) se vuelve una cuenta con sus unidades.
+export function cuentasSugeridas(cid) {
+  const ps = estado.proyectos.filter((p) => p.cliente === cid && !String(p.id).startsWith('g-'));
+  const programas = ps.filter((p) => ps.some((u) => u.programa === p.id));
+  const cuentas = programas.map((p) => ({ id: uid('k'), nombre: p.nombre, estado: p.fase === 'terminado' ? 'sin_relacion' : 'activa', responsable: p.responsable || null, de: p.id }));
+  const asignacion = {};
+  ps.forEach((p) => { const k = cuentas.find((x) => x.de === p.id || x.de === p.programa); if (k) asignacion[p.id] = k.id; });
+  return { cuentas: cuentas.map(({ de, ...k }) => k), asignacion };
+}
+
+// Mover un proyecto (Daily 4 dic): a otro cliente, otra cuenta o dentro de otro proyecto. Sus tareas se van con él
+// (cada una pasa por actualizar(), así su cliente también cambia en Notion). El cambio del proyecto en Notion lo hace el servidor.
+export function moverProyectoLocal(pid, { cliente, cuenta, programa }, uId) {
+  const p = estado.proyectos.find((x) => x.id === pid); if (!p) return { ok: false, motivo: 'No encontré el proyecto.' };
+  const antes = p.cliente;
+  Object.assign(p, { cliente, cuenta: cuenta || null, programa: programa || null });
+  const hijos = estado.proyectos.filter((u) => u.programa === pid);
+  hijos.forEach((u) => { if (u.cliente !== cliente) { u.cliente = cliente; u.cuenta = cuenta || null; } });
+  estado.proyectos = [...estado.proyectos];
+  const ids = new Set([pid, ...hijos.map((u) => u.id)]);
+  let tareas = 0;
+  if (antes !== cliente) estado.actividades.filter((a) => ids.has(a.proyecto) && a.cliente !== cliente).forEach((a) => { actualizar(a.id, { cliente }, uId); tareas++; });
+  evento(uId, `movió «${p.nombre}»`, { cliente });
+  guardar();
+  return { ok: true, tareas };
+}
+
+// ---------- Tablero de operación (Daily 4 dic · equivalente a Strategic Operations de Notion) ----------
+// Una sola fuente para los números y sus listas: cada indicador abre exactamente las tareas que cuenta.
+const ultimoMovimiento = (a) => [a.creada, a.cerrada, ...(a.historial || []).map((h) => h.cuando)].filter(Boolean).sort().pop() || '';
+export function huecosDe(a) {
+  const h = [];
+  if (!a.responsable || !estado.personas.some((p) => p.id === a.responsable)) h.push('responsable');
+  if (a.sinFecha || !a.fecha) h.push('fecha');
+  if (!a.proyecto || String(a.proyecto).startsWith('g-')) h.push('proyecto');
+  if (!a.prioridad) h.push('prioridad');
+  return h;
+}
+export function datosOperacion(uId, hoy = hoyISO()) {
+  const todas = vigentes().filter((a) => a.cliente !== 'personal' && visiblePara(a, uId));
+  const abiertas = todas.filter((a) => a.estatus !== 'hecho');
+  const hace7 = sumarDias(hoy, -7), en7 = sumarDias(hoy, 7);
+  const limite7 = new Date(Date.now() - 7 * DIA_MS).toISOString();
+  return {
+    activas: abiertas,
+    vencidas: abiertas.filter((a) => !a.sinFecha && a.fecha < hoy),
+    revision: abiertas.filter((a) => a.estatus === 'esperando'),
+    estancadas: abiertas.filter((a) => ultimoMovimiento(a) < limite7),
+    proximas: abiertas.filter((a) => !a.sinFecha && a.fecha >= hoy && a.fecha <= en7),
+    cerradas: todas.filter((a) => a.estatus === 'hecho' && (a.entregaReal || (a.cerrada || '').slice(0, 10)) >= hace7),
+    huecos: abiertas.filter((a) => huecosDe(a).length),
+    alta: abiertas.filter((a) => a.prioridad === 'alta'),
+  };
 }

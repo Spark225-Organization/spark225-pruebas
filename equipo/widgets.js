@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612041030';
-import { vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona } from './store.js?v=202612041030';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612041030';
-import { hoyISO } from './datos.js?v=202612041030';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612041030';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612041030';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612041030';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612041530';
+import { alternarFoco, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona } from './store.js?v=202612041530';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612041530';
+import { hoyISO } from './datos.js?v=202612041530';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612041530';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612041530';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612041530';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -82,12 +82,20 @@ function Widget(props) {
 
 const cab = (icono, texto, extra) => html`<div class="w-t">${I(icono)}<span>${texto}</span>${extra ? html`<b class="num">${extra}</b>` : null}</div>`;
 
+// Foco (Daily 4 dic): tú eliges hasta 3 tareas para hoy desde aquí mismo, y las quitas con la ×.
 function WFoco({ ctx, suyas, hoy, persona }) {
+  const [elegir, setElegir] = useState(false);
   const deHoy = suyas.filter((a) => a.fecha === hoy);
   const foco = suyas.filter((a) => a.foco === hoy && a.responsable === persona);
   const hechas = deHoy.filter((a) => a.estatus === 'hecho').length;
   const pct = deHoy.length ? hechas / deHoy.length : 0;
   const C = 2 * Math.PI * 28;
+  const propio = persona === ctx.yo;
+  const abiertos = foco.filter((a) => a.estatus !== 'hecho').length;
+  // Candidatas: tus abiertas, primero las vencidas y las de hoy, luego por fecha.
+  const candidatas = suyas.filter((a) => a.responsable === persona && a.estatus !== 'hecho' && a.foco !== hoy)
+    .sort((a, b) => (a.sinFecha - b.sinFecha) || (a.fecha || '9').localeCompare(b.fecha || '9')).slice(0, 12);
+  const alternar = (a) => { const r = alternarFoco(a.id, ctx.yo); if (!r.ok) ctx.toast(r.motivo || 'Máximo 3 en foco'); else if (r.on && abiertos + 1 >= 3) setElegir(false); };
   return html`<div class="w w-foco">
     <svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label=${`${hechas} de ${deHoy.length}`}>
       <defs><linearGradient id="g-anillo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5C245" /><stop offset="1" stop-color="#E47739" /></linearGradient></defs>
@@ -99,8 +107,15 @@ function WFoco({ ctx, suyas, hoy, persona }) {
       ${cab('foco', 'Foco', `${foco.length}/3`)}
       <ul class="lista-w">${foco.map((a) => {
         const c = ctx.db.clientes.find((x) => x.id === a.cliente);
-        return html`<li key=${a.id}><button onClick=${() => ctx.abrir(a.id)}><span class="bolita" style=${`--c:${c?.color}`}></span><span class=${'lw-t' + (a.estatus === 'hecho' ? ' tachado' : '')}>${a.titulo}</span></button></li>`;
+        return html`<li key=${a.id} class="foco-it"><button onClick=${() => ctx.abrir(a.id)}><span class="bolita" style=${`--c:${c?.color}`}></span><span class=${'lw-t' + (a.estatus === 'hecho' ? ' tachado' : '')}>${a.titulo}</span></button>
+          ${propio && html`<button class="foco-x" onClick=${() => alternar(a)} aria-label=${`Quitar «${a.titulo}» del foco`} title="Quitar del foco">×</button>`}</li>`;
       })}</ul>
+      ${propio && abiertos < 3 && !elegir && html`<button class="enlace foco-elegir" onClick=${() => setElegir(true)}>${I('mas')}${foco.length ? 'Agregar al foco' : 'Elige en qué te enfocas hoy'}</button>`}
+      ${propio && elegir && html`<div class="foco-pick">
+        ${candidatas.length ? html`<ul>${candidatas.map((a) => { const tarde = !a.sinFecha && a.fecha < hoy; return html`<li key=${a.id}><button onClick=${() => alternar(a)}>
+          <span class="lw-t">${a.titulo}</span><small class=${'num' + (tarde ? ' rojo' : '')}>${a.sinFecha ? 'sin fecha' : fechaRelativa(a.fecha)}</small></button></li>`; })}</ul>`
+          : html`<p class="tenue">No tienes tareas abiertas.</p>`}
+        <button class="enlace" onClick=${() => setElegir(false)}>Listo</button></div>`}
     </div>
   </div>`;
 }
@@ -397,6 +412,8 @@ function WCorreoReal({ ctx }) {
   const [estado, setEstado] = useState(tokenGoogle() ? 'cargando' : 'sin');
   const [juntas, setJuntas] = useState([]);
   const [vistas, setVistas] = useState(() => leerSet(CLAVE_VISTAS));
+  const [menu, setMenu] = useState(null); // id del correo con el menú de «Ocultar» abierto
+  const [filtros, setFiltros] = useState(false);
   const procesando = useRef(new Set());
   const avisar = (clave, texto, extra) => {
     const avisados = leerSet(CLAVE_AVISADOS);
@@ -446,11 +463,18 @@ function WCorreoReal({ ctx }) {
   // Spec del rediseño (28 nov): las notas de Gemini NO van en Correo. Se vuelven minuta solas y llegan por la campana
   // y por «Minutas por revisar»; aquí solo queda el correo de personas.
   const notasVis = [];
-  const resto = l.filter((c) => c.tipo !== 'transcripcion');
+  // Filtro de correo (Daily 4 dic): cada quien oculta remitentes o dominios completos; se guarda en sus preferencias.
+  const ocultos = prefsDe(ctx.yo).correoOcultos || [];
+  const dominio = (e) => (e || '').split('@')[1] || '';
+  const oculto = (m) => ocultos.includes(m.email) || ocultos.includes('@' + dominio(m.email));
+  const ocultar = (regla) => { guardarPrefs(ctx.yo, { correoOcultos: [...new Set([...ocultos, regla])] }); setMenu(null); ctx.toast(`Ya no verás correo de ${regla}`, { texto: 'Deshacer', f: () => guardarPrefs(ctx.yo, { correoOcultos: ocultos.filter((x) => x !== regla) }) }); };
+  const resto = l.filter((c) => c.tipo !== 'transcripcion' && !oculto(c));
   const nuevos = resto.filter((m) => !m.leido).length;
   const importantes = juntasVis.length + notasVis.length;
   return html`<div class="w">
     ${cab('correo', 'Correo', nuevos || null)}
+    ${ocultos.length > 0 && html`<button class="enlace c-filtros-btn" onClick=${() => setFiltros(!filtros)} aria-expanded=${filtros}>${I('filtro')}${ocultos.length} ${ocultos.length === 1 ? 'oculto' : 'ocultos'}</button>`}
+    ${filtros && html`<ul class="c-filtros">${ocultos.map((r) => html`<li key=${r}><span>${r}</span><button class="enlace" onClick=${() => guardarPrefs(ctx.yo, { correoOcultos: ocultos.filter((x) => x !== r) })}>Volver a mostrar</button></li>`)}</ul>`}
     ${estado === 'sin' ? html`<${ConectarGoogle} texto="Conecta tu Google para ver tu correo y volver minutas las juntas." />`
       : estado === 'error' ? html`<p class="w-vacio">No pude leer tu correo. <button class="enlace" onClick=${cargar}>Reintentar</button></p>`
       : estado === 'cargando' && !l.length ? html`<p class="w-vacio">Cargando…</p>`
@@ -475,6 +499,11 @@ function WCorreoReal({ ctx }) {
         return html`<li key=${m.id} class=${m.leido ? '' : 'nuevo'} style=${`--c:${c?.color}`}>
           <a class="c-cuerpo" href=${m.url} target="_blank" rel="noopener" onClick=${(e) => { if (m.minuta) { e.preventDefault(); ctx.abrirMinuta(m.minuta); } }}>
             <span class="c-de">${m.de}<em>${haceCuanto(m.cuando)}</em></span><span class="c-as">${m.asunto}</span></a>
+          ${m.email && html`<button class="icon-btn chico c-ocultar" title="Ocultar este tipo de correo" aria-label="Ocultar este tipo de correo" aria-expanded=${menu === m.id} onClick=${() => setMenu(menu === m.id ? null : m.id)}>${I('ojo-no')}</button>`}
+          ${menu === m.id && html`<div class="c-menu" role="menu">
+            <button role="menuitem" onClick=${() => ocultar(m.email)}>Ocultar a ${m.email}</button>
+            ${dominio(m.email) && !/^(gmail|hotmail|outlook|yahoo|icloud)\./.test(dominio(m.email)) && html`<button role="menuitem" onClick=${() => ocultar('@' + dominio(m.email))}>Ocultar todo lo de @${dominio(m.email)}</button>`}
+          </div>`}
           ${m.minuta ? html`<span class="c-minuta" title="Se volvió minuta">${I('nota')}Minuta</span>`
             : html`<button class="icon-btn chico" title="Convertir en tarea" aria-label="Convertir en tarea" onClick=${() => {
               crear(nuevaVacia(ctx.yo, { titulo: m.asunto.slice(0, 110), cliente: m.cliente, proyecto: 'g-' + m.cliente, esfuerzo: 'S', asignadaPor: ctx.yo, enlaces: [{ id: 'gmail', titulo: 'Abrir correo', url: m.url }], notas: 'Desde el correo de ' + m.de }), ctx.yo);

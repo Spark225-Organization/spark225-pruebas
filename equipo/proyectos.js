@@ -1,15 +1,15 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan } from './store.js?v=202612041030';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin } from './store.js?v=202612041530';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612041030';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612041030';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612041030';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612041030';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612041030';
-import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612041030';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612041030';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612041530';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612041530';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612041530';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612041530';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612041530';
+import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612041530';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612041530';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -162,6 +162,9 @@ export function DetalleProyecto({ id, ctx }) {
           : tipoProyecto(p, db) === 'preventa' ? html`<a class="btn" href="#/pipeline">${I('flecha')}Pipeline</a>`
           : c ? html`<a class="btn" href=${'#/cliente/' + c.id}>${I('flecha')}${c.nombre}</a>` : null}
         <${MenuEstado} tipo="proyecto" obj=${p} ctx=${ctx} />
+        ${!p.tipo && c && etapaCliente(c) === 'activo' && !String(p.id).startsWith('g-') && (esAdmin(yo) || p.responsable === yo) && html`<button class="btn" title=${p.tipoPortal === 'preventa' ? 'Ya es un proyecto en ejecución del cliente' : 'Cuenta nueva que aún no ganamos: sale en Pipeline › Clientes actuales'}
+          onClick=${() => { const r = ponerTipoProyecto(p.id, p.tipoPortal === 'preventa' ? null : 'preventa', yo); ctx.toast(r.ok ? (p.tipoPortal === 'preventa' ? 'Ahora sale en Pipeline' : 'Volvió a proyectos del cliente') : r.motivo); }}>
+          ${p.tipoPortal === 'preventa' ? 'Ya lo ganamos' : 'Pasar a pre-venta'}</button>`}
         <${ElegirResponsable} tipo="proyecto" obj=${p} ctx=${ctx} />
       </div>
       <div class="pr-barra-d">

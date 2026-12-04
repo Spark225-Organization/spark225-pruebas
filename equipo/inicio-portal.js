@@ -2,17 +2,17 @@
 // encabezado · banner Objetivos 2027 · 4 indicadores · Clientes activos / potenciales / proyectos internos ·
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
-import { Composicion } from './bloques.js?v=202612041030';
+import { Composicion } from './bloques.js?v=202612041530';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612041030';
-import { hoyISO, sumarDias } from './datos.js?v=202612041030';
-import { reglas, tx } from './store.js?v=202612041030';
+import { I, Avatar } from './ui.js?v=202612041530';
+import { hoyISO, sumarDias } from './datos.js?v=202612041530';
+import { reglas, tx } from './store.js?v=202612041530';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, porRevisar, puedeRevisar, avanceRevision } from './store.js?v=202612041030';
-import { WidgetSuelto } from './widgets.js?v=202612041030';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612041030';
-import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612041030';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612041030';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, minutaPendientePara, misAcuerdosAbiertos } from './store.js?v=202612041530';
+import { WidgetSuelto } from './widgets.js?v=202612041530';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612041530';
+import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612041530';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612041530';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -106,22 +106,42 @@ export function EditorObjetivos({ ctx, cerrar }) {
   </div>`;
 }
 
-// ---------- Indicadores ----------
-function Indicadores({ ctx, hoy }) {
+// ---------- Indicadores (Daily 4 dic: cada tarjeta abre su lista) ----------
+function Indicadores({ ctx, hoy, ver }) {
   const todas = vigentes().filter((a) => a.cliente !== 'personal' && visiblePara(a, ctx.yo));
   const cu = cumplimiento((a) => a.cliente !== 'personal', hoy, 90);
   const lunes = lunesDe(hoy);
-  const cerradas = todas.filter((a) => a.estatus === 'hecho' && (a.entregaReal || (a.cerrada || '').slice(0, 10)) >= lunes).length;
+  const cerradas = todas.filter((a) => a.estatus === 'hecho' && (a.entregaReal || (a.cerrada || '').slice(0, 10)) >= lunes);
   // Vencidas ejecutables: las de espera de OC ya vienen sin fecha (no cuentan).
-  const vencidas = todas.filter((a) => a.estatus !== 'hecho' && !a.sinFecha && a.fecha < hoy).length;
+  const vencidas = todas.filter((a) => a.estatus !== 'hecho' && !a.sinFecha && a.fecha < hoy);
   const nps = null; // Fuente: encuesta NPS de GoHighLevel (fase de Clientes). Sin encuesta no se inventa un número.
-  const tarjeta = (t, v, s, cls = '') => html`<div class=${'ind ' + cls}><span class="ind-t">${t}</span><b class="ind-v num">${v}</b><small>${s}</small></div>`;
+  const tarjeta = (t, v, s, cls = '', abrir) => abrir
+    ? html`<button class=${'ind ind-clic ' + cls} onClick=${abrir} title="Ver la lista"><span class="ind-t">${t}</span><b class="ind-v num">${v}</b><small>${s}</small>${I('adelante', 'ind-ir')}</button>`
+    : html`<div class=${'ind ' + cls}><span class="ind-t">${t}</span><b class="ind-v num">${v}</b><small>${s}</small></div>`;
+  const tarde = cu.tarde.map((x) => x.a);
   return html`<section class="ind-fila" aria-label="Indicadores">
-    ${tarjeta(tx('inicio.aTiempo'), cu.pct === null ? '—' : cu.pct + ' %', 'entrega vs fecha comprometida', cu.salud ? 'i-' + cu.salud : '')}
-    ${tarjeta(tx('inicio.cerradas'), cerradas, 'desde el lunes')}
-    ${tarjeta(tx('inicio.vencidas'), vencidas, 'sin contar espera de OC', vencidas ? 'i-riesgo' : '')}
+    ${tarjeta(tx('inicio.aTiempo'), cu.pct === null ? '—' : cu.pct + ' %', 'entrega vs fecha comprometida', cu.salud ? 'i-' + cu.salud : '',
+      tarde.length ? () => ver({ titulo: 'Entregadas o vencidas fuera de fecha · 90 días', sub: `${cu.nATiempo} a tiempo · ${tarde.length} tarde`, tareas: tarde }) : null)}
+    ${tarjeta(tx('inicio.cerradas'), cerradas.length, 'desde el lunes', '', cerradas.length ? () => ver({ titulo: 'Cerradas desde el lunes', tareas: cerradas }) : null)}
+    ${tarjeta(tx('inicio.vencidas'), vencidas.length, 'sin contar espera de OC', vencidas.length ? 'i-riesgo' : '', vencidas.length ? () => ver({ titulo: 'Tareas vencidas', sub: 'Sin contar las que esperan orden de compra', tareas: vencidas }) : null)}
     ${tarjeta('NPS', nps === null ? '—' : nps, 'aún sin encuesta')}
   </section>`;
+}
+
+// Lista que abre cada indicador: por persona y por Cliente › Proyecto; cada tarea abre su panel.
+function HojaDetalle({ d, ctx, hoy, cerrar }) {
+  const [quien, setQuien] = useState(null);
+  const gente = [...new Set(d.tareas.map((a) => a.responsable))].map((id) => ctx.db.personas.find((p) => p.id === id)).filter(Boolean)
+    .map((p) => ({ p, n: d.tareas.filter((a) => a.responsable === p.id).length })).sort((a, b) => b.n - a.n);
+  const lista = quien ? d.tareas.filter((a) => a.responsable === quien) : d.tareas;
+  return html`<div class="velo" onClick=${cerrar}></div>
+  <div class="hoja ip-detalle" role="dialog" aria-modal="true" aria-label=${d.titulo}>
+    <div class="fp-cab"><div><div class="hoja-t">${d.titulo} <span class="num tenue">${d.tareas.length}</span></div>${d.sub && html`<p class="hoja-p">${d.sub}</p>`}</div>
+      <button class="icon-btn chico" onClick=${cerrar} aria-label="Cerrar">${I('x')}</button></div>
+    ${gente.length > 1 && html`<div class="mt-chips ip-det-gente"><button class="chip-op" aria-pressed=${!quien} onClick=${() => setQuien(null)}>Todos</button>
+      ${gente.map((x) => html`<button key=${x.p.id} class="per-op" aria-pressed=${quien === x.p.id} onClick=${() => setQuien(quien === x.p.id ? null : x.p.id)}><${Avatar} p=${x.p} />${x.p.corto}<em class="num">${x.n}</em></button>`)}</div>`}
+    <div class="ip-det-lista"><${ListaAgrupada} grupos=${agrupar(lista, ctx, hoy)} ctx=${{ ...ctx, abrir: (id) => { cerrar(); ctx.abrir(id); } }} hoy=${hoy} conResponsable=${true} /></div>
+  </div>`;
 }
 
 // ---------- Clientes activos · Clientes potenciales · Proyectos internos ----------
@@ -175,15 +195,15 @@ function LoQuePasa({ ctx, hoy }) {
   const lineas = [];
   const fija = objetivosVigentes()?.lineaFija;
   if (fija) lineas.push({ tipo: 'logro', t: fija });
-  (db.riesgos || []).filter((r) => r.estado === 'resuelto' && (r.fechaResuelto || r.actualizado || '').slice(0, 10) >= hace7).slice(0, 1).forEach((r) => lineas.push({ tipo: 'logro', t: `Se resolvió: ${r.titulo}` }));
+  (db.riesgos || []).filter((r) => r.estado === 'resuelto' && (r.fechaResuelto || r.actualizado || '').slice(0, 10) >= hace7).slice(0, 1).forEach((r) => lineas.push({ tipo: 'logro', t: `Se resolvió: ${r.titulo}`, href: '#/riesgos' }));
   db.proyectos.filter((p) => p.proximoHito && p.fechaProximoHito && p.fechaProximoHito >= hoy && p.fechaProximoHito <= en7).sort((a, b) => a.fechaProximoHito.localeCompare(b.fechaProximoHito)).slice(0, 1)
-    .forEach((p) => lineas.push({ tipo: 'hito', t: `${p.nombre}: ${p.proximoHito} (${fmt({ day: 'numeric', month: 'short' }).format(new Date(p.fechaProximoHito + 'T12:00:00'))})` }));
-  (db.riesgos || []).filter((r) => r.estado !== 'resuelto' && r.escalar).slice(0, 1).forEach((r) => lineas.push({ tipo: 'riesgo', t: r.titulo }));
+    .forEach((p) => lineas.push({ tipo: 'hito', t: `${p.nombre}: ${p.proximoHito} (${fmt({ day: 'numeric', month: 'short' }).format(new Date(p.fechaProximoHito + 'T12:00:00'))})`, href: '#/proyecto/' + p.id }));
+  (db.riesgos || []).filter((r) => r.estado !== 'resuelto' && r.escalar).slice(0, 1).forEach((r) => lineas.push({ tipo: 'riesgo', t: r.titulo, href: r.proyecto ? '#/proyecto/' + r.proyecto : '#/riesgos' }));
   const vis = lineas.slice(0, 3);
   if (!vis.length) return null;
   const ico = { logro: html`<i class="lqp-ok">${I('check')}</i>`, hito: html`<i class="lqp-hito">${I('mapa')}</i>`, riesgo: html`<i class="lqp-riesgo">${I('alerta')}</i>` };
   return html`<section class="lqp" aria-label="Lo que está pasando"><h2 class="pt-h">${tx('inicio.lqp')}</h2>
-    <ul>${vis.map((l, i) => html`<li key=${i}>${ico[l.tipo]}<span>${l.t}</span></li>`)}</ul></section>`;
+    <ul>${vis.map((l, i) => html`<li key=${i}>${l.href ? html`<a class="lqp-a" href=${l.href}>${ico[l.tipo]}<span>${l.t}</span>${I('adelante', 'lqp-ir')}</a>` : html`${ico[l.tipo]}<span>${l.t}</span>`}</li>`)}</ul></section>`;
 }
 
 // ---------- Hoy: solo tus vencidas y las de hoy, por Cliente › Proyecto (máximo 8); arriba las «Por decidir» ----------
@@ -206,15 +226,15 @@ function Hoy({ ctx, hoy }) {
 
 function MinutasPorRevisar({ ctx }) {
   const { db, yo } = ctx;
-  const pend = db.minutas.filter((m) => porRevisar(m) && (m.asistentes || []).some((x) => mismaPersona(x, yo)));
+  // Daily 4 dic: solo las minutas donde tú tienes algo por decidir; desaparecen al decidirlo o al cerrarlas.
+  const pend = db.minutas.filter((m) => minutaPendientePara(m, yo));
   return html`<section class="pt-panel mpr" aria-label="Minutas por revisar">
     <h2 class="pt-h">${tx('inicio.minutas')} <span class="num">${pend.length}</span></h2>
-    ${pend.length === 0 ? html`<p class="pt-vacio">Todo asignado.</p>` : html`<ul>${pend.slice(0, 5).map((m) => {
-      const av = avanceRevision(m); const n = av.total;
+    ${pend.length === 0 ? html`<p class="pt-vacio">Nada por decidir.</p>` : html`<ul>${pend.slice(0, 5).map((m) => {
+      const n = misAcuerdosAbiertos(m, yo).length;
       const dias = Math.max(0, Math.round((Date.now() - new Date(m.fecha)) / 864e5));
-      const mia = puedeRevisar(m, yo);
-      return html`<li key=${m.id}><span><b>${m.titulo}</b><small>${dias === 0 ? 'hoy' : `hace ${dias} d`} · ${n} ${n === 1 ? 'acuerdo' : 'acuerdos'}${av.hechos ? ` · ${av.hechos} revisados` : ''}</small></span><button class=${'btn chico' + (mia ? ' prim' : '')} onClick=${() => ctx.abrirMinuta(m.id)}>${mia ? 'Revisar' : 'Ver'}</button></li>`;
-    })}</ul>`}
+      return html`<li key=${m.id}><span><b>${m.titulo}</b><small>${dias === 0 ? 'hoy' : `hace ${dias} d`} · ${n} ${n === 1 ? 'tuyo por decidir' : 'tuyos por decidir'}</small></span><button class="btn chico prim" onClick=${() => ctx.abrirMinuta(m.id)}>Revisar</button></li>`;
+    })}</ul>${pend.length > 5 ? html`<p class="pt-vacio">Y ${pend.length - 5} más.</p>` : ''}`}
   </section>`;
 }
 
@@ -222,6 +242,7 @@ export function InicioPortal(ctx) {
   const { yo } = ctx;
   const hoy = hoyISO();
   const [editor, setEditor] = useState(false);
+  const [detalle, setDetalle] = useState(null);
   const mias = vigentes().filter((a) => a.estatus !== 'hecho' && participa(a, yo) && visiblePara(a, yo) && !a.sinFecha);
   const venc = mias.filter((a) => a.fecha < hoy).length, deHoy = mias.filter((a) => a.fecha === hoy).length;
   const fecha = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(hoy + 'T12:00:00')).replace(/ de (\d{4})$/, ' de $1');
@@ -234,7 +255,7 @@ export function InicioPortal(ctx) {
     </header>
     <${Composicion} pagina="inicio" ctx=${ctx} secciones=${{
       banner: html`<${Banner} ctx=${ctx} editar=${() => setEditor(true)} />`,
-      indicadores: html`<${Indicadores} ctx=${ctx} hoy=${hoy} />`,
+      indicadores: html`<${Indicadores} ctx=${ctx} hoy=${hoy} ver=${setDetalle} />`,
       cuentas: html`<${TarjetasCuentas} ctx=${ctx} hoy=${hoy} />`,
       loquepasa: html`<${LoQuePasa} ctx=${ctx} hoy=${hoy} />`,
       columnas: html`<div class="ip-cols">
@@ -248,5 +269,6 @@ export function InicioPortal(ctx) {
     </div>`,
     }} />
     ${editor && html`<${EditorObjetivos} ctx=${ctx} cerrar=${() => setEditor(false)} />`}
+    ${detalle && html`<${HojaDetalle} d=${detalle} ctx=${ctx} hoy=${hoy} cerrar=${() => setDetalle(null)} />`}
   </div>`;
 }

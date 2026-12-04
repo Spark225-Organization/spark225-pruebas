@@ -1,6 +1,6 @@
 // Google: correo (solo lectura) y agenda de hoy, con el permiso que da Google al entrar.
 // Las transcripciones de juntas (notas de Gemini, Plaud, etc.) se vuelven minuta para todo el equipo.
-import { obtenerTokenGoogle } from './nube.js?v=202612041030';
+import { obtenerTokenGoogle } from './nube.js?v=202612041530';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const ES_TRANSCRIPCION = /(notas?\b.*(reuni|junta|meeting)|transcrip|minuta|meeting notes|notes by gemini|resumen de la reuni)/i;
@@ -26,7 +26,7 @@ const encabezado = (m, n) => m.payload?.headers?.find((h) => h.name.toLowerCase(
 const nombreDe = (from) => (from.match(/^"?([^"<]+?)"?\s*</)?.[1] || from.replace(/<.*>/, '')).trim();
 
 // Últimos correos de la bandeja. Marca cuáles son transcripciones de juntas.
-export async function correosRecientes(clientes, max = 8) {
+export async function correosRecientes(clientes, max = 20) {
   // Bandeja reciente + búsqueda aparte de notas de juntas (para que no queden enterradas entre muchos correos).
   const [lista, notas] = await Promise.all([
     pedir(`${API}/messages?maxResults=${max}&q=${encodeURIComponent('in:inbox newer_than:14d')}`),
@@ -39,7 +39,7 @@ export async function correosRecientes(clientes, max = 8) {
     const texto = (de + ' ' + asunto).toLowerCase();
     const cliente = clientes.find((c) => !c.privado && c.id !== 'interno' && texto.includes(c.nombre.toLowerCase().split(' ')[0]))?.id || 'interno';
     return {
-      id: 'g-' + m.id, gmail: m.id, de: nombreDe(de), asunto, cliente,
+      id: 'g-' + m.id, gmail: m.id, de: nombreDe(de), email: (de.match(/<([^>]+)>/)?.[1] || de).trim().toLowerCase(), asunto, cliente,
       cuando: new Date(Number(m.internalDate)).toISOString(),
       leido: !(m.labelIds || []).includes('UNREAD'),
       tipo: !PROMOCION.test(asunto) && (REMITENTES_NOTAS.test(de) || ES_TRANSCRIPCION.test(asunto)) ? 'transcripcion' : 'correo',

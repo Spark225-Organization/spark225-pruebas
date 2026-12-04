@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612041030';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612041530';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -256,6 +256,7 @@ export function validar(a, antes) {
   if (a.dependeDe && a.dependeDe === a.id) e.dependeDe = 'No puede depender de sí misma.';
   const ciclo = a.id && dependenciasDe(a).map(act).find((d) => d && creariaCiclo(a.id, d.id));
   if (ciclo) e.dependeDe = `«${ciclo.titulo}» ya espera a esta tarea; no pueden esperarse entre sí.`;
+  if (!e.fecha && a.estatus === 'hecho' && antes?.estatus !== 'hecho' && antes?.sinFecha && a.fecha === antes.fecha) e.fecha = 'Ponle fecha antes de terminarla.';
   if (!e.fecha && (!antes || antes.fecha !== a.fecha || antes.fasePlan !== a.fasePlan || !!antes.sinFecha !== !!a.sinFecha)) { const f = fueraDeFase(a); if (f) e.fecha = f; }
   return e;
 }
@@ -270,7 +271,9 @@ export function nuevaVacia(uId, extra = {}) {
 }
 
 export function crear(borrador, uId) {
-  const a = { ...borrador, id: uid('a'), creada: ahora(), archivada: null, cerrada: null, fechaOriginal: borrador.fecha, historial: [] };
+  const { acuerdo: kid, ...resto } = borrador; // «acuerdo» solo liga la tarea con su minuta; no se guarda en la tarea
+  const a = { ...resto, id: uid('a'), creada: ahora(), archivada: null, cerrada: null, fechaOriginal: borrador.fecha, historial: [] };
+  if (kid && a.minuta) ligarAcuerdo(a.minuta, kid, a.id, uId);
   log(a, uId, 'creó la actividad');
   if (a.responsable !== uId) avisar(a.responsable, `${persona(uId)?.corto} te asignó «${a.titulo}».`, a.id, 'asignacion');
   avisarEtiquetas(a, null, uId);
@@ -385,6 +388,8 @@ export function cambiarEstatus(id, nuevo, uId) {
   if (nuevo === 'bloqueado') return { ok: false, pideMotivo: true, motivo: '¿Por qué queda en espera? Es obligatorio.' };
   const dep = dependenciaAbierta(a);
   if (dep && (nuevo === 'en_curso' || nuevo === 'hecho')) return { ok: false, motivo: `Espera a «${dep.titulo}».` };
+  // Daily 4 dic: ninguna tarea se termina sin fecha (sin fecha no se puede medir si llegó a tiempo).
+  if (nuevo === 'hecho' && (a.sinFecha || !a.fecha)) return { ok: false, sinFecha: true, motivo: 'Ponle fecha antes de terminarla.' };
   actualizar(id, { estatus: nuevo }, uId);
   return { ok: true, repite: nuevo === 'hecho' && a.repeticion?.tipo !== 'no' };
 }
@@ -588,7 +593,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612041030';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612041530';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1118,7 +1123,7 @@ export function revisorDe(m, cuando = Date.now()) {
   return orden[Math.min(turnos, orden.length - 1)];
 }
 export const puedeRevisar = (m, uId) => !m.archivada && (mismaPersona(revisorDe(m), uId) || esAdmin(uId));
-export const porRevisar = (m) => !m.archivada && (m.acuerdos || []).length > 0 && (m.acuerdos || []).some((k) => !k.tarea && k.decision !== 'descartar');
+export const porRevisar = (m) => !m.archivada && (m.acuerdos || []).some((k) => !k.tarea && k.decision !== 'descartar') && !minutaDuplicada(m);
 export function avanceRevision(m) { const l = m.acuerdos || []; return { hechos: l.filter((k) => k.tarea || (k.decision && (!['reformular', 'modificar'].includes(k.decision) || k.confirmado))).length, total: l.length }; }
 export function decidirAcuerdo(mid, kid, cambios, uId) {
   const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
@@ -1155,6 +1160,66 @@ export function archivarMinuta(mid, uId) {
   evento(uId, `revisó la minuta «${m.titulo}» y creó ${creadas} tareas`, { cliente: m.cliente });
   estado.minutas = [...estado.minutas]; guardar();
   return { ok: true, creadas };
+}
+
+// ---------- Minutas por persona (Daily 4 dic) ----------
+// Cada quien acepta o rechaza SUS acuerdos (los que tienen su nombre); los que no traen a alguien del equipo los decide
+// quien revisa la minuta. Aceptar abre la tarea para llenar todos sus campos y se crea al guardarla.
+// La minuta deja de salirte cuando ya decidiste lo tuyo o la cierras; se archiva sola cuando ya no queda nada abierto.
+const responsableEquipo = (k) => (k.responsable && estado.personas.some((p) => p.id === k.responsable) ? k.responsable : null);
+export const acuerdoAbierto = (k) => !k.tarea && k.decision !== 'descartar';
+export function acuerdoEsMio(m, k, uId) { const r = responsableEquipo(k); return r ? mismaPersona(r, uId) : mismaPersona(revisorDe(m), uId); }
+export const puedeDecidir = (m, k, uId) => !m.archivada && acuerdoAbierto(k) && (acuerdoEsMio(m, k, uId) || esAdmin(uId));
+export const cerradaPara = (m, uId) => Object.keys(m.cerradaPor || {}).some((x) => mismaPersona(x, uId));
+// La misma junta a veces llega dos veces (notas de Gemini y de otra herramienta): se muestra solo la que trae más acuerdos.
+const tituloBase = (t) => String(t || '').replace(/\s+[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}$/, '').trim().toLowerCase();
+export function minutaDuplicada(m) {
+  if (m.fuente === 'notion') return false;
+  const n = (m.acuerdos || []).length, dia = (m.fecha || '').slice(0, 10), t = tituloBase(m.titulo);
+  return estado.minutas.some((o) => o.id !== m.id && o.fuente !== 'notion' && (o.fecha || '').slice(0, 10) === dia && tituloBase(o.titulo) === t
+    && ((o.acuerdos || []).length > n || ((o.acuerdos || []).length === n && o.id < m.id)));
+}
+export const misAcuerdosAbiertos = (m, uId) => (m.acuerdos || []).filter((k) => acuerdoAbierto(k) && acuerdoEsMio(m, k, uId));
+export const minutaPendientePara = (m, uId) => !m.archivada && !cerradaPara(m, uId) && !minutaDuplicada(m) && misAcuerdosAbiertos(m, uId).length > 0;
+// Borrador de la tarea de un acuerdo: lo que trae la minuta; el panel pide lo que falte (proyecto, tamaño, fecha).
+export function borradorDeAcuerdo(mid, kid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
+  if (!k) return null;
+  const resp = responsableEquipo(k) || uId;
+  return { ...nuevaVacia(resp), titulo: k.texto, cliente: m.cliente || 'interno', proyecto: k.proyecto || m.proyecto || null, fecha: k.fecha || hoyISO(),
+    prioridad: k.prioridad || 'media', esfuerzo: 'S', asignadaPor: uId, origen: 'Minuta', minuta: m.id, acuerdo: k.id,
+    notas: [k.detalle, `De la minuta «${m.titulo}»`].filter(Boolean).join('\n') };
+}
+function cierreAutomatico(m, uId) {
+  if (m.archivada || (m.acuerdos || []).some(acuerdoAbierto)) return;
+  m.archivada = ahora(); m.revision = { ...(m.revision || {}), estado: 'archivada', por: uId, actualizada: ahora() };
+  evento(uId, `cerró la minuta «${m.titulo}»`, { cliente: m.cliente });
+}
+function ligarAcuerdo(mid, kid, tid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
+  if (!k || k.tarea) return;
+  Object.assign(k, { tarea: tid, decision: 'aceptar', decidio: { por: uId, cuando: ahora() } });
+  cierreAutomatico(m, uId);
+  estado.minutas = [...estado.minutas];
+}
+export function rechazarAcuerdo(mid, kid, uId, deshacer = false) {
+  const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
+  if (!k || k.tarea) return { ok: false, motivo: 'Ese acuerdo ya tiene tarea.' };
+  if (!deshacer && !puedeDecidir(m, k, uId)) return { ok: false, motivo: 'Este acuerdo lo decide su responsable.' };
+  if (deshacer) { k.decision = null; k.decidio = null; if (m.archivada && m.revision?.estado === 'archivada' && !m.revision?.sinTareas) { m.archivada = null; m.revision = { ...m.revision, estado: 'borrador' }; } }
+  else { k.decision = 'descartar'; k.decidio = { por: uId, cuando: ahora() }; cierreAutomatico(m, uId); }
+  estado.minutas = [...estado.minutas]; guardar();
+  return { ok: true };
+}
+// «Ya terminé con esta minuta»: deja de salirte. Lo tuyo que no aceptaste queda rechazado.
+export function cerrarMinutaPara(mid, uId) {
+  const m = estado.minutas.find((x) => x.id === mid); if (!m) return { ok: false };
+  let rechazadas = 0;
+  (m.acuerdos || []).forEach((k) => { if (acuerdoAbierto(k) && acuerdoEsMio(m, k, uId)) { k.decision = 'descartar'; k.decidio = { por: uId, cuando: ahora(), alCerrar: true }; rechazadas++; } });
+  m.cerradaPor = { ...(m.cerradaPor || {}), [uId]: ahora() };
+  cierreAutomatico(m, uId);
+  estado.minutas = [...estado.minutas]; guardar();
+  return { ok: true, rechazadas };
 }
 
 // ---------- Privacidad (Fase 6) ----------
@@ -1477,6 +1542,16 @@ export function fasesProyecto(pid) {
 // Aplica de una vez lo que se editó en «Organizar fases».
 // filas: [{ nombre, orig, inicio, fin }] en el orden nuevo (orig = nombre anterior, null si es nueva).
 // quitar: [{ nombre, destino }]: las tareas de esa fase pasan a destino (null = Sin fase).
+// Pre-venta desde el Portal (Daily 4 dic): una cuenta nueva de un cliente actual sale en
+// Pipeline › Clientes actuales. Manda «Tipo» de Notion si existe; si no, este valor del Portal (la sincronización lo conserva).
+export const tipoEfectivo = (p) => p?.tipo || p?.tipoPortal || null;
+export function ponerTipoProyecto(pid, tipo, uId) {
+  const p = estado.proyectos.find((x) => x.id === pid); if (!p || p.tipo) return { ok: false, motivo: 'El tipo de este proyecto se cambia en Notion.' };
+  p.tipoPortal = tipo || null;
+  evento(uId, tipo === 'preventa' ? `pasó «${p.nombre}» a pre-venta` : `marcó «${p.nombre}» como proyecto en ejecución`, { cliente: p.cliente });
+  estado.proyectos = [...estado.proyectos]; guardar();
+  return { ok: true };
+}
 export function organizarFases(pid, filas, quitar, uId) {
   const p = estado.proyectos.find((x) => x.id === pid); if (!p) return { movidas: 0 };
   const tareas = vigentes().filter((a) => a.proyecto === pid);

@@ -320,7 +320,8 @@
 .cp-motivos li { display: flex; gap: 8px; font-size: 13.5px; }
 .cp-motivos small { display: block; color: var(--tinta-3); font-size: 12px; margin-top: 2px; }
 .cp-lista li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
-.cp-lista li > span:first-of-type, .cp-lista .mt-t { flex: 1; min-width: 0; }
+.cp-lista li > span:not(.avatar):first-of-type, .cp-lista li > .avatar + span, .cp-lista .mt-t { flex: 1; min-width: 0; }
+.cp-lista li > .avatar { flex: none; }
 .cp-lista .rojo, .cp-lista .num.rojo { color: var(--rojo); }
 .cp-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 860px) { .cp-dos { grid-template-columns: 1fr; } }
@@ -1010,3 +1011,58 @@
 .rp-campo { display: grid; gap: 4px; max-width: 420px; }
 .rp-campo .rp-etq { margin: 0; }
 .rp-audiencia { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+
+/* Minutas por persona (Daily 4 dic): cada acuerdo con Aceptar / Rechazar a la derecha */
+.rm-sec { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 8px; font: 600 13px Sora, sans-serif; color: var(--tinta); }
+.rm-sec small { font: 400 12px Inter, sans-serif; color: var(--tinta-3); }
+.rm-k.e-abierto, .rm-k.e-hecho, .rm-k.e-rechazado { display: flex; align-items: center; gap: 12px; }
+.rm-k-txt { flex: 1; min-width: 0; }
+.rm-k-acc { display: flex; align-items: center; gap: 6px; flex: none; }
+.rm-k.e-hecho { opacity: .8; }
+.rm-k.e-rechazado { opacity: .6; }
+.rm-rech { font-size: 12.5px; color: var(--tinta-3); }
+@media (max-width: 640px) { .rm-k.e-abierto, .rm-k.e-hecho, .rm-k.e-rechazado { flex-direction: column; align-items: stretch; } .rm-k-acc { justify-content: flex-end; } }
+
+/* Inicio clicable (Daily 4 dic): indicadores y «Lo que está pasando» abren su detalle */
+button.ind { font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; }
+.ind-clic:hover { border-color: color-mix(in srgb, var(--chispa) 55%, var(--trazo)); }
+.ind-clic:focus-visible { outline: 2px solid var(--chispa); outline-offset: 2px; }
+.ind-ir { position: absolute; top: 14px; right: 14px; width: 14px; height: 14px; color: var(--tinta-3); opacity: 0; transition: opacity .15s; }
+.ind-clic:hover .ind-ir, .ind-clic:focus-visible .ind-ir { opacity: 1; }
+.lqp-a { display: flex; align-items: center; gap: 10px; flex: 1; color: inherit; text-decoration: none; border-radius: 8px; margin: -4px -6px; padding: 4px 6px; }
+.lqp-a:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); }
+.lqp-a > span { flex: 1; }
+.lqp .lqp-ir { width: 14px; height: 14px; color: var(--tinta-3); }
+.ip-detalle { width: min(760px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+.ip-det-gente { margin: 4px 0 12px; }
+.ip-det-gente em { font-style: normal; color: var(--tinta-3); margin-left: 4px; font-size: 12px; }
+.ip-det-lista { overflow: auto; min-height: 0; }
+
+/* Foco elegible desde Inicio (Daily 4 dic) */
+.foco-it { display: flex; align-items: center; gap: 4px; }
+.foco-it > button:first-child { flex: 1; min-width: 0; }
+.foco-x { border: 0; background: none; color: var(--tinta-3); font-size: 16px; line-height: 1; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; flex: none; }
+.foco-x:hover { background: color-mix(in srgb, var(--tinta) 8%, transparent); color: var(--tinta); }
+.foco-elegir { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12.5px; }
+.foco-elegir svg { width: 13px; height: 13px; }
+.foco-pick { margin-top: 8px; border-top: 1px solid var(--trazo); padding-top: 8px; }
+.foco-pick ul { list-style: none; margin: 0 0 6px; padding: 0; max-height: 220px; overflow: auto; }
+.foco-pick li button { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--tinta); font: inherit; font-size: 13px; padding: 6px 4px; border-radius: 6px; cursor: pointer; }
+.foco-pick li button:hover { background: color-mix(in srgb, var(--chispa) 12%, transparent); }
+.foco-pick .lw-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foco-pick small { flex: none; color: var(--tinta-3); font-size: 11.5px; }
+.foco-pick small.rojo { color: var(--rojo); }
+
+/* Filtro de correo (Daily 4 dic) */
+.correos li { position: relative; }
+.c-ocultar { opacity: 0; transition: opacity .15s; }
+.correos li:hover .c-ocultar, .c-ocultar:focus-visible, .c-ocultar[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .c-ocultar { opacity: .7; } }
+.c-menu { position: absolute; right: 6px; top: calc(100% - 4px); z-index: 20; display: flex; flex-direction: column; min-width: 220px; max-width: 300px; padding: 4px; border-radius: 10px; background: var(--grafito, var(--carbon)); border: 1px solid var(--trazo); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.c-menu button { text-align: left; border: 0; background: none; color: var(--tinta); font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-menu button:hover { background: color-mix(in srgb, var(--chispa) 14%, transparent); }
+.c-filtros-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin: -4px 0 6px; }
+.c-filtros-btn svg { width: 12px; height: 12px; }
+.c-filtros { list-style: none; margin: 0 0 8px; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--tinta) 4%, transparent); display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.c-filtros li { display: flex; justify-content: space-between; gap: 8px; }
+.c-filtros li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -3,10 +3,10 @@
 // Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
 // Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612041030';
-import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612041030';
-import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612041030';
-import { Kanban } from './vistas-notion.js?v=202612041030';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612041530';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612041530';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona } from './store.js?v=202612041530';
+import { Kanban } from './vistas-notion.js?v=202612041530';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };
@@ -16,9 +16,10 @@ const sinAcentos = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-
 
 // De qué tipo es el proyecto. Si Notion aún no tiene «Tipo», se deduce de la etapa del cliente.
 export function tipoProyecto(p, db) {
-  if (p.tipo === 'ejecucion') return 'clientes';
-  if (p.tipo === 'preventa') return 'preventa';
-  if (p.tipo === 'interno') return 'internos';
+  const t = p.tipo || p.tipoPortal;
+  if (t === 'ejecucion') return 'clientes';
+  if (t === 'preventa') return 'preventa';
+  if (t === 'interno') return 'internos';
   const e = etapaCliente(db.clientes.find((c) => c.id === p.cliente));
   return p.cliente === 'interno' || e === 'interna' ? 'internos' : e === 'potencial' ? 'preventa' : 'clientes';
 }

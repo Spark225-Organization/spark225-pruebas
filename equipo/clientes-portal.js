@@ -2,13 +2,13 @@
 // Jerarquía que manda: Cliente › Programa › Unidad / subproyecto › Tarea › Responsable.
 // Sin cifras financieras de Spark225 en ninguna de estas pantallas.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612041030';
-import { hoyISO, sumarDias } from './datos.js?v=202612041030';
+import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612041530';
+import { hoyISO, sumarDias } from './datos.js?v=202612041530';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, cumplimiento, etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto,
-  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612041030';
-import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612041030';
-import { MenuEstado, ElegirResponsable, LogoEditable } from './estado-cuenta.js?v=202612041030';
-import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612041030';
+  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir } from './store.js?v=202612041530';
+import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612041530';
+import { MenuEstado, ElegirResponsable, LogoEditable } from './estado-cuenta.js?v=202612041530';
+import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612041530';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ETAPAS = [
@@ -235,7 +235,7 @@ export function PipelinePreventa({ ctx }) {
   const [hoja, setHoja] = useState(null);
   const clienteDe = (id) => db.clientes.find((c) => c.id === id);
   // Mientras «Tipo» esté vacío en Notion, cuentan como pre-venta los proyectos de clientes Potenciales.
-  const esPreventa = (p) => (p.tipo ? p.tipo === 'preventa' : etapaCliente(clienteDe(p.cliente)) === 'potencial');
+  const esPreventa = (p) => { const t = p.tipo || p.tipoPortal; return t ? t === 'preventa' : etapaCliente(clienteDe(p.cliente)) === 'potencial'; };
   const proys = db.proyectos.filter((p) => !esGeneral(p) && p.fase !== 'terminado' && esPreventa(p))
     .filter((p) => pr.ppTipo === 'todos' || (pr.ppTipo === 'prospectos' ? etapaCliente(clienteDe(p.cliente)) === 'potencial' : etapaCliente(clienteDe(p.cliente)) === 'activo'));
   const quien = pr.ppPersona === 'todos' ? null : pr.ppPersona;
@@ -270,6 +270,8 @@ export function PipelinePreventa({ ctx }) {
       </section>`)}
       ${sinPaso.map((c) => html`<section key=${c.id} class="mt-cli pp-cli pp-sinpaso"><h3 style=${`--c:${c.color || 'var(--tinta-3)'}`}><i></i>${c.nombre}<span class="pp-etq">Prospecto</span></h3>
         <p class="pp-alerta">${I('alerta')}Sin siguiente paso · <button class="enlace" onClick=${() => ctx.crear('tarea', { cliente: c.id })}>agregar tarea</button></p></section>`)}
-      ${!grupos.length && !sinPaso.length && html`<p class="pt-vacio">No hay trabajo de pre-venta con estos filtros.</p>`}`}
+      ${!grupos.length && !sinPaso.length && html`<p class="pt-vacio">${pr.ppTipo === 'actuales'
+        ? 'Ningún cliente actual tiene una cuenta nueva en pre-venta. Para que salga aquí, abre el proyecto y toca «Pasar a pre-venta».'
+        : 'No hay trabajo de pre-venta con estos filtros.'}</p>`}`}
     ${hoja && html`<${HojaMT} hoja=${hoja} ctx=${ctx} cerrar=${() => setHoja(null)} cambiar=${(tipo) => setHoja({ ...hoja, tipo })} />`}`;
 }

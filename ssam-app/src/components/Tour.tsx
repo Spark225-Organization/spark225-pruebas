@@ -72,7 +72,14 @@ export function Tour() {
   const [pasos, setPasos] = useState<Paso[]>([]);
   const base = useMemo(() => (esCliente ? PASOS_CLIENTE : PASOS_INTERNO), [esCliente]);
   const preparar = useCallback(() => {
-    setPasos(base.filter((p) => !p.ancla || document.querySelector(`[data-tour="${p.ancla}"]`)));
+    setPasos(
+      base.filter((p) => {
+        if (!p.ancla) return true;
+        // Solo lo que se ve: un contenedor vacío u oculto (p. ej. sin poderes, o el menú en celular) se omite.
+        const r = document.querySelector(`[data-tour="${p.ancla}"]`)?.getBoundingClientRect();
+        return !!r && r.width > 0 && r.height > 0;
+      }),
+    );
     setI(0);
     setAbierto(true);
   }, [base]);

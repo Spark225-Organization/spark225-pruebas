@@ -4,13 +4,16 @@
 // calificaciones que recibieron sus materiales. Subir y enviar sin salir de aquí.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Upload, Star, ListChecks } from "lucide-react";
+import { Upload, Star, ListChecks, PackageCheck, Users, User } from "lucide-react";
 import { useOperacion } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
 import { usePulso } from "@/lib/pulso";
 import { supabase } from "@/lib/supabase";
 import type { Material } from "@/lib/api-types";
-import { statusLabel, dependeDe, formatDate, type MaterialStatus } from "@/lib/statusModel";
+import { statusLabel, dependeDe, formatDate, STATUS_INDEX, type MaterialStatus } from "@/lib/statusModel";
+import { mutateChangeStatus } from "@/data/operacion";
+import { abrirAviso } from "@/lib/avisos";
+import { toast } from "sonner";
 import { listarPuntos, puntosVigentes, type Punto } from "@/lib/correcciones";
 import { esRecordatorio } from "@/lib/plazos";
 import { SubirVersion } from "@/components/material/SubirVersion";
@@ -49,9 +52,12 @@ export default function PorEntregar() {
   const [recordatorios, setRecordatorios] = useState<UltimoRecordatorio>({});
   const [califs, setCalifs] = useState<Calificacion[] | null>(null);
 
+  // Quien administra puede ver lo de todo el equipo (útil para presentar y para dirección).
+  const puedeVerTodo = can("roles");
+  const [todoEquipo, setTodoEquipo] = useState(false);
   const mios = useMemo(
-    () => data.materials.filter((m) => !data.demoIds.has(m.id) && m.responsible_id === user?.id),
-    [data.materials, data.demoIds, user?.id],
+    () => data.materials.filter((m) => !data.demoIds.has(m.id) && (todoEquipo || m.responsible_id === user?.id)),
+    [data.materials, data.demoIds, user?.id, todoEquipo],
   );
   const ids = useMemo(() => mios.map((m) => m.id), [mios]);
   const clave = ids.join(",");
@@ -97,17 +103,21 @@ export default function PorEntregar() {
 
   const meToca = mios.filter((m) => !TERMINALES.has(m.status) && dependeDe(m.status) === "spark225");
   const conDias = meToca.map((m) => ({ m, d: dias(m.fecha_comprometida) })).sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+  // Semana de lunes a domingo: lo que falta de esta, la próxima completa y después.
+  const finSemana = (7 - new Date().getDay()) % 7;
   const grupos: Grupo[] = [
-    { id: "vencido", titulo: "Vencido", tono: "text-[#B23A3A]", materiales: conDias.filter((x) => x.d != null && x.d < 0).map((x) => x.m) },
-    { id: "semana", titulo: "Esta semana", tono: "text-[#8A6200]", materiales: conDias.filter((x) => x.d != null && x.d >= 0 && x.d <= 7).map((x) => x.m) },
-    { id: "despues", titulo: "Después", tono: "text-muted-foreground", materiales: conDias.filter((x) => x.d == null || x.d > 7).map((x) => x.m) },
+    { id: "vencido", titulo: "Vencidos", tono: "#D64545", materiales: conDias.filter((x) => x.d != null && x.d < 0).map((x) => x.m) },
+    { id: "semana", titulo: "Esta semana", tono: "#E37439", materiales: conDias.filter((x) => x.d != null && x.d >= 0 && x.d <= finSemana).map((x) => x.m) },
+    { id: "proxima", titulo: "Próxima semana", tono: "#C9961A", materiales: conDias.filter((x) => x.d != null && x.d > finSemana && x.d <= finSemana + 7).map((x) => x.m) },
+    { id: "despues", titulo: "Después", tono: "#4E5964", materiales: conDias.filter((x) => x.d == null || x.d > finSemana + 7).map((x) => x.m) },
   ];
   const vencidos = grupos[0].materiales.length;
   const semana = grupos[1].materiales.length;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Por entregar</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {meToca.length ? (
@@ -121,55 +131,25 @@ export default function PorEntregar() {
           )}
           {abiertas.length > 0 && ` · ${abiertas.reduce((n, a) => n + a.abiertos.length, 0)} correcciones abiertas`}
         </p>
+        </div>
+        {puedeVerTodo && (
+          <div className="inline-flex rounded-xl border border-border bg-card p-1" role="radiogroup" aria-label="Qué materiales ver">
+            {([[false, "Míos", User], [true, "Todo el equipo", Users]] as const).map(([v, t, Ico]) => (
+              <button key={t} type="button" role="radio" aria-checked={todoEquipo === v} onClick={() => setTodoEquipo(v)} className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors", todoEquipo === v ? "bg-[#0E1E2A] text-white" : "text-muted-foreground hover:text-foreground")}>
+                <Ico className="h-3.5 w-3.5" /> {t}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
+
+      <TableroSemanal grupos={grupos} total={meToca.length} abiertosDe={abiertosDe} puedeSubir={can("uploadFiles")} onSubir={setSubirPara} onDone={data.reload} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] [&>*]:min-w-0">
         <Composicion
           pagina="interno.porEntregar"
           className="space-y-6"
           secciones={{
-            lista: (
-              <>
-          {meToca.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">No tienes materiales esperando trabajo tuyo.</p>
-          ) : (
-            grupos.filter((g) => g.materiales.length).map((g) => (
-              <section key={g.id} aria-label={g.titulo}>
-                <h2 className={cn("mb-2 text-xs font-bold uppercase tracking-wider", g.tono)}>{g.titulo} <span className="font-normal tabular-nums">· {g.materiales.length}</span></h2>
-                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-                  {g.materiales.map((m) => {
-                    const d = dias(m.fecha_comprometida);
-                    const ab = abiertosDe(m.id);
-                    return (
-                      <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                        <div className="w-14 shrink-0 text-center">
-                          <span className={cn("block text-xl font-bold leading-none tabular-nums", d != null && d < 0 ? "text-[#B23A3A]" : "text-foreground")}>{d == null ? "—" : Math.abs(d)}</span>
-                          <span className="block text-[10px] text-muted-foreground">{d == null ? "sin fecha" : d < 0 ? "días tarde" : d === 0 ? "hoy" : "días"}</span>
-                        </div>
-                        <Link to={`/materials/${m.id}`} className="min-w-[12rem] flex-1">
-                          <span className="block truncate text-sm font-semibold text-foreground hover:text-[#E37439]">{m.folio != null ? `#${m.folio} · ` : ""}{m.name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            <b className="font-semibold text-foreground/80">{SIGUE[m.status] ?? statusLabel(m.status as MaterialStatus)}</b>
-                            {m.client_name ? ` · ${m.client_name}` : ""}
-                            {m.fecha_comprometida ? ` · ${formatDate(m.fecha_comprometida)}` : ""}
-                          </span>
-                        </Link>
-                        {ab > 0 && <span className="shrink-0 rounded-full bg-[#E37439]/12 px-2 py-0.5 text-[11px] font-semibold text-[#C45B24]">{ab} {ab === 1 ? "corrección" : "correcciones"}</span>}
-                        {can("uploadFiles") && <span className="flex shrink-0 items-center gap-1">
-                          <button type="button" onClick={() => setSubirPara(m)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:border-[#E37439] hover:text-[#E37439]">
-                            <Upload className="h-3.5 w-3.5" /> Subir versión
-                          </button>
-                          <EnviarAlCliente material={m} onDone={data.reload} compacto />
-                        </span>}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))
-          )}
-              </>
-            ),
             esperando: (
           <EsperandoCliente materiales={mios} recordatorios={recordatorios} abrir={(id) => navigate(`/materials/${id}`)} mostrarCliente />
             ),
@@ -267,6 +247,98 @@ function MisCalificaciones({ califs, materiales }: { califs: Calificacion[] | nu
           </ul>
         </div>
       )}
+    </section>
+  );
+}
+
+// Tablero de entregas por semana: cuatro columnas grandes, cada material con
+// los días que le quedan (en color), qué sigue, su avance y los botones para
+// subir versión, enviar al cliente o entregar.
+function TableroSemanal({
+  grupos,
+  total,
+  abiertosDe,
+  puedeSubir,
+  onSubir,
+  onDone,
+}: {
+  grupos: Grupo[];
+  total: number;
+  abiertosDe: (id: string) => number;
+  puedeSubir: boolean;
+  onSubir: (m: Material) => void;
+  onDone: () => void;
+}) {
+  const [entregando, setEntregando] = useState<string | null>(null);
+  const entregar = async (m: Material) => {
+    setEntregando(m.id);
+    const r = await mutateChangeStatus(m.id, "implementado");
+    setEntregando(null);
+    if (r.error) return toast.error(r.error);
+    toast.success("Material entregado.");
+    onDone();
+    abrirAviso({ tipo: "entregado", material: { ...m, status: "implementado" } as Material });
+  };
+  return (
+    <section aria-label="Entregas por semana" className="space-y-3">
+      {/* Barra resumen: cuánto hay en cada columna */}
+      {total > 0 && (
+        <div className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          {grupos.map((g) => (g.materiales.length ? <span key={g.id} style={{ width: `${(g.materiales.length / total) * 100}%`, background: g.tono }} /> : null))}
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {grupos.map((g) => (
+          <div key={g.id} className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/60">
+            <div className="flex items-baseline justify-between gap-2 border-b border-border px-4 py-3" style={{ boxShadow: `inset 0 3px 0 ${g.tono}` }}>
+              <h2 className="text-sm font-bold" style={{ color: g.tono }}>{g.titulo}</h2>
+              <span className="text-2xl font-bold leading-none tabular-nums text-foreground">{g.materiales.length}</span>
+            </div>
+            <ul className="flex-1 space-y-2 p-2">
+              {g.materiales.length === 0 && <li className="px-2 py-6 text-center text-xs text-muted-foreground">{g.id === "vencido" ? "Nada vencido." : "Sin entregas."}</li>}
+              {g.materiales.map((m) => {
+                const d = dias(m.fecha_comprometida);
+                const ab = abiertosDe(m.id);
+                const avance = Math.round(((STATUS_INDEX[m.status as MaterialStatus] ?? 0) / 12) * 100);
+                const listoParaEntregar = m.status === "produccion" || m.status === "aprobado";
+                return (
+                  <li key={m.id} className="rounded-xl border border-border bg-card p-3 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 shrink-0 rounded-lg py-1 text-center" style={{ background: `${g.tono}14` }}>
+                        <span className="block text-lg font-bold leading-none tabular-nums" style={{ color: g.tono }}>{d == null ? "—" : Math.abs(d)}</span>
+                        <span className="block text-[9px] font-semibold uppercase text-muted-foreground">{d == null ? "sin fecha" : d < 0 ? "días tarde" : d === 0 ? "hoy" : d === 1 ? "día" : "días"}</span>
+                      </div>
+                      <Link to={`/materials/${m.id}`} className="min-w-0 flex-1">
+                        <span className="line-clamp-2 text-sm font-semibold leading-snug text-foreground hover:text-[#E37439]">{m.folio != null ? `#${m.folio} · ` : ""}{m.name}</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{m.client_name ?? ""}{m.fecha_comprometida ? ` · ${formatDate(m.fecha_comprometida)}` : ""}</span>
+                      </Link>
+                    </div>
+                    <p className="mt-2 text-xs"><span className="text-muted-foreground">Sigue: </span><b className="font-semibold text-foreground">{SIGUE[m.status] ?? statusLabel(m.status as MaterialStatus)}</b></p>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" title={`Avance ${avance}%`}><span className="block h-full rounded-full" style={{ width: `${avance}%`, background: g.tono }} /></div>
+                    {ab > 0 && <span className="mt-2 inline-block rounded-full bg-[#E37439]/12 px-2 py-0.5 text-[11px] font-semibold text-[#C45B24]">{ab} {ab === 1 ? "corrección" : "correcciones"}</span>}
+                    {puedeSubir && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {listoParaEntregar ? (
+                          <button type="button" disabled={entregando === m.id} onClick={() => entregar(m)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2E9E5B] px-3 text-xs font-bold text-white hover:bg-[#238048] disabled:opacity-50">
+                            <PackageCheck className="h-3.5 w-3.5" /> Entregar
+                          </button>
+                        ) : (
+                          <>
+                            <button type="button" onClick={() => onSubir(m)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold text-foreground hover:border-[#E37439] hover:text-[#E37439]">
+                              <Upload className="h-3.5 w-3.5" /> Subir
+                            </button>
+                            <EnviarAlCliente material={m} onDone={onDone} compacto />
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

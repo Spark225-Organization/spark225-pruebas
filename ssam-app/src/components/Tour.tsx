@@ -15,6 +15,8 @@ const PASOS_CLIENTE: Paso[] = [
   { titulo: "Bienvenido a su portal de materiales", texto: "Aquí puede consultar el estatus de cada material, revisar y aprobar las piezas, y consultar su histórico de entregas. Este recorrido toma menos de un minuto." },
   { ancla: "cliente-marca", titulo: "Su laboratorio", texto: "El portal muestra siempre su logotipo y nombre: toda la información corresponde exclusivamente a su laboratorio." },
   { ancla: "menu-cliente", titulo: "Navegación", texto: "Consulte su portafolio por producto e indicación, los materiales vigentes, los que están en planeación y el histórico de entregados. En «Reportes» puede exportar sus entregas." },
+  { ancla: "tres-bloques", titulo: "Lo esencial, de un vistazo", texto: "En rojo, lo que espera su revisión; en naranja, lo que le estamos entregando con su avance y fecha; en verde, lo que ya puede descargar." },
+  { ancla: "campana", titulo: "Avisos", texto: "La campana le indica cuándo hay una pieza para revisar o un material entregado. También le avisamos por WhatsApp y correo." },
   { ancla: "panorama", titulo: "Panorama de su portafolio", texto: "Avance general, cumplimiento de entregas a tiempo, entregas programadas para las próximas ocho semanas y lo que espera su revisión." },
   { ancla: "por-revisar", titulo: "Pendientes de su revisión", texto: "Los materiales que requieren su aprobación aparecen primero, con su fecha límite. Abra uno para ver la pieza, compararla con la versión anterior, anotar sobre ella y registrar su decisión." },
   { ancla: "etapas", titulo: "Etapas del material", texto: "Cada material avanza por cinco etapas: por revisar, en desarrollo, aprobado, por producirse y entregado. Haga clic en una etapa para filtrar la tabla." },
@@ -27,6 +29,7 @@ const PASOS_CLIENTE: Paso[] = [
 const PASOS_INTERNO: Paso[] = [
   { titulo: "Bienvenido al SSAM", texto: "El sistema de aprobación de materiales de Spark225: el estado de cada pieza, quién la tiene y cuándo se entrega. Este recorrido toma menos de un minuto." },
   { ancla: "menu-interno", titulo: "Menú", texto: "Inicio, lo que le corresponde entregar, sus clientes, planeación, materiales, riesgo y reportes. Los catálogos y el equipo se abren solo cuando hacen falta." },
+  { ancla: "campana", titulo: "Avisos", texto: "Entregas vencidas o por vencer, clientes con la revisión atrasada y los avisos enviados. Al enviar a revisión, recordar o entregar, el sistema prepara el WhatsApp y el correo al cliente." },
   { ancla: "buscador", titulo: "Buscador", texto: "Encuentre cualquier material, cliente o producto. Atajo: tecla « / »." },
   { ancla: "panorama-interno", titulo: "Panorama de operación", texto: "Materiales activos, entregas de las próximas ocho semanas y cuántas llegarían antes o después de la fecha que necesita el cliente. Medical y Creativo ven solo sus clientes asignados." },
   { ancla: "kpis", titulo: "¿Cumplimos al cliente?", texto: "Entregas a tiempo, ciclo mediano, aprobación sin errores y quién retiene el tiempo. Debajo, riesgo, espera del cliente y bloqueos." },

@@ -23,6 +23,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDate } from "@/lib/statusModel";
 import type { Material } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
+import { abrirAviso } from "@/lib/avisos";
 
 const A_MEDICO = ["ideacion", "desarrollo_medico", "revision_direccion"];
 const A_GRAFICO = ["desarrollo_grafico", "revision_direccion_grafico", "validacion_medica_final"];
@@ -154,6 +155,8 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
             await mutateCreateComment({ material_id: material.id, author_id: user.id, author_name: user.name, body: mensaje.trim() + p + v, interno: false });
           }
           onDone();
+          // Aviso al cliente por WhatsApp o correo, ya redactado (con el plazo nuevo).
+          abrirAviso({ tipo: "revision", material: { ...material, status: destino, fecha_limite_revision: limite } as Material });
           return { error: null };
         }}
       />

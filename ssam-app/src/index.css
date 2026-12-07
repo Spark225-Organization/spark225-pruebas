@@ -402,3 +402,8 @@ html.theme-transition *::after {
   .ssam-subir, .ssam-carpeta-abre, .ssam-latido, .ssam-ficha, .ssam-onda span { animation: none !important; }
   .ssam-carpeta, .ssam-carpeta:hover { transition: none; transform: none; }
 }
+
+/* Campana con avisos urgentes: se mueve un poco cada pocos segundos. */
+@keyframes ssam-campana { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(14deg); } 92% { transform: rotate(-12deg); } 95% { transform: rotate(8deg); } 98% { transform: rotate(-4deg); } }
+.ssam-campana { animation: ssam-campana 3.2s ease-in-out infinite; transform-origin: 50% 10%; }
+@media (prefers-reduced-motion: reduce) { .ssam-campana { animation: none; } }

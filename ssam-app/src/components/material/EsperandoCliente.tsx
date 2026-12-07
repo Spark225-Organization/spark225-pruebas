@@ -2,6 +2,7 @@
 // ordenado por plazo, con un botón para mandarle un recordatorio. El
 // recordatorio llega como mensaje de Spark225 en su portal.
 import { useConfigActiva } from "@/lib/config";
+import { abrirAviso, tipoRecordatorio } from "@/lib/avisos";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -84,6 +85,8 @@ function DialogoRecordar({ material, onCerrar }: { material: Material; onCerrar:
     toast.success(`Recordatorio enviado a ${material.client_name ?? "el cliente"}.`);
     avisarCambio();
     onCerrar();
+    // Además del mensaje en el portal, el aviso por WhatsApp o correo (amable o firme según el plazo).
+    abrirAviso({ tipo: tipoRecordatorio(material), material });
   };
 
   return createPortal(

@@ -21,6 +21,8 @@ import { enlacesCliente, marcaDe, paginasPropias } from "@/lib/configBase";
 import { Link, NavLink, useSearchParams } from "react-router-dom";
 import { ClienteMarca } from "./ClienteMarca";
 import { Tour, BotonRecorrido } from "./Tour";
+import { AvisoCliente } from "./avisos/AvisoCliente";
+import { Campana } from "./avisos/Campana";
 import { useOperacion } from "@/data/operacion";
 import { materialesDelCliente, seccionCliente } from "@/lib/portalModelo";
 import { LayoutDashboard, FolderOpen, Columns3, CalendarRange, PackageCheck, BarChart3, ExternalLink, FileText } from "lucide-react";
@@ -67,6 +69,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               <ClienteMarca clientId={user.clientId} />
             </div>
             <div className="flex items-center gap-3">
+              <Campana />
               <BotonRecorrido />
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold leading-tight text-[#0E1E2A]">{user.name.replace(/\s*\(.*\)$/, "")}</p>
@@ -132,6 +135,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               <RealtimeIndicator />
             </div>
 
+            <Campana />
             <BotonRecorrido />
 
             <ThemeToggle />
@@ -169,6 +173,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       </div>
       <BarraCelular />
       <Tour />
+      <AvisoCliente />
     </div>
   );
 };

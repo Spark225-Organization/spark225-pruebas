@@ -939,7 +939,7 @@ function TresBloques({
             <Fila key={m.id} m={m}>
               <span className="mt-1 flex items-center justify-between gap-2">
                 <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", e ? TONO_PLAZO[e.tono] : "bg-[#F3F4F6] text-[#4E5964]")}>{e?.corto ?? "Por revisar"}</span>
-                <span className="text-xs font-bold text-[#E37439]">Revisar →</span>
+                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-[#E37439]">Revisar →</span>
               </span>
             </Fila>
           );
@@ -957,8 +957,8 @@ function TresBloques({
                 {MOMENTOS.map((x, k) => <span key={x.id} className="h-1.5 flex-1 rounded-full" style={{ background: k <= i ? x.color : "#EEF0F2" }} />)}
               </span>
               <span className="mt-1 flex justify-between text-[11px] text-[#7A8590]">
-                <span>{MOMENTOS[i]?.nombre}</span>
-                <span className="font-semibold text-[#0E1E2A]">{f ? (d != null && d < 0 ? "Fecha en revisión" : `Llega ${formatDate(f)}`) : "Fecha por confirmar"}</span>
+                <span className="truncate">{MOMENTOS[i]?.nombre}</span>
+                <span className="shrink-0 whitespace-nowrap font-semibold text-[#0E1E2A]">{f ? (d != null && d < 0 ? "Fecha en revisión" : `Llega ${formatDate(f)}`) : "Fecha por confirmar"}</span>
               </span>
             </Fila>
           );
@@ -970,8 +970,8 @@ function TresBloques({
         {entregados.slice(0, 4).map((m) => (
           <Fila key={m.id} m={m}>
             <span className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#7A8590]">
-              <span>Entregado {fechaCorta(fechaEntrega(m))}</span>
-              <span className="font-bold text-[#1E7D47]">Descargar →</span>
+              <span className="truncate">Entregado {fechaCorta(fechaEntrega(m))}</span>
+              <span className="shrink-0 whitespace-nowrap font-bold text-[#1E7D47]">Descargar →</span>
             </span>
           </Fila>
         ))}

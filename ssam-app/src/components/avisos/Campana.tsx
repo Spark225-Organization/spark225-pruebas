@@ -124,7 +124,7 @@ export function Campana() {
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
-        aria-label={nuevos ? `Avisos: ${nuevos} nuevos` : "Avisos"}
+        aria-label={nuevos ? `Avisos: ${nuevos} ${nuevos === 1 ? "nuevo" : "nuevos"}` : "Avisos"}
         aria-expanded={abierto}
         className={cn("relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors", abierto ? "bg-[#F3F4F6] text-[#0E1E2A]" : "text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]")}
       >
@@ -138,7 +138,7 @@ export function Campana() {
       {abierto && (
         <div role="dialog" aria-label="Avisos" className="ssam-subir absolute right-0 top-11 z-50 w-[min(380px,calc(100vw-24px))] origin-top-right overflow-hidden rounded-2xl border border-[#E3E6EA] bg-white text-[#0E1E2A] shadow-[0_18px_40px_rgba(14,30,42,0.18)]">
           <div className="flex items-center justify-between border-b border-[#EEF0F2] px-4 py-3">
-            <p className="text-sm font-bold">Avisos {nuevos > 0 && <span className="ml-1 rounded-full bg-[#E37439]/12 px-1.5 py-0.5 text-[11px] text-[#C45B24]">{nuevos} nuevos</span>}</p>
+            <p className="text-sm font-bold">Avisos {nuevos > 0 && <span className="ml-1 rounded-full bg-[#E37439]/12 px-1.5 py-0.5 text-[11px] text-[#C45B24]">{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</span>}</p>
             {nuevos > 0 && (
               <button type="button" onClick={marcarTodo} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">
                 <CheckCheck className="h-3.5 w-3.5" /> Marcar como vistos

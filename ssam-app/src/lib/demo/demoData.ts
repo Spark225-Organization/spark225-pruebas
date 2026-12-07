@@ -65,10 +65,14 @@ export function crearBase(): Base {
   const hoy = hoy0();
 
   // ── Clientes ficticios ──
+  // Logotipos ficticios (iniciales sobre un color) para mostrar la identidad del cliente.
+  const logo = (iniciales: string, color: string) =>
+    "data:image/svg+xml," +
+    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48"><rect width="48" height="48" rx="10" fill="${color}"/><text x="24" y="31" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">${iniciales}</text><rect x="58" y="14" width="56" height="7" rx="3.5" fill="${color}" opacity=".85"/><rect x="58" y="27" width="38" height="7" rx="3.5" fill="${color}" opacity=".45"/></svg>`);
   const clientes: Fila[] = [
-    { id: DEMO_CLIENTE_EMPRESA, nombre: "Laboratorios Aurora", email: "marketing@aurora-demo.mx", telefono: "55 0000 1001", estado: "activo", etiqueta_codigo_interno: "Código Aurora", etiqueta_codigo_regulatorio: "Aviso COFEPRIS", etiqueta_sistema_aprobacion: "ID en Veeva", especificaciones_impresion_default: "Couché 150 g, 4×4 tintas, barniz a registro" },
-    { id: "c0000000-0000-4000-8000-000000000002", nombre: "BioNova Pharma", email: "brand@bionova-demo.mx", telefono: "55 0000 1002", estado: "activo", etiqueta_codigo_interno: "Código BioNova", etiqueta_codigo_regulatorio: "Aviso COFEPRIS", etiqueta_sistema_aprobacion: "ID PromoMats", especificaciones_impresion_default: "Bond 120 g, 4×0 tintas" },
-    { id: "c0000000-0000-4000-8000-000000000003", nombre: "Farmacéutica Delta", email: "comunicacion@delta-demo.mx", telefono: "55 0000 1003", estado: "activo", etiqueta_codigo_interno: "Folio Delta", etiqueta_codigo_regulatorio: "Aviso COFEPRIS", etiqueta_sistema_aprobacion: "ID Zinc", especificaciones_impresion_default: null },
+    { id: DEMO_CLIENTE_EMPRESA, nombre: "Laboratorios Aurora", email: "marketing@aurora-demo.mx", telefono: "55 0000 1001", estado: "activo", etiqueta_codigo_interno: "Código Aurora", etiqueta_codigo_regulatorio: "Aviso COFEPRIS", etiqueta_sistema_aprobacion: "ID en Veeva", especificaciones_impresion_default: "Couché 150 g, 4×4 tintas, barniz a registro", logo_url: logo("LA", "#2F6FB5") },
+    { id: "c0000000-0000-4000-8000-000000000002", nombre: "BioNova Pharma", email: "brand@bionova-demo.mx", telefono: "55 0000 1002", estado: "activo", etiqueta_codigo_interno: "Código BioNova", etiqueta_codigo_regulatorio: "Aviso COFEPRIS", etiqueta_sistema_aprobacion: "ID PromoMats", especificaciones_impresion_default: "Bond 120 g, 4×0 tintas", logo_url: logo("BN", "#2E9E5B") },
+    { id: "c0000000-0000-4000-8000-000000000003", nombre: "Farmacéutica Delta", email: "comunicacion@delta-demo.mx", telefono: "55 0000 1003", estado: "activo", etiqueta_codigo_interno: "Folio Delta", etiqueta_codigo_regulatorio: "Aviso COFEPRIS", etiqueta_sistema_aprobacion: "ID Zinc", especificaciones_impresion_default: null, logo_url: logo("FD", "#8A4FB0") },
   ].map((c) => ({ ...c, created_at: iso(masDias(hoy, -240)) }));
 
   const unidades: Fila[] = [
@@ -137,7 +141,7 @@ export function crearBase(): Base {
   // Bloque 1 (1 dic 2026): los 3 del ejercicio siguen igual (folios 1001–1003, sin
   // historial) y se suman 12 en todas las etapas, con historial y varios
   // responsables, para probar el panel de administrador.
-  type Plan = { prod: number; etapa: number; formato: string; tema: string; resp?: string; hist?: boolean; tarde?: boolean };
+  type Plan = { prod: number; etapa: number; formato: string; tema: string; resp?: string; hist?: boolean; tarde?: boolean; visible?: boolean };
   const EJERCICIO: Plan[] = [
     { prod: 0, etapa: 7, formato: "Visual de ayuda", tema: "lanzamiento" },        // Aurora · diseño
     { prod: 3, etapa: 3, formato: "Folleto para paciente", tema: "técnica de inhalación" }, // BioNova · contenido médico
@@ -154,6 +158,14 @@ export function crearBase(): Base {
     { prod: 0, etapa: 12, formato: "Email médico", tema: "recordatorio de marca", resp: DIEGO, hist: true },
     { prod: 6, etapa: 0, formato: "Infografía", tema: "adherencia", resp: DEMO_DISENADOR_ID },
     { prod: 4, etapa: 4, formato: "Banner digital", tema: "lanzamiento", resp: SOFIA, hist: true },
+    // Revisión de Dirección (4 dic 2026): histórico de entregados y materiales en
+    // planeación, para las secciones Entregados, En planeación y Reportes del cliente.
+    { prod: 1, etapa: 12, formato: "Visual de ayuda", tema: "estudio clínico", resp: DIEGO, hist: true },
+    { prod: 2, etapa: 12, formato: "Video corto", tema: "lanzamiento", resp: DEMO_DISENADOR_ID, hist: true },
+    { prod: 3, etapa: 12, formato: "Email médico", tema: "adherencia", resp: VALERIA, hist: true },
+    { prod: 5, etapa: 12, formato: "Infografía", tema: "posología", resp: SOFIA, hist: true },
+    { prod: 0, etapa: 0, formato: "Presentación para congreso", tema: "estudio clínico", resp: DEMO_DISENADOR_ID, visible: true },
+    { prod: 4, etapa: 0, formato: "Post para redes", tema: "beneficios clave", resp: VALERIA, visible: true },
   ];
   const plan = EJERCICIO.map((e) => e.etapa);
 
@@ -198,7 +210,7 @@ export function crearBase(): Base {
     const conCodigos = etapa >= 9;
     const codigosAt = conCodigos ? masDias(t, -1) : null;
     const entregado = etapa >= 11 && i % 5 !== 0 ? masDias(codigosAt!, 1) : null;
-    const visible = etapa >= 2 || i % 3 === 0;
+    const visible = EJERCICIO[i].visible ?? (etapa >= 2 || i % 3 === 0);
 
     materiales.push({
       id,

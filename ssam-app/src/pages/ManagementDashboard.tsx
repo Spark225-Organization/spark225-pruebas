@@ -1,3 +1,4 @@
+import { useOperacionAcotada } from "@/data/acotada";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,7 +49,7 @@ const DAY = 1000 * 60 * 60 * 24;
 
 export const ManagementDashboard = () => {
   const { state: filters } = useFilters();
-  const data = useOperacion();
+  const data = useOperacionAcotada();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 

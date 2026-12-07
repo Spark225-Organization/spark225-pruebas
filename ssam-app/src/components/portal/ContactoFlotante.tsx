@@ -58,7 +58,7 @@ export function ContactoFlotante() {
   const empresa = user.clientId ? data.clientById[user.clientId]?.name ?? null : null;
   const firma = `${user.name}${empresa ? ` (${empresa})` : ""}`;
   const cuerpo = [
-    `Hola, Spark225. Soy ${firma}.`,
+    `Buen día, Spark225. Le escribe ${firma}.`,
     `${tipo}${material ? ` sobre ${material}` : ""}:`,
     texto.trim() || "",
   ]
@@ -74,7 +74,7 @@ export function ContactoFlotante() {
           <div className="flex items-start justify-between gap-2 bg-[#0E1E2A] px-4 py-3 text-white">
             <div>
               <p className="text-sm font-bold">¿Dudas o comentarios?</p>
-              <p className="text-xs text-white/70">Escríbenos y te respondemos lo antes posible.</p>
+              <p className="text-xs text-white/70">Escríbanos y le responderemos a la brevedad.</p>
             </div>
             <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="rounded-full p-1 text-white/70 hover:bg-white/10 hover:text-white">
               <X className="h-4 w-4" />
@@ -93,7 +93,7 @@ export function ContactoFlotante() {
                 Sobre: <b className="text-[#0E1E2A]">{material}</b>
               </p>
             )}
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe tu mensaje (opcional)" className="min-h-[76px] w-full rounded-xl border border-[#E3E6EA] p-2.5 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
+            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escriba su mensaje (opcional)" className="min-h-[76px] w-full rounded-xl border border-[#E3E6EA] p-2.5 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
             <div className="grid grid-cols-2 gap-2">
               <a href={whatsapp} target="_blank" rel="noreferrer" onClick={() => setAbierto(false)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#1EBE5B]">
                 <IconoWhatsApp className="h-4 w-4" /> WhatsApp
@@ -103,7 +103,7 @@ export function ContactoFlotante() {
               </a>
             </div>
             <p className="flex items-center gap-1 text-[11px] text-[#7A8590]">
-              <Send className="h-3 w-3" /> Se abre con tu nombre y el material ya escritos.
+              <Send className="h-3 w-3" /> El mensaje incluye su nombre y el material.
             </p>
           </div>
         </div>
@@ -116,7 +116,7 @@ export function ContactoFlotante() {
         className="group inline-flex h-14 items-center gap-2 rounded-full bg-[#E37439] pl-4 pr-5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-[#C45B24] hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#E37439]/30"
       >
         {abierto ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
-        <span className="hidden sm:inline">{abierto ? "Cerrar" : "¿Dudas? Escríbenos"}</span>
+        <span className="hidden sm:inline">{abierto ? "Cerrar" : "Contacto"}</span>
       </button>
     </div>
   );

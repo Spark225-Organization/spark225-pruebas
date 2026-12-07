@@ -30,7 +30,7 @@ export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material
     } catch {
       /* nada */
     }
-    toast(vencidos ? `Tienes ${vencidos} ${vencidos === 1 ? "revisión vencida" : "revisiones vencidas"}.` : "Tienes revisiones por vencer.", { icon: "⏰" });
+    toast(vencidos ? `Tienes ${vencidos} ${vencidos === 1 ? "revisión vencida" : "revisiones vencidas"}.` : "Tiene revisiones por vencer.", { icon: "⏰" });
   }, [urgentes.length, vencidos]);
 
   if (!urgentes.length) return null;
@@ -39,7 +39,7 @@ export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material
       <p className={cn("flex items-center gap-2 text-sm font-bold", vencidos ? "text-[#B23A3A]" : "text-[#8A6200]")}>
         <AlarmClock className="h-4 w-4" />
         {vencidos
-          ? `${vencidos === 1 ? "Una revisión venció" : `${vencidos} revisiones vencieron`}: Spark225 está esperando tu respuesta para seguir.`
+          ? `${vencidos === 1 ? "Una revisión venció" : `${vencidos} revisiones vencieron`}: Spark225 requiere su respuesta para continuar.`
           : urgentes.every((x) => x.e!.dias === 0)
             ? `${urgentes.length === 1 ? "Una revisión vence hoy" : `${urgentes.length} revisiones vencen hoy`}.`
             : `${urgentes.length === 1 ? "Una revisión está por vencer" : `${urgentes.length} revisiones están por vencer`}.`}

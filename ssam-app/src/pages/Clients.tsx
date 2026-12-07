@@ -129,11 +129,17 @@ const Clients = () => {
                     <TableRow key={client.id} className="hover:bg-muted/30">
                       <TableCell>
                         <div className="flex items-center gap-3">
+                          {client.logo_url ? (
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white p-1">
+                              <img src={client.logo_url} alt={`Logotipo de ${client.name}`} className="max-h-full max-w-full object-contain" />
+                            </span>
+                          ) : (
                           <Avatar className="h-9 w-9 rounded-lg border bg-primary/5 text-primary">
                             <AvatarFallback className="rounded-lg font-bold">
                               {client.name.substring(0, 2).toUpperCase()}
                             </AvatarFallback>
                           </Avatar>
+                          )}
                           <div>
                             <p className="font-semibold leading-none">
                               {client.name}
@@ -217,7 +223,7 @@ const Clients = () => {
                                 className="gap-2"
                                 onClick={() => setEditTarget(client)}
                               >
-                                <Settings2 className="h-4 w-4" /> Configurar
+                                <Settings2 className="h-4 w-4" /> Logotipo y
                                 etiquetas
                               </DropdownMenuItem>
                             )}
@@ -263,6 +269,7 @@ const ClientLabelDialog = ({
     etiqueta_codigo_regulatorio: null,
     etiqueta_sistema_aprobacion: null,
     especificaciones_impresion_default: null,
+    logo_url: null,
   });
   const [saving, setSaving] = useState(false);
 
@@ -274,6 +281,7 @@ const ClientLabelDialog = ({
         etiqueta_sistema_aprobacion: client.etiqueta_sistema_aprobacion,
         especificaciones_impresion_default:
           client.especificaciones_impresion_default,
+        logo_url: client.logo_url ?? null,
       });
     }
   }, [client]);
@@ -288,7 +296,7 @@ const ClientLabelDialog = ({
       toast.error(res.error);
       return;
     }
-    toast.success("Etiquetas del cliente actualizadas.");
+    toast.success("Datos del cliente actualizados.");
     onClose();
     onSaved();
   };
@@ -299,7 +307,7 @@ const ClientLabelDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Settings2 className="h-5 w-5 text-[#E37439]" />
-            Configurar etiquetas — {client.name}
+            Logotipo y etiquetas — {client.name}
           </DialogTitle>
           <DialogDescription>
             Define cómo este laboratorio llama a sus códigos de aprobación
@@ -308,6 +316,10 @@ const ClientLabelDialog = ({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto">
+          <LogoCampo
+            valor={form.logo_url ?? null}
+            cambiar={(v) => setForm((s) => ({ ...s, logo_url: v }))}
+          />
           <Field
             label="Etiqueta código interno"
             help="Cómo llama este laboratorio a su código de aprobación interna (ej. CRC, Aprobación interna)."
@@ -358,7 +370,7 @@ const ClientLabelDialog = ({
             disabled={saving}
             className="bg-[#E37439] hover:bg-[#C45B24] text-white"
           >
-            {saving ? "Guardando..." : "Guardar etiquetas"}
+            {saving ? "Guardando..." : "Guardar"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -390,3 +402,44 @@ const Field = ({
 );
 
 export default Clients;
+
+// Logotipo del laboratorio: se muestra en el encabezado de su portal y en las
+// vistas internas filtradas por ese cliente. Se guarda como imagen ligera.
+const LogoCampo = ({ valor, cambiar }: { valor: string | null; cambiar: (v: string | null) => void }) => {
+  const elegir = (f: File | undefined) => {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      toast.error("Seleccione una imagen (PNG, JPG o SVG).");
+      return;
+    }
+    if (f.size > 400 * 1024) {
+      toast.error("La imagen supera 400 KB. Utilice una versión más ligera del logotipo.");
+      return;
+    }
+    const lector = new FileReader();
+    lector.onload = () => cambiar(String(lector.result));
+    lector.readAsDataURL(f);
+  };
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs font-semibold">Logotipo del cliente</Label>
+      <div className="flex items-center gap-3">
+        <span className="flex h-14 w-28 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#DBDBDB] bg-white p-2">
+          {valor ? <img src={valor} alt="Vista previa del logotipo" className="max-h-full max-w-full object-contain" /> : <span className="text-[11px] text-muted-foreground">Sin logotipo</span>}
+        </span>
+        <div className="flex flex-col gap-1.5">
+          <label className="inline-flex cursor-pointer items-center justify-center rounded-md border border-[#DBDBDB] px-3 py-1.5 text-xs font-semibold hover:border-[#E37439] hover:text-[#E37439]">
+            {valor ? "Cambiar imagen" : "Cargar imagen"}
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => elegir(e.target.files?.[0])} />
+          </label>
+          {valor && (
+            <button type="button" onClick={() => cambiar(null)} className="text-left text-[11px] font-semibold text-destructive hover:underline">
+              Quitar logotipo
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Aparece en el encabezado del portal del cliente y en las vistas internas de este cliente. PNG o SVG con fondo transparente, máximo 400 KB.</p>
+    </div>
+  );
+};

@@ -91,7 +91,7 @@ export const CommentThread = ({ materialId }: { materialId: string }) => {
           </div>
         ) : visible.length === 0 ? (
           <p className="text-center text-xs text-muted-foreground py-6">
-            Sin comentarios. Spark225 responderá aquí tus dudas.
+            Sin comentarios. Spark225 atenderá aquí sus dudas.
           </p>
         ) : (
           visible.map((c) => (
@@ -139,7 +139,7 @@ export const CommentThread = ({ materialId }: { materialId: string }) => {
       {can("comment") && (
         <div className="border-t border-[#DBDBDB] pt-3 space-y-2">
           <Textarea
-            placeholder="Escribe tu comentario o duda…"
+            placeholder="Escriba su comentario o duda…"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             className="min-h-[70px] resize-none border-[#DBDBDB] bg-[#F8F9FA] focus-visible:ring-[#E37439] text-sm"

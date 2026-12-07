@@ -182,7 +182,7 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
               <Sparkles className="h-4 w-4 shrink-0 text-[#2E9E5B]" />
               <span className="min-w-0 flex-1">
                 <b>Versión nueva: v{vigentePieza.version}</b> · Spark225 la subió el {formatDate(vigentePieza.uploadedAt)}
-                {anterior ? ". Puedes compararla con la anterior." : "."}
+                {anterior ? ". Puede compararla con la versión anterior." : "."}
               </span>
               {anterior && !comparar && (
                 <button type="button" onClick={() => { setVerId(vigentePieza.id); setComparar(true); }} className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-[#0E1E2A] shadow-sm hover:bg-[#F3F4F6]">Comparar</button>
@@ -194,7 +194,7 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
           )}
           {viendoAnterior && vigentePieza && (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#D99A12]/40 bg-[#F5C245]/15 px-3 py-2 text-sm text-[#0E1E2A]">
-              <span className="min-w-0 flex-1">Estás viendo la <b>versión {ver!.version}</b>, que ya no es la vigente. Tu decisión aplica a la <b>v{vigentePieza.version}</b>.</span>
+              <span className="min-w-0 flex-1">Está consultando la <b>versión {ver!.version}</b>, que ya no es la vigente. Su decisión aplica a la <b>v{vigentePieza.version}</b>.</span>
               <button type="button" onClick={() => setVerId(vigentePieza.id)} className="rounded-lg bg-[#0E1E2A] px-2.5 py-1 text-xs font-semibold text-white">Ver v{vigentePieza.version}</button>
             </div>
           )}
@@ -212,7 +212,7 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
                     ) : esPdf(f) ? (
                       <iframe src={StorageService.getUrl(f)} title={`${f.name} v${f.version}`} className="h-full w-full" />
                     ) : (
-                      <p className="text-sm text-[#7A8590]">Descarga el archivo para verlo.</p>
+                      <p className="text-sm text-[#7A8590]">Descargue el archivo para consultarlo.</p>
                     )}
                   </div>
                 </div>
@@ -236,7 +236,7 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
               <div className="px-6 text-center">
                 <FileText className="mx-auto h-10 w-10 text-[#C9CED4]" />
                 <p className="mt-3 text-sm font-semibold text-[#0E1E2A]">{ver.name}</p>
-                <p className="mt-1 text-xs text-[#7A8590]">Este tipo de archivo no se puede mostrar aquí; descárgalo para verlo.</p>
+                <p className="mt-1 text-xs text-[#7A8590]">Este tipo de archivo no puede mostrarse aquí; descárguelo para consultarlo.</p>
               </div>
             )}
             {ver && (

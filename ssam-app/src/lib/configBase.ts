@@ -41,17 +41,17 @@ const opcionesDe = (r: Reglas) => [...new Set(String(r.plazoOpciones).split(",")
 
 // ── Textos ──
 export const DICCIONARIO: Record<string, { base: string; donde: string; vars: string[] }> = {
-  "envio.primero": { base: "Te compartimos el material {material} para tu revisión.", donde: "Mensaje al enviar al cliente (primera vez)", vars: ["material", "cliente"] },
-  "envio.correcciones": { base: "Atendimos tus correcciones. Quedamos atentos a tu revisión.", donde: "Mensaje al reenviar después de un rechazo", vars: ["material", "cliente"] },
-  "envio.plazo": { base: "Te pedimos tu revisión antes del {plazo}.", donde: "Línea del plazo en el mensaje de envío", vars: ["plazo"] },
-  "recordatorio.vencido": { base: "{material} sigue esperando tu revisión (el plazo era el {plazo}). ¿Nos ayudas a revisarlo hoy? Si necesitas más tiempo, avísanos.", donde: "Recordatorio propuesto cuando ya venció", vars: ["material", "plazo"] },
-  "recordatorio.antes": { base: "{material} espera tu revisión. Te pedimos revisarlo antes del {plazo}. Gracias.", donde: "Recordatorio propuesto antes de vencer", vars: ["material", "plazo"] },
-  "portal.saludo": { base: "Hola, {nombre}", donde: "Saludo en el inicio del cliente", vars: ["nombre"] },
-  "portal.pedir": { base: "Pedir un material", donde: "Botón del cliente para pedir", vars: [] },
-  "portal.calificar": { base: "¿Cómo quedó?", donde: "Título al calificar", vars: [] },
-  "aprobar.ok": { base: "Aprobado. Spark225 ya fue notificado.", donde: "Aviso al cliente al aprobar", vars: [] },
+  "envio.primero": { base: "Le compartimos el material {material} para su revisión.", donde: "Mensaje al enviar al cliente (primera vez)", vars: ["material", "cliente"] },
+  "envio.correcciones": { base: "Hemos atendido sus correcciones. Quedamos atentos a su revisión.", donde: "Mensaje al reenviar después de un rechazo", vars: ["material", "cliente"] },
+  "envio.plazo": { base: "Le solicitamos su revisión antes del {plazo}.", donde: "Línea del plazo en el mensaje de envío", vars: ["plazo"] },
+  "recordatorio.vencido": { base: "{material} continúa en espera de su revisión (el plazo concluyó el {plazo}). Le agradeceremos revisarlo a la brevedad. Si requiere más tiempo, por favor indíquenoslo.", donde: "Recordatorio propuesto cuando ya venció", vars: ["material", "plazo"] },
+  "recordatorio.antes": { base: "{material} está en espera de su revisión. Le solicitamos revisarlo antes del {plazo}. Agradecemos su atención.", donde: "Recordatorio propuesto antes de vencer", vars: ["material", "plazo"] },
+  "portal.saludo": { base: "Buen día, {nombre}", donde: "Saludo en el inicio del cliente", vars: ["nombre"] },
+  "portal.pedir": { base: "Solicitar un material", donde: "Botón del cliente para pedir", vars: [] },
+  "portal.calificar": { base: "Evalúe el material entregado", donde: "Título al calificar", vars: [] },
+  "aprobar.ok": { base: "Aprobación registrada. Spark225 ha sido notificado.", donde: "Aviso al cliente al aprobar", vars: [] },
   "rechazo.ok": { base: "Rechazo registrado. Spark225 ya fue notificado.", donde: "Aviso al cliente al rechazar", vars: [] },
-  "mantenimiento": { base: "El SSAM vuelve en un momento. Tus materiales y decisiones están a salvo.", donde: "Mensaje del modo mantenimiento (si no se escribe otro)", vars: [] },
+  "mantenimiento": { base: "El portal se encuentra en mantenimiento y estará disponible en breve. Sus materiales y decisiones están resguardados.", donde: "Mensaje del modo mantenimiento (si no se escribe otro)", vars: [] },
   "contacto.whatsapp": { base: "525548654670", donde: "WhatsApp del botón «¿Dudas?» (solo números, con lada)", vars: [] },
   "contacto.correo": { base: "contacto@spark225.com", donde: "Correo del botón «¿Dudas?»", vars: [] },
 };

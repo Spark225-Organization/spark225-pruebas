@@ -11,6 +11,8 @@ export interface Client {
   etiqueta_codigo_regulatorio: string | null;
   etiqueta_sistema_aprobacion: string | null;
   especificaciones_impresion_default: string | null;
+  /** Logotipo del laboratorio (imagen en data URL o enlace). Requiere la columna clients.logo_url. */
+  logo_url?: string | null;
   // Esquema real: clients.estado es enum entity_status (activo/inactivo).
   // Mapeamos estado→status; el valor es "activo" | "inactivo" | null.
   status: "activo" | "inactivo" | "active" | "inactive" | null;
@@ -23,6 +25,7 @@ export type ClientLabelPatch = Pick<
   | "etiqueta_codigo_regulatorio"
   | "etiqueta_sistema_aprobacion"
   | "especificaciones_impresion_default"
+  | "logo_url"
 >;
 
 export interface Product {

@@ -1,8 +1,11 @@
 // Entrada del modo demo: se elige el rol en lugar de escribir contraseña.
 // Solo existe en el sitio de pruebas (VITE_SSAM_DEMO=1).
-import { Building2, ShieldCheck, RotateCcw, Palette } from "lucide-react";
+import { Building2, ShieldCheck, RotateCcw, Palette, Stethoscope } from "lucide-react";
 import { Marca } from "@/components/Marca";
 import { entrarDemo, DEMO_LABORATORIOS, DEMO_INTERNOS } from "@/lib/demo/demoState";
+
+// Perfil del Doctor (Medical) de la demo.
+const DEMO_MEDICO = DEMO_INTERNOS[0];
 import { reiniciarDemo } from "@/lib/demo/fakeSupabase";
 import { toast } from "sonner";
 
@@ -20,6 +23,12 @@ const opciones = [
     texto: "Diseño y cuenta directa con el cliente: sus clientes en carpetas, subir versiones, corregir lo que pide el cliente, cambiar estatus y conversar.",
   },
   {
+    rol: "medico" as const,
+    icono: Stethoscope,
+    titulo: "Entrar como Doctor",
+    texto: "Medical: panel de control de sus clientes asignados, revisión y validación del contenido médico, materiales y reportes.",
+  },
+  {
     rol: "client" as const,
     icono: Building2,
     titulo: "Entrar como cliente",
@@ -31,7 +40,7 @@ const SelectorDemo = () => (
   <div className="relative flex min-h-screen flex-col bg-[#F8F9FA] font-sans text-[#1F2124]">
     <div className="h-1 w-full bg-gradient-spark-brand shrink-0" aria-hidden="true" />
     <div className="flex flex-1 items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-4xl">
+      <div className="w-full max-w-5xl">
         <div className="mb-8 flex flex-col items-start gap-4">
           <Marca tono="oscuro" ancho={120} />
           <div>
@@ -44,7 +53,7 @@ const SelectorDemo = () => (
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {opciones.map(({ rol, icono: Icono, titulo, texto }) =>
             rol === "client" ? (
               <div key={rol} className="flex flex-col items-start gap-3 rounded-[10px] border border-[#DBDBDB] bg-white p-6 text-left shadow-card">
@@ -70,7 +79,7 @@ const SelectorDemo = () => (
             <button
               key={rol}
               type="button"
-              onClick={() => entrarDemo(rol)}
+              onClick={() => (rol === "medico" ? entrarDemo("interno", DEMO_MEDICO.perfil) : entrarDemo(rol))}
               className="group flex flex-col items-start gap-3 rounded-[10px] border border-[#DBDBDB] bg-white p-6 text-left shadow-card transition-colors hover:border-[#E37439] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#E37439]/10 text-[#E37439]">
@@ -85,7 +94,7 @@ const SelectorDemo = () => (
 
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
           <span className="mr-1 text-[#4E5964]">Otros internos, sin poderes:</span>
-          {DEMO_INTERNOS.map((i) => (
+          {DEMO_INTERNOS.filter((i) => i.perfil !== DEMO_MEDICO.perfil).map((i) => (
             <button
               key={i.perfil}
               type="button"

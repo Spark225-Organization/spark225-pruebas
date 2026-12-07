@@ -55,9 +55,9 @@ export function estadoPlazo(m: Material): EstadoPlazo | null {
     const n = -dias;
     return { dias, limite, tono: "rojo", corto: `Venció hace ${n} ${n === 1 ? "día" : "días"}`, largo: `El plazo de revisión venció el ${f}` };
   }
-  if (dias === 0) return { dias, limite, tono: "ambar", corto: "Vence hoy", largo: `Revisa hoy, ${f}` };
-  if (dias === 1) return { dias, limite, tono: "ambar", corto: "Vence mañana", largo: `Revisa antes del ${f}` };
-  return { dias, limite, tono: "verde", corto: `Revisa antes del ${f}`, largo: `Revisa antes del ${f}` };
+  if (dias === 0) return { dias, limite, tono: "ambar", corto: "Vence hoy", largo: `Revisar hoy, ${f}` };
+  if (dias === 1) return { dias, limite, tono: "ambar", corto: "Vence mañana", largo: `Revisar antes del ${f}` };
+  return { dias, limite, tono: "verde", corto: `Revisar antes del ${f}`, largo: `Revisar antes del ${f}` };
 }
 
 export const TONO_PLAZO = {
@@ -71,6 +71,6 @@ export function textoRecordatorio(m: Material, e: EstadoPlazo | null) {
   const nombre = `${m.folio != null ? `#${m.folio} ` : ""}${m.name}`;
   if (e && e.dias < 0) return `Recordatorio: ${tx("recordatorio.vencido", { material: nombre, plazo: formatDate(e.limite) })}`;
   if (e) return `Recordatorio: ${tx("recordatorio.antes", { material: nombre, plazo: e.dias === 0 ? "hoy" : formatDate(e.limite) })}`;
-  return `Recordatorio: ${nombre} espera tu revisión. Gracias.`;
+  return `Recordatorio: ${nombre} está en espera de su revisión. Agradecemos su atención.`;
 }
 export const esRecordatorio = (texto?: string | null) => /^Recordatorio:/.test(texto ?? "");

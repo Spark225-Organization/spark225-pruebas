@@ -115,7 +115,7 @@ export function MarcadorImagen({
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-[#0E1E2A]/95 text-white ssam-ficha" role="dialog" aria-label="Marcar cambios sobre la imagen">
       <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-3">
-        <p className="mr-auto text-sm font-semibold">Marca sobre la pieza lo que hay que cambiar</p>
+        <p className="mr-auto text-sm font-semibold">Señale sobre la pieza lo que requiere cambio</p>
         <div className="flex rounded-lg bg-white/10 p-1">
           {(
             [

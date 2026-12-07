@@ -46,7 +46,7 @@ export function Calificar({ material, previa, onCerrar }: { material: { id: stri
     });
     setEnviando(false);
     if (e) return toast.error(e);
-    toast.success("Gracias. Tu calificación ayuda a Spark225 a mejorar.");
+    toast.success("Gracias. Su calificación ayuda a Spark225 a mejorar.");
     onCerrar();
   };
 
@@ -73,7 +73,7 @@ export function Calificar({ material, previa, onCerrar }: { material: { id: stri
           </div>
         )}
         <div className="flex justify-end gap-2 px-6 pb-6 pt-4">
-          <button type="button" onClick={onCerrar} className="h-11 rounded-xl px-4 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Ahora no</button>
+          <button type="button" onClick={onCerrar} className="h-11 rounded-xl px-4 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Omitir</button>
           <button type="button" onClick={guardar} disabled={!general || enviando} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#0E1E2A] px-5 text-sm font-semibold text-white transition-transform hover:bg-[#1B2D3C] active:scale-[0.97] disabled:opacity-40">
             {enviando && <Loader2 className="h-4 w-4 animate-spin" />} {previa ? "Actualizar" : "Calificar"}
           </button>

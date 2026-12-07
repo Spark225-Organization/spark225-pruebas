@@ -49,29 +49,29 @@ export function RevisionCliente({
   return (
     <div className="rounded-2xl border border-[#E37439]/35 bg-[#FFF7F2] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-bold text-[#0E1E2A]">Pendiente de tu revisión: {etapa}</p>
+        <p className="text-sm font-bold text-[#0E1E2A]">Pendiente de su revisión: {etapa}</p>
         {plazo && <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", TONO_PLAZO[plazo.tono])}>{plazo.corto}</span>}
       </div>
       <p className="mt-1 text-xs text-[#4E5964]">
         {vigente ? (
-          <>Archivo en revisión: <b>{vigente.name}</b> · versión {vigente.version}. Tu decisión aplica a esta versión.</>
+          <>Archivo en revisión: <b>{vigente.name}</b> · versión {vigente.version}. Revise la versión actualizada y registre su aprobación o sus comentarios; su decisión aplica a esta versión.</>
         ) : (
-          "Aún no hay archivo cargado; tu decisión quedará registrada sin versión."
+          "Aún no hay un archivo cargado; su decisión quedará registrada sin versión."
         )}
       </p>
       {vigente && (
         <button type="button" onClick={() => setCorrigiendo(true)} className="mt-3 flex w-full items-center gap-3 rounded-xl border border-[#E37439]/40 bg-white px-3 py-2.5 text-left transition-colors hover:bg-[#FFF1E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]/40">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E37439] text-white"><Highlighter className="h-4 w-4" /></span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-[#0E1E2A]">Corregir sobre la pieza</span>
-            <span className="block text-[11px] text-[#7A8590]">Resalta, subraya, encierra y escribe notas donde va cada cambio</span>
+            <span className="block text-sm font-semibold text-[#0E1E2A]">Revisar y anotar sobre la pieza</span>
+            <span className="block text-[11px] text-[#7A8590]">Desplácese por el material y agregue notas o resaltados en el punto exacto de cada cambio</span>
           </span>
         </button>
       )}
       <PuntosCliente materialId={material.id} noQuedo={noQuedo} setNoQuedo={setNoQuedo} />
       {noQuedo.size > 0 && (
         <p className="mt-2 text-[11px] font-semibold text-[#B23A3A]">
-          Marcaste {noQuedo.size === 1 ? "1 punto que no quedó" : `${noQuedo.size} puntos que no quedaron`}: rechaza la versión para que Spark225 lo corrija.
+          Indicó {noQuedo.size === 1 ? "1 punto no atendido" : `${noQuedo.size} puntos no atendidos`}. Rechace la versión para que Spark225 realice la corrección.
         </p>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -169,7 +169,7 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
       const r = await mutateClientDecision(material.id, "aprobado", vigente?.id ?? null, comentario);
       if (r.error) throw new Error(r.error);
       await guardarDetalleDecision({ materialId: material.id, versionId: vigente?.id ?? null, userId: user.id, checklist: lista, cambiosMenores: menores ? separarPuntos(cambios) : [] });
-      toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplica sin otra revisión." : tx("aprobar.ok"));
+      toast.success(menores ? "Aprobado con cambios menores. Spark225 los aplicará sin una nueva revisión." : tx("aprobar.ok"));
       onCerrar();
       onDone();
     } catch (e: any) {
@@ -182,7 +182,7 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
     <Hoja titulo="Aprobar material" onCerrar={onCerrar}>
       <div className="space-y-4 overflow-y-auto p-5">
         <p className="text-sm text-[#4E5964]">
-          Apruebas {vigente ? <b>{vigente.name} (versión {vigente.version})</b> : "este material"}. El material avanza a la siguiente etapa.
+          Usted aprueba {vigente ? <b>{vigente.name} (versión {vigente.version})</b> : "este material"}. El material avanzará a la siguiente etapa.
         </p>
         <div role="radiogroup" aria-label="Tipo de aprobación" className="flex flex-col gap-2 sm:flex-row">
           <button type="button" role="radio" aria-checked={!menores} onClick={() => setMenores(false)} className={opcion(!menores)}>
@@ -191,15 +191,15 @@ function Aprobar({ material, vigente, inicial, onCerrar, onDone }: { material: M
           </button>
           <button type="button" role="radio" aria-checked={menores} onClick={() => setMenores(true)} className={opcion(menores)}>
             <span className="text-sm font-semibold text-[#0E1E2A]">Con cambios menores</span>
-            <span className="text-[11px] text-[#7A8590]">Spark225 los aplica sin otra revisión</span>
+            <span className="text-[11px] text-[#7A8590]">Spark225 los aplicará sin una nueva revisión</span>
           </button>
         </div>
         {menores && (
-          <textarea value={cambios} onChange={(e) => setCambios(e.target.value)} placeholder="Un cambio por renglón. Ej.: corregir acento en «técnica»" className="min-h-[90px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#2E9E5B] focus:ring-2 focus:ring-[#2E9E5B]/20" />
+          <textarea value={cambios} onChange={(e) => setCambios(e.target.value)} placeholder="Un cambio por renglón. Ejemplo: corregir el acento en «técnica»" className="min-h-[90px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#2E9E5B] focus:ring-2 focus:ring-[#2E9E5B]/20" />
         )}
         <fieldset className="rounded-xl bg-[#F6F7F8] p-3">
-          <legend className="sr-only">Antes de aprobar, confirma</legend>
-          <p className="mb-1.5 text-xs font-semibold text-[#4E5964]">Antes de aprobar, confirma:</p>
+          <legend className="sr-only">Antes de aprobar, confirme</legend>
+          <p className="mb-1.5 text-xs font-semibold text-[#4E5964]">Antes de aprobar, confirme lo siguiente:</p>
           {lista.map((t, i) => (
             <label key={t} className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1 py-1.5 text-sm text-[#0E1E2A]">
               <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#2E9E5B]" checked={checks.has(i)} onChange={() => setChecks((c) => { const n = new Set(c); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
@@ -284,7 +284,7 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
       }
       setGrabando(true);
     } catch {
-      toast.error("No pudimos usar el micrófono. Revisa el permiso del navegador.");
+      toast.error("No fue posible usar el micrófono. Verifique el permiso del navegador.");
     }
   };
   const pararVoz = () => {
@@ -340,7 +340,7 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
       <div className="flex-1 space-y-5 overflow-y-auto p-5">
         <div>
           <p className="text-sm font-semibold text-[#0E1E2A]">1. Categoría del rechazo</p>
-          <p className="text-xs text-[#7A8590]">Elige una. Nos permite medir el origen de cada rechazo.</p>
+          <p className="text-xs text-[#7A8590]">Seleccione una. Esto permite identificar el origen de cada rechazo.</p>
           <div role="radiogroup" aria-label="Categoría del rechazo" className="mt-2 grid gap-1.5 sm:grid-cols-2">
             {MOTIVOS_RECHAZO.map((m) => {
               const on = motivo === m.id;
@@ -372,9 +372,9 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
               )}
             </button>
           </div>
-          <textarea value={texto + (parcial ? (texto ? " " : "") + parcial : "")} onChange={(e) => setTexto(e.target.value)} placeholder={"Una corrección por renglón. Ej.:\nLámina 2: la referencia 3 no corresponde a la fuente citada.\nCambiar el color del titular al azul de marca."} className="mt-2 min-h-[110px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
+          <textarea value={texto + (parcial ? (texto ? " " : "") + parcial : "")} onChange={(e) => setTexto(e.target.value)} placeholder={"Una corrección por renglón. Ejemplo:\nLámina 2: la referencia 3 no corresponde a la fuente citada.\nCambiar el color del titular al azul de marca."} className="mt-2 min-h-[110px] w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
           <p className="mt-1 text-[11px] text-[#7A8590]">
-            Cada renglón será un punto que Spark225 marcará como atendido. {Reconocedor ? "Al dictar, se transcribe aquí y el audio también se adjunta." : "Tu navegador no transcribe la voz; el audio se adjunta para que lo escuchemos."}
+            Cada renglón será un punto que Spark225 marcará como atendido. {Reconocedor ? "El dictado se transcribe en este campo y el audio también se adjunta." : "Su navegador no transcribe la voz; el audio se adjuntará para su revisión."}
           </p>
         </div>
 
@@ -383,7 +383,7 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
           <div className="mt-2 flex flex-wrap gap-2">
             {vigente && (
               <button type="button" onClick={() => setCorrigiendo(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E37439]/40 bg-[#FFF7F2] px-3 py-2 text-xs font-semibold text-[#C45B24] hover:bg-[#FFEFE4]">
-                <Highlighter className="h-3.5 w-3.5" /> Corregir sobre la pieza
+                <Highlighter className="h-3.5 w-3.5" /> Revisar y anotar sobre la pieza
               </button>
             )}
             <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3E6EA] px-3 py-2 text-xs font-semibold text-[#0E1E2A] hover:bg-[#F6F7F8]">
@@ -414,7 +414,7 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-[#EEF0F2] px-5 py-3">
-        <p className="text-[11px] text-[#7A8590]">{!motivo ? "Elige la categoría" : !listo ? "Describe el motivo del rechazo" : "Listo para enviar"}</p>
+        <p className="text-[11px] text-[#7A8590]">{!motivo ? "Seleccione la categoría" : !listo ? "Describa el motivo del rechazo" : "Listo para enviar"}</p>
         <div className="flex gap-2">
           <button type="button" onClick={onCerrar} className="rounded-xl px-4 py-2 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Cancelar</button>
           <button type="button" onClick={enviar} disabled={!listo || enviando || grabando} className="inline-flex items-center gap-1.5 rounded-xl bg-[#D64545] px-4 py-2 text-sm font-semibold text-white hover:bg-[#B23A3A] disabled:opacity-50">

@@ -33,6 +33,7 @@ import {
 } from "@/components/report/ReportCharts";
 import { useClientAgg } from "@/components/report/Insights";
 import { RechazosPorCategoria } from "@/components/report/RechazosPorCategoria";
+import { TiemposReport } from "@/components/report/TiemposReport";
 
 const Reports = () => {
   const { state: filters } = useFilters();
@@ -56,6 +57,7 @@ const Reports = () => {
     const allowed = new Set(fm.map((m) => m.material_id));
     return data.durations.filter((d) => allowed.has(d.material_id));
   }, [data.durations, fm]);
+  const idsFiltrados = useMemo(() => new Set(fm.map((m) => m.material_id)), [fm]);
 
   if (data.loading) {
     return (
@@ -140,7 +142,7 @@ const Reports = () => {
             Reportes y Métricas
           </h1>
           <p className="text-muted-foreground">
-            Análisis de eficiencia, calidad, cumplimiento, clientes y equipo.
+            Análisis de eficiencia, calidad, cumplimiento, clientes, equipo y tiempos.
           </p>
         </div>
       </div>
@@ -148,12 +150,13 @@ const Reports = () => {
       <FilterBar />
 
       <Tabs defaultValue="eficiencia" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-6 h-auto">
           <TabsTrigger value="eficiencia">Eficiencia</TabsTrigger>
           <TabsTrigger value="calidad">Calidad</TabsTrigger>
           <TabsTrigger value="cumplimiento">Cumplimiento</TabsTrigger>
           <TabsTrigger value="clientes">Clientes</TabsTrigger>
           <TabsTrigger value="equipo">Equipo</TabsTrigger>
+          <TabsTrigger value="tiempos">Tiempos</TabsTrigger>
         </TabsList>
 
         <TabsContent value="eficiencia" className="space-y-6">
@@ -398,6 +401,9 @@ const Reports = () => {
               </Card>
             </div>
           )}
+        </TabsContent>
+        <TabsContent value="tiempos" className="space-y-6">
+          <TiemposReport data={data} materialIds={idsFiltrados} />
         </TabsContent>
       </Tabs>
     </div>

@@ -127,7 +127,7 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
     misClientes: false,
   },
   creative: {
-    dashboard: false,
+    dashboard: true,
     materials: true,
     clients: false,
     products: false,
@@ -196,7 +196,7 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Administrador",
-  medical: "Médico / Scientific",
+  medical: "Medical (Doctor)",
   creative: "Creativo / Diseño",
   veeva: "Ingeniero Veeva",
   client: "Cliente Externo",
@@ -214,13 +214,13 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   admin:
     "Acceso total al sistema. Puede gestionar usuarios, roles, materiales y reportes.",
   medical:
-    "Acceso a materiales, indicaciones, productos y reportes. Puede avanzar etapas médicas.",
+    "Panel de control de sus clientes asignados, materiales, indicaciones, productos y reportes. Puede avanzar etapas médicas.",
   creative:
-    "Acceso a materiales y productos. Puede avanzar etapas creativas y cargar archivos.",
+    "Panel de control y carpetas de sus clientes asignados. Puede avanzar etapas creativas, cargar archivos y capturar la fecha comprometida.",
   veeva:
     "Acceso de consulta a materiales, productos, indicaciones y reportes. Solo lectura en flujo.",
   client:
-    "Solo ve los materiales que le han sido habilitados. Acceso de lectura y comentarios.",
+    "Solo ve los materiales habilitados de su laboratorio. Revisa, comenta, aprueba y consulta sus reportes.",
 };
 
 // ─── User ────────────────────────────────────────────────────────────────────

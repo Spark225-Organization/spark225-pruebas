@@ -17,16 +17,62 @@ type Grouped = {
 
 const DAY = 1000 * 60 * 60 * 24;
 
+// Cada barra se pinta según quién tiene el material en esa etapa, no por su
+// posición: así los colores significan lo mismo en todas las filas y la
+// leyenda los explica. Acepta los estatus internos y las etapas del cliente.
+export const GRUPOS_ETAPA = [
+  { id: "planeacion", nombre: "Planeación", ayuda: "Solicitado, aún sin iniciar", color: "#9AA3AD" },
+  { id: "desarrollo", nombre: "Desarrollo en Spark225", ayuda: "Contenido médico, diseño y revisiones internas", color: "#E37439" },
+  { id: "cliente", nombre: "Revisión del cliente", ayuda: "En espera de aprobación o comentarios del cliente", color: "#F5C245" },
+  { id: "regulatorio", nombre: "Trámite regulatorio", ayuda: "Sometimiento y código de aprobación", color: "#0E1E2A" },
+  { id: "aprobado", nombre: "Aprobado y producción", ayuda: "Aprobado, en producción o entregado", color: "#2E9E5B" },
+] as const;
+export function grupoEtapa(estatus: string | null | undefined) {
+  const s = String(estatus ?? "").toLowerCase();
+  const id =
+    s === "ideacion" || s.startsWith("planead") ? "planeacion"
+    : s.startsWith("aprobacion_cliente") || s.includes("revisión cliente") || s.includes("revision cliente") ? "cliente"
+    : s === "sometimiento_final" || s === "crc" || s.includes("regulatori") ? "regulatorio"
+    : s === "aprobado" || s === "produccion" || s === "implementado" || s.startsWith("aprobado") || s.startsWith("entregad") ? "aprobado"
+    : "desarrollo";
+  return GRUPOS_ETAPA.find((g) => g.id === id)!;
+}
+
+/** Leyenda de colores de la línea de tiempo. */
+export const LeyendaGantt = ({ comprometida = true }: { comprometida?: boolean }) => (
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#4E5964]" aria-label="Leyenda de colores">
+    {GRUPOS_ETAPA.map((g) => (
+      <span key={g.id} className="inline-flex items-center gap-1.5" title={g.ayuda}>
+        <span className="h-2.5 w-4 rounded-[3px]" style={{ backgroundColor: g.color }} />
+        {g.nombre}
+      </span>
+    ))}
+    {comprometida && (
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-3 w-1 rounded-sm" style={{ backgroundColor: "#D64545" }} />
+        Fecha comprometida
+      </span>
+    )}
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-3 w-px bg-[#D64545]" />
+      Hoy
+    </span>
+  </div>
+);
+
 export const Gantt = ({
   rows,
   fechaComprometidaMap = {},
   showToday = true,
   height = 360,
+  onAbrir,
 }: {
   rows: StageDuration[];
   fechaComprometidaMap?: Record<string, string | null>;
   showToday?: boolean;
   height?: number;
+  /** Si se indica, el nombre abre el material aquí (p. ej. la ficha del cliente) en lugar de ir a su página interna. */
+  onAbrir?: (materialId: string) => void;
 }) => {
   const [zoom, setZoom] = useState<"weeks" | "months">("weeks");
 
@@ -94,8 +140,10 @@ export const Gantt = ({
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <LeyendaGantt />
       <div className="flex items-center gap-2">
-        <span className="text-xs font-bold text-[#0E1E2A]">Zoom:</span>
+        <span className="text-xs font-bold text-[#0E1E2A]">Escala:</span>
         {(["weeks", "months"] as const).map((z) => (
           <button
             key={z}
@@ -110,6 +158,7 @@ export const Gantt = ({
             {z === "weeks" ? "Semanas" : "Meses"}
           </button>
         ))}
+      </div>
       </div>
       <div className="overflow-x-auto rounded-[12px] border border-[#DBDBDB] bg-white">
         <div className="min-w-[760px]" style={{ minHeight: height }}>
@@ -145,6 +194,11 @@ export const Gantt = ({
                   }}
                 >
                   <div className="w-[180px] shrink-0 truncate border-r border-[#DBDBDB] px-3 py-1.5 text-xs font-semibold text-[#0E1E2A]">
+                    {onAbrir ? (
+                      <button type="button" onClick={() => onAbrir(g.materialId)} className="max-w-full truncate text-left hover:text-[#E37439]" title={g.materialName}>
+                        {g.materialName}
+                      </button>
+                    ) : (
                     <Link
                       to={`/materials/${g.materialId}`}
                       className="hover:text-[#E37439]"
@@ -152,6 +206,7 @@ export const Gantt = ({
                     >
                       {g.materialName}
                     </Link>
+                    )}
                   </div>
                   <div className="relative flex-1 bg-[#F8F9FA]/30">
                     {g.stages.map((s, si) => {
@@ -164,13 +219,14 @@ export const Gantt = ({
                       if (!start || !end) return null;
                       const left = pct(start);
                       const width = Math.max(1.5, pct(end) - left);
-                      const color = colorFor(si);
+                      const grupo = grupoEtapa(s.status);
+                      const color = grupo.color;
                       return (
                         <div
                           key={`${gi}-${si}`}
-                          title={`${s.material_name} · ${statusShortLabel(
+                          title={`${s.material_name} · ${grupo.nombre} · ${statusShortLabel(
                             s.status as MaterialStatus,
-                          )} · ${formatDate(s.fecha_inicio)} → ${formatDate(
+                          ) || s.status} · ${formatDate(s.fecha_inicio)} → ${formatDate(
                             s.fecha_fin,
                           )} (${s.dias ?? 0}d)`}
                           className="absolute top-1/2 h-3.5 -translate-y-1/2 rounded-[3px] transition-all hover:h-4"

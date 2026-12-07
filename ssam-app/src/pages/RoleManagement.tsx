@@ -46,8 +46,8 @@ const PERMISSION_LABELS: Record<
   { label: string; description: string }
 > = {
   dashboard: {
-    label: "Dashboard General",
-    description: "Ver el panel principal con métricas y flujo de materiales.",
+    label: "Panel de control",
+    description: "Ver el Panorama de operación. Administrador: todos los clientes; Medical y Creativo: solo sus clientes asignados.",
   },
   materials: {
     label: "Ver Materiales",
@@ -90,7 +90,7 @@ const PERMISSION_LABELS: Record<
   clientPortal: {
     label: "Portal del Cliente",
     description:
-      "Acceso externo del cliente a sus materiales habilitados (vista simplificada de 6 pasos).",
+      "Acceso externo del cliente a los materiales de su laboratorio: panel, producto e indicación, vigentes, en planeación, entregados y reportes.",
   },
   advanceStage: {
     label: "Avanzar Etapas",
@@ -127,6 +127,10 @@ const PERMISSION_LABELS: Record<
     label: "Crear / Eliminar Materiales",
     description: "Crear nuevos materiales y eliminar existentes.",
   },
+  misClientes: {
+    label: "Mis clientes",
+    description: "Ver los clientes asignados como carpetas, con lo que corresponde atender en cada uno.",
+  },
 };
 
 const PERMISSION_GROUPS = [
@@ -134,6 +138,7 @@ const PERMISSION_GROUPS = [
     label: "Navegación y Módulos",
     keys: [
       "dashboard",
+      "misClientes",
       "materials",
       "planeacion",
       "clientPortal",

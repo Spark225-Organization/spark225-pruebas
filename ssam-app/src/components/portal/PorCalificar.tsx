@@ -24,7 +24,7 @@ export function PorCalificar({ materiales }: { materiales: Material[] }) {
   const faltan = materiales.filter((m) => calificable(m) && !hechas.has(m.id)).slice(0, 3);
   if (!faltan.length) return null;
   return (
-    <section aria-label="Califica lo que recibiste" className="rounded-2xl border border-[#F5C245]/50 bg-[#FFFCF3] px-5 py-4">
+    <section aria-label="Evalúe los materiales recibidos" className="rounded-2xl border border-[#F5C245]/50 bg-[#FFFCF3] px-5 py-4">
       <h2 className="text-sm font-bold text-[#0E1E2A]">{tx("portal.calificar")}</h2>
       <ul className="mt-2 space-y-1.5">
         {faltan.map((m) => (

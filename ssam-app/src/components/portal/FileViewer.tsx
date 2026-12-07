@@ -55,7 +55,7 @@ export const FileViewer = ({ materialId }: { materialId: string }) => {
           Sin archivos en este material
         </p>
         <p className="text-xs text-muted-foreground/70 max-w-xs">
-          Spark225 cargará aquí las versiones para tu revisión y aprobación.
+          Spark225 cargará aquí las versiones para su revisión y aprobación.
         </p>
       </div>
     );

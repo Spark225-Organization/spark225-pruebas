@@ -4,6 +4,14 @@
 // numeradas con texto. Al terminar elige Rechazar o Aprobar con comentarios;
 // las páginas marcadas se adjuntan como imagen y la lista de notas como texto.
 // Los PDF se muestran con pdf.js, que se carga al abrir (sin instalar nada).
+//
+// Dos modos sobre el visor:
+// - «Navegar» (predeterminado): desplazar (rueda, arrastre con el ratón o con
+//   el dedo), acercar/alejar y cambiar de página. Los clics NO crean marcas.
+// - «Anotar»: los clics y arrastres crean la nota o la marca elegida.
+// Al guardar una nota el visor regresa solo a «Navegar». Las notas se ven como
+// marcadores numerados sobre la pieza y en el panel; un clic en el panel lleva
+// al marcador y lo resalta.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -23,6 +31,8 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  Hand,
+  Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +43,7 @@ type Trazo =
   | { tipo: "nota"; color: string; a: P; n: number };
 
 type Herramienta = "resaltar" | "subrayar" | "circulo" | "flecha" | "pluma" | "nota";
+type Modo = "navegar" | "anotar";
 type Pagina = { src: string; img: HTMLImageElement | null; w: number; h: number };
 export type Nota = { n: number; pagina: number; texto: string };
 
@@ -50,13 +61,14 @@ const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.
 const MAX_PAGINAS = 40;
 
 const HERRAMIENTAS: { id: Herramienta; nombre: string; Ico: typeof PenLine; ayuda: string }[] = [
-  { id: "resaltar", nombre: "Resaltar", Ico: Highlighter, ayuda: "Pasa encima del texto para resaltarlo" },
-  { id: "subrayar", nombre: "Subrayar", Ico: Underline, ayuda: "Arrastra debajo del texto" },
-  { id: "circulo", nombre: "Encerrar", Ico: Circle, ayuda: "Arrastra para encerrar una zona" },
-  { id: "flecha", nombre: "Flecha", Ico: MoveUpRight, ayuda: "Arrastra para señalar" },
-  { id: "pluma", nombre: "Dibujar", Ico: PenLine, ayuda: "Dibuja a mano alzada" },
-  { id: "nota", nombre: "Nota", Ico: MessageSquarePlus, ayuda: "Toca donde va la corrección y escríbela" },
+  { id: "nota", nombre: "Nota", Ico: MessageSquarePlus, ayuda: "Haga clic en el punto exacto de la corrección y escríbala en el panel." },
+  { id: "resaltar", nombre: "Resaltar", Ico: Highlighter, ayuda: "Arrastre sobre el texto para resaltarlo." },
+  { id: "subrayar", nombre: "Subrayar", Ico: Underline, ayuda: "Arrastre debajo del texto para subrayarlo." },
+  { id: "circulo", nombre: "Encerrar", Ico: Circle, ayuda: "Arrastre para encerrar una zona." },
+  { id: "flecha", nombre: "Flecha", Ico: MoveUpRight, ayuda: "Arrastre para señalar un elemento." },
+  { id: "pluma", nombre: "Dibujar", Ico: PenLine, ayuda: "Dibuje a mano alzada." },
 ];
+const AYUDA_NAVEGAR = "Desplácese, acerque o cambie de página. Para marcar la pieza, elija «Anotar».";
 
 async function cargarPdf(url: string): Promise<string[]> {
   const pdfjs: any = await import(/* @vite-ignore */ PDFJS);
@@ -174,8 +186,14 @@ export function CorrectorPieza({
   const [zoom, setZoom] = useState(1);
   const [exportando, setExportando] = useState<null | "rechazar" | "aprobar">(null);
   const [enfocar, setEnfocar] = useState<number | null>(null);
+  // Modo del visor: navegar (predeterminado) o anotar.
+  const [modo, setModo] = useState<Modo>("navegar");
+  // Nota cuyo marcador se resalta sobre la pieza (al elegirla en el panel).
+  const [resaltada, setResaltada] = useState<number | null>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const enCurso = useRef<Trazo | null>(null);
+  // Arrastre para desplazar la pieza con el ratón en modo navegación.
+  const arrastre = useRef<{ x: number; y: number; l: number; t: number } | null>(null);
   const [, repintar] = useState(0);
 
   // Cargar la pieza: PDF página por página o imagen única.
@@ -198,7 +216,7 @@ export function CorrectorPieza({
         }
         if (vivo) setPaginas(pags);
       } catch {
-        if (vivo) setError("No se pudo abrir la pieza para corregirla aquí. Descárgala, márcala y adjúntala en «Rechazar».");
+        if (vivo) setError("No fue posible abrir la pieza en este visor. Descárguela, márquela y adjúntela en «Rechazar».");
       }
     })();
     return () => {
@@ -233,11 +251,44 @@ export function CorrectorPieza({
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !(document.activeElement instanceof HTMLTextAreaElement)) onCerrar();
+      if (e.key !== "Escape") return;
+      // Se atiende en captura y no se propaga: así Escape no cierra también la
+      // hoja de «Rechazar» que queda debajo.
+      e.stopPropagation();
+      if (document.activeElement instanceof HTMLTextAreaElement) return;
+      // Escape primero sale de «Anotar»; en «Navegar» cierra el visor.
+      if (modo === "anotar") setModo("navegar");
+      else onCerrar();
     };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onCerrar]);
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [onCerrar, modo]);
+
+  // Al elegir una nota en el panel: llevar su marcador a la vista y resaltarlo.
+  useEffect(() => {
+    if (resaltada == null || !pag) return;
+    const el = area.current?.querySelector<HTMLElement>(`[data-nota="${resaltada}"]`);
+    el?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+    const t = window.setTimeout(() => setResaltada(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [resaltada, actualPag, pag]);
+
+  const irANota = (x: Nota) => {
+    setModo("navegar");
+    setActualPag(x.pagina - 1);
+    setResaltada(x.n);
+  };
+  // Guardar la nota: se cierra la edición y el visor vuelve a «Navegar».
+  const guardarNota = (n: number) => {
+    setEnfocar(null);
+    setModo("navegar");
+    setResaltada(n);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  };
+  const elegirHerramienta = (id: Herramienta) => {
+    setHerr(id);
+    setModo("anotar");
+  };
 
   const punto = (e: React.PointerEvent): P => {
     const c = lienzo.current!, r = c.getBoundingClientRect();
@@ -248,6 +299,15 @@ export function CorrectorPieza({
 
   const bajar = (e: React.PointerEvent) => {
     if (!pag) return;
+    if (modo === "navegar") {
+      // Con el ratón se arrastra para desplazar; en pantallas táctiles el
+      // desplazamiento y el zoom nativos funcionan solos (touch-action libre).
+      if (e.pointerType === "mouse" && e.button === 0 && area.current) {
+        arrastre.current = { x: e.clientX, y: e.clientY, l: area.current.scrollLeft, t: area.current.scrollTop };
+        (e.target as Element).setPointerCapture(e.pointerId);
+      }
+      return;
+    }
     const p = punto(e);
     if (herr === "nota") {
       const n = siguienteN();
@@ -261,6 +321,12 @@ export function CorrectorPieza({
     repintar((n) => n + 1);
   };
   const mover = (e: React.PointerEvent) => {
+    const d = arrastre.current;
+    if (d && area.current) {
+      area.current.scrollLeft = d.l - (e.clientX - d.x);
+      area.current.scrollTop = d.t - (e.clientY - d.y);
+      return;
+    }
     const t = enCurso.current;
     if (!t) return;
     const p = punto(e);
@@ -269,6 +335,7 @@ export function CorrectorPieza({
     repintar((n) => n + 1);
   };
   const soltar = () => {
+    arrastre.current = null;
     const t = enCurso.current;
     enCurso.current = null;
     if (t) setTrazos((x) => ({ ...x, [actualPag]: [...(x[actualPag] ?? []), t] }));
@@ -321,13 +388,16 @@ export function CorrectorPieza({
         : "";
       onTerminar({ accion, archivos, texto, notas: lista });
     } catch {
-      setError("Este archivo no se puede exportar desde el navegador. Descárgalo, márcalo y adjúntalo en «Rechazar».");
+      setError("Este archivo no puede exportarse desde el navegador. Descárguelo, márquelo y adjúntelo en «Rechazar».");
     }
     setExportando(null);
   };
 
   const escala = ajuste * zoom;
-  const ayuda = HERRAMIENTAS.find((h) => h.id === herr)!.ayuda;
+  const ayuda = modo === "navegar" ? AYUDA_NAVEGAR : HERRAMIENTAS.find((h) => h.id === herr)!.ayuda;
+  // Diámetro del marcador numerado en pantalla (igual que el que se pinta en el lienzo).
+  const diamNota = pag ? Math.max(3, pag.w / 260) * 4.2 * 2 * escala : 0;
+  const notasPag = trazosPag.filter((t): t is Extract<Trazo, { tipo: "nota" }> => t.tipo === "nota");
 
   return createPortal(
     <div className="ssam-ficha fixed inset-0 z-[70] flex flex-col bg-[#EEF0F2]" role="dialog" aria-label="Corregir sobre la pieza">
@@ -335,7 +405,7 @@ export function CorrectorPieza({
       <div className="border-b border-[#E3E6EA] bg-white">
         <div className="flex items-center gap-3 px-3 pt-2.5 sm:px-4">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-[#0E1E2A]">Corregir sobre la pieza</p>
+            <p className="truncate text-sm font-bold text-[#0E1E2A]">Revisión sobre la pieza</p>
             <p className="truncate text-[11px] text-[#7A8590]">
               {nombre}
               {version ? ` · versión ${version}` : ""}
@@ -344,16 +414,28 @@ export function CorrectorPieza({
           <button type="button" onClick={onCerrar} title="Cerrar sin guardar" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#4E5964] hover:bg-[#F3F4F6]"><X className="h-4 w-4" /> Cerrar</button>
         </div>
         <div className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
-          <div className="flex flex-wrap rounded-xl bg-[#F3F4F6] p-1" role="toolbar" aria-label="Herramientas">
-            {HERRAMIENTAS.map(({ id, nombre: t, Ico }) => (
-              <button key={id} type="button" onClick={() => setHerr(id)} aria-pressed={herr === id} title={t} className={cn("inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors", herr === id ? "bg-[#0E1E2A] text-white" : "text-[#4E5964] hover:bg-white")}>
-                <Ico className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t}</span>
-              </button>
-            ))}
+          {/* Selector de modo: Navegar / Anotar */}
+          <div className="flex rounded-xl border border-[#E3E6EA] bg-white p-1" role="radiogroup" aria-label="Modo del visor">
+            <button type="button" role="radio" aria-checked={modo === "navegar"} onClick={() => setModo("navegar")} title="Desplazar, acercar y cambiar de página" className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors", modo === "navegar" ? "bg-[#E37439] text-white" : "text-[#4E5964] hover:bg-[#F3F4F6]")}>
+              <Hand className="h-3.5 w-3.5" /> Navegar
+            </button>
+            <button type="button" role="radio" aria-checked={modo === "anotar"} onClick={() => setModo("anotar")} title="Agregar notas y marcas sobre la pieza" className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors", modo === "anotar" ? "bg-[#E37439] text-white" : "text-[#4E5964] hover:bg-[#F3F4F6]")}>
+              <PenLine className="h-3.5 w-3.5" /> Anotar
+            </button>
+          </div>
+          <div className={cn("flex flex-wrap rounded-xl bg-[#F3F4F6] p-1 transition-opacity", modo === "navegar" && "opacity-60")} role="toolbar" aria-label="Herramientas de anotación">
+            {HERRAMIENTAS.map(({ id, nombre: t, Ico }) => {
+              const activa = modo === "anotar" && herr === id;
+              return (
+                <button key={id} type="button" onClick={() => elegirHerramienta(id)} aria-pressed={activa} title={t} className={cn("inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors", activa ? "bg-[#0E1E2A] text-white" : "text-[#4E5964] hover:bg-white")}>
+                  <Ico className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{t}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="flex items-center gap-1" aria-label="Color">
             {COLORES.map((c) => (
-              <button key={c} type="button" onClick={() => setColor(c)} aria-label={`Color ${c}`} aria-pressed={color === c} disabled={herr === "resaltar"} className={cn("h-6 w-6 rounded-full border-2 transition-transform disabled:opacity-30", color === c ? "scale-110 border-[#0E1E2A]" : "border-white")} style={{ background: c }} />
+              <button key={c} type="button" onClick={() => setColor(c)} aria-label={`Color ${c}`} aria-pressed={color === c} disabled={modo === "navegar" || herr === "resaltar"} className={cn("h-6 w-6 rounded-full border-2 transition-transform disabled:opacity-30", color === c ? "scale-110 border-[#0E1E2A]" : "border-white")} style={{ background: c }} />
             ))}
           </div>
           <div className="flex items-center gap-0.5">
@@ -363,11 +445,13 @@ export function CorrectorPieza({
             <span className="w-10 text-center text-[11px] tabular-nums text-[#7A8590]">{Math.round(zoom * 100)}%</span>
             <button type="button" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} title="Acercar" className="rounded-lg p-2 text-[#4E5964] hover:bg-[#F3F4F6]"><ZoomIn className="h-4 w-4" /></button>
           </div>
-          <p className="ml-auto hidden text-[11px] text-[#7A8590] lg:block">{ayuda}</p>
+          <p className="w-full text-[11px] text-[#7A8590] lg:ml-auto lg:w-auto" aria-live="polite">{ayuda}</p>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Filas acotadas también en móvil: el panel de notas tiene su propio
+          desplazamiento y nunca empuja ni tapa el visor. */}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,40%)] lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]">
         {/* Pieza */}
         <div className="flex min-h-0 flex-col">
           <div ref={area} className="relative min-h-0 flex-1 overflow-auto p-6">
@@ -378,7 +462,7 @@ export function CorrectorPieza({
                 <Loader2 className="h-7 w-7 animate-spin text-[#E37439]" /> Preparando la pieza…
               </div>
             ) : (
-              <div className="mx-auto w-fit">
+              <div className="relative mx-auto w-fit">
                 <canvas
                   ref={lienzo}
                   onPointerDown={bajar}
@@ -386,8 +470,35 @@ export function CorrectorPieza({
                   onPointerUp={soltar}
                   onPointerCancel={soltar}
                   style={{ width: pag.w * escala, height: pag.h * escala }}
-                  className={cn("block touch-none rounded-md bg-white shadow-xl", herr === "nota" ? "cursor-copy" : "cursor-crosshair")}
+                  className={cn(
+                    "block rounded-md bg-white shadow-xl",
+                    // En «Navegar» el navegador maneja el desplazamiento y el zoom táctil.
+                    modo === "navegar" ? "touch-auto cursor-grab active:cursor-grabbing" : cn("touch-none", herr === "nota" ? "cursor-copy" : "cursor-crosshair"),
+                  )}
                 />
+                {/* Marcadores numerados: el número ya está pintado en el lienzo;
+                    esta capa solo permite elegir la nota y resaltarla. En
+                    «Anotar» no recibe clics para no estorbar al marcar. */}
+                {notasPag.map((t) => (
+                  <button
+                    key={t.n}
+                    type="button"
+                    data-nota={t.n}
+                    onClick={() => {
+                      setResaltada(t.n);
+                      document.getElementById(`ssam-nota-${t.n}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    }}
+                    title={`Nota ${t.n}`}
+                    aria-label={`Nota ${t.n}`}
+                    tabIndex={modo === "navegar" ? 0 : -1}
+                    className={cn(
+                      "absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-shadow",
+                      modo === "navegar" ? "pointer-events-auto cursor-pointer" : "pointer-events-none",
+                      resaltada === t.n ? "animate-pulse ring-4 ring-[#F5C245] ring-offset-2" : "focus-visible:ring-2 focus-visible:ring-[#E37439]",
+                    )}
+                    style={{ left: t.a[0] * escala, top: t.a[1] * escala, width: diamNota, height: diamNota }}
+                  />
+                ))}
               </div>
             )}
           </div>
@@ -411,31 +522,46 @@ export function CorrectorPieza({
         <aside className="flex min-h-0 flex-col border-t border-[#E3E6EA] bg-white lg:border-l lg:border-t-0" aria-label="Correcciones">
           <div className="border-b border-[#EEF0F2] px-4 py-3">
             <p className="text-sm font-bold text-[#0E1E2A]">Correcciones {notas.length ? `(${notas.length})` : ""}</p>
-            <p className="text-[11px] text-[#7A8590]">Con «Nota» toca el punto exacto y escribe qué cambiar. Cada nota lleva su número sobre la pieza.</p>
+            <p className="text-[11px] text-[#7A8590]">Elija «Anotar» y después «Nota»; haga clic en el punto exacto y describa la corrección. Cada nota aparece numerada sobre la pieza.</p>
           </div>
-          <ol className="min-h-[120px] flex-1 space-y-2 overflow-y-auto px-4 py-3">
+          <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3">
             {notas.length === 0 && (
               <li className="rounded-xl border border-dashed border-[#DBDBDB] p-4 text-center text-xs text-[#7A8590]">
-                Aún no hay notas. También puedes resaltar, subrayar o encerrar sin escribir.
+                Aún no hay notas registradas. También puede resaltar, subrayar o encerrar zonas sin agregar texto.
               </li>
             )}
             {[...notas].sort((a, b) => a.n - b.n).map((x) => (
-              <li key={x.n} className="flex gap-2">
-                <button type="button" onClick={() => setActualPag(x.pagina - 1)} className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E5342B] text-[11px] font-bold text-white" title={`Ir a la página ${x.pagina}`}>
+              <li key={x.n} id={`ssam-nota-${x.n}`} className={cn("flex gap-2 rounded-lg transition-colors", resaltada === x.n && "bg-[#FFF7E0]")}>
+                <button type="button" onClick={() => irANota(x)} className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E5342B] text-[11px] font-bold text-white" title={`Ver la nota ${x.n} sobre la pieza`} aria-label={`Ver la nota ${x.n} sobre la pieza`}>
                   {x.n}
                 </button>
                 <div className="min-w-0 flex-1">
                   <textarea
                     autoFocus={enfocar === x.n}
                     value={x.texto}
+                    onFocus={() => setEnfocar(x.n)}
                     onChange={(e) => setNotas((ns) => ns.map((y) => (y.n === x.n ? { ...y, texto: e.target.value } : y)))}
-                    placeholder="Qué hay que corregir aquí"
+                    onKeyDown={(e) => {
+                      // Ctrl/Cmd + Enter guarda la nota.
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault();
+                        guardarNota(x.n);
+                      }
+                    }}
+                    placeholder="Describa la corrección requerida"
                     rows={2}
                     className="w-full resize-none rounded-lg border border-[#E3E6EA] px-2.5 py-1.5 text-xs outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20"
                   />
-                  <div className="flex items-center justify-between text-[10px] text-[#9AA4B2]">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#9AA4B2]">
                     <span>{paginas && paginas.length > 1 ? `Página ${x.pagina}` : ""}</span>
-                    <button type="button" onClick={() => quitarNota(x.n)} className="hover:text-[#B23A3A]">Quitar</button>
+                    <span className="flex items-center gap-2">
+                      <button type="button" onClick={() => quitarNota(x.n)} className="hover:text-[#B23A3A]">Eliminar</button>
+                      {enfocar === x.n && (
+                        <button type="button" onClick={() => guardarNota(x.n)} className="inline-flex items-center gap-1 rounded-md bg-[#0E1E2A] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#1B2D3C]">
+                          <Check className="h-3 w-3" /> Guardar nota
+                        </button>
+                      )}
+                    </span>
                   </div>
                 </div>
               </li>
@@ -443,7 +569,7 @@ export function CorrectorPieza({
           </ol>
           <div className="space-y-2 border-t border-[#EEF0F2] px-4 py-3">
             <p className="text-[11px] text-[#7A8590]">
-              {totalMarcas === 0 ? "Marca la pieza para continuar." : notasSinTexto ? `${notasSinTexto} ${notasSinTexto === 1 ? "nota sin texto" : "notas sin texto"}; no se incluirán en la lista.` : "Las páginas marcadas se adjuntan como imagen."}
+              {totalMarcas === 0 ? "Agregue al menos una nota o marca para continuar." : notasSinTexto ? `${notasSinTexto} ${notasSinTexto === 1 ? "nota sin texto" : "notas sin texto"}; no se incluirán en la lista.` : "Las páginas marcadas se adjuntarán como imagen."}
             </p>
             <button type="button" onClick={() => terminar("rechazar")} disabled={!totalMarcas || !!exportando} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D64545] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#B23A3A] disabled:opacity-40">
               {exportando === "rechazar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} Rechazar con estas correcciones

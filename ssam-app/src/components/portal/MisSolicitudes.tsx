@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const ESTADO: Record<MiSolicitud["estado"], { t: string; c: string }> = {
   nueva: { t: "En revisión de Spark225", c: "bg-[#4E5964]/10 text-[#4E5964]" },
-  necesita_info: { t: "Te preguntamos algo", c: "bg-[#F5C245]/25 text-[#8A6200]" },
+  necesita_info: { t: "Spark225 requiere información", c: "bg-[#F5C245]/25 text-[#8A6200]" },
   aceptada: { t: "Aceptada", c: "bg-[#2E9E5B]/12 text-[#1E7D47]" },
   rechazada: { t: "No procede", c: "bg-[#9AA3AD]/15 text-[#4E5964]" },
 };
@@ -38,8 +38,8 @@ export function MisSolicitudes({ abrir }: { abrir: (materialId: string) => void 
   };
 
   return (
-    <section aria-label="Tus solicitudes" className="rounded-2xl border border-[#E3E6EA] bg-white">
-      <h2 className="px-5 pb-1 pt-4 text-sm font-bold text-[#0E1E2A]">Tus solicitudes</h2>
+    <section aria-label="Sus solicitudes" className="rounded-2xl border border-[#E3E6EA] bg-white">
+      <h2 className="px-5 pb-1 pt-4 text-sm font-bold text-[#0E1E2A]">Sus solicitudes</h2>
       <ul className="divide-y divide-[#EEF0F2]">
         {orden.map((s) => {
           const e = ESTADO[s.estado];
@@ -63,7 +63,7 @@ export function MisSolicitudes({ abrir }: { abrir: (materialId: string) => void 
               )}
               {pregunta && (
                 <div className="mt-2 flex gap-2">
-                  <input value={respuesta[s.id] ?? ""} onChange={(ev) => setRespuesta((r) => ({ ...r, [s.id]: ev.target.value }))} placeholder="Tu respuesta" aria-label={`Responder sobre ${s.titulo}`} className="h-10 min-w-0 flex-1 rounded-xl border border-[#E3E6EA] bg-white px-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
+                  <input value={respuesta[s.id] ?? ""} onChange={(ev) => setRespuesta((r) => ({ ...r, [s.id]: ev.target.value }))} placeholder="Su respuesta" aria-label={`Responder sobre ${s.titulo}`} className="h-10 min-w-0 flex-1 rounded-xl border border-[#E3E6EA] bg-white px-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
                   <button type="button" onClick={() => responder(s)} disabled={!respuesta[s.id]?.trim() || enviando === s.id} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#0E1E2A] px-4 text-sm font-semibold text-white disabled:opacity-40">
                     {enviando === s.id && <Loader2 className="h-4 w-4 animate-spin" />} Responder
                   </button>

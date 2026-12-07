@@ -202,7 +202,7 @@ export const PortalDetailDrawer = ({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground py-12 text-center">
-              Selecciona un material para ver el detalle.
+              Seleccione un material para consultar el detalle.
             </p>
           )}
         </ScrollArea>

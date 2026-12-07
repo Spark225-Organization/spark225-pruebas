@@ -31,6 +31,28 @@ export function momento(m: Material): Momento {
   return "desarrollo";
 }
 
+/** Secciones del menú del portal del cliente (revisión de Dirección, 4 dic 2026):
+ *  pasado (entregados), presente (vigentes: en desarrollo y en espera de
+ *  aprobación) y futuro (en planeación: solicitados y aún sin iniciar). */
+export type SeccionCliente = "planeacion" | "vigente" | "entregado";
+export function seccionCliente(m: Material): SeccionCliente {
+  if (momento(m) === "entregado") return "entregado";
+  if (m.status === "ideacion") return "planeacion";
+  return "vigente";
+}
+
+/** Materiales que ve un cliente: los de su laboratorio, visibles y no archivados. */
+export function materialesDelCliente(materials: Material[], demoIds: Set<string>, cid: string | null | undefined): Material[] {
+  if (!cid) return [];
+  return materials.filter(
+    (m) =>
+      (m.client_id ?? (m as any).cliente_id) === cid &&
+      m.visible_para_cliente !== false &&
+      !demoIds.has(m.id) &&
+      m.status !== "archivado",
+  );
+}
+
 /** Posición del momento (0 a 4) para la barra de avance. */
 export const momentoIndice = (m: Material) => MOMENTOS.findIndex((x) => x.id === momento(m));
 

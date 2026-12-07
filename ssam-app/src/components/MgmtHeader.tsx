@@ -1,3 +1,4 @@
+import { useOperacionAcotada, useEsAcotada } from "@/data/acotada";
 import { useMemo } from "react";
 import { Filter, X, ChevronDown, Search, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -80,7 +81,8 @@ export interface MgmtHeaderProps {
 
 export const MgmtHeader = ({ search, onSearch }: MgmtHeaderProps) => {
   const { state, patch, reset } = useFilters();
-  const data = useOperacion();
+  const data = useOperacionAcotada();
+  const acotada = useEsAcotada();
   const clients: Client[] = data.clients;
   const units: BusinessUnit[] = data.businessUnits;
   const products: Product[] = data.products;
@@ -170,6 +172,7 @@ export const MgmtHeader = ({ search, onSearch }: MgmtHeaderProps) => {
           <h1 className="text-[24px] font-semibold leading-tight text-[#0F1B2D]">
             Panorama de operación
           </h1>
+          {acotada && <p className="text-[12px] font-semibold text-[#E37439]">Solo sus clientes asignados</p>}
           <p className="mt-0.5 text-[13px] text-[#4E5964]">
             {new Date().toLocaleDateString("es-ES", {
               weekday: "long",

@@ -57,7 +57,7 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
     });
     setEnviando(false);
     if (e) return toast.error(e);
-    toast.success("Solicitud enviada. Spark225 te responde en tu portal.");
+    toast.success("Solicitud enviada. Spark225 le responderá en este portal.");
     onCerrar();
   };
 
@@ -66,11 +66,11 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
       <DialogContent className="ssam-ficha max-h-[92vh] max-w-xl gap-0 overflow-y-auto rounded-3xl border-[#E3E6EA] bg-white p-0 text-[#0E1E2A]">
         <div className="px-6 pb-3 pt-6 pr-12">
           <DialogTitle className="text-xl font-bold tracking-tight">{tx("portal.pedir")}</DialogTitle>
-          <DialogDescription className="mt-1 text-sm text-[#4E5964]">Cuéntanos qué necesitas; Spark225 lo revisa y te confirma.</DialogDescription>
+          <DialogDescription className="mt-1 text-sm text-[#4E5964]">Describa el material que requiere; Spark225 revisará su solicitud y le confirmará.</DialogDescription>
         </div>
         <div className="space-y-5 px-6 pb-2">
           <fieldset>
-            <legend className="mb-2 text-xs font-semibold text-[#4E5964]">¿Qué pieza?</legend>
+            <legend className="mb-2 text-xs font-semibold text-[#4E5964]">Tipo de pieza</legend>
             <div className="flex flex-wrap gap-1.5">
               {tipos.map((t) => (
                 <button key={t.id} type="button" aria-pressed={tipo === t.nombre} onClick={() => { setTipo(t.nombre); setExtra(""); }} className={cn("rounded-full border px-3 py-1.5 text-sm font-medium transition-colors", tipo === t.nombre ? "border-[#0E1E2A] bg-[#0E1E2A] text-white" : "border-[#E3E6EA] text-[#0E1E2A] hover:border-[#0E1E2A]/40")}>
@@ -98,7 +98,7 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
                     {inds.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
                   </select>
                 </Etq>
-                <Etq t="¿Para cuándo?"><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} min={new Date().toISOString().slice(0, 10)} className={campo} /></Etq>
+                <Etq t="Fecha requerida"><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} min={new Date().toISOString().slice(0, 10)} className={campo} /></Etq>
               </div>
               <Etq t="Brief">
                 <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={4} placeholder="Objetivo, a quién va dirigido, mensaje principal y lo que no debe faltar." className="w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />

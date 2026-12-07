@@ -67,7 +67,7 @@ export const ApprovalPanel = ({
       return;
     }
     if (versionEstado === "error" || versionEstado === "cargando") {
-      toast.error("No pudimos confirmar qué versión estás revisando. Cierra y vuelve a intentarlo.");
+      toast.error("No fue posible confirmar la versión en revisión. Cierre la ventana e intente de nuevo.");
       return;
     }
     setBusy(true);
@@ -102,8 +102,8 @@ export const ApprovalPanel = ({
         </p>
       </div>
       <p className="text-xs text-muted-foreground mb-3">
-        Revisa la versión vigente del archivo y aprueba o solicita cambios. Tu
-        decisión queda registrada y se notifica a Spark225.
+        Revise la versión vigente del archivo y registre su aprobación o sus
+        comentarios. Su decisión queda registrada y se notifica a Spark225.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
@@ -143,7 +143,7 @@ export const ApprovalPanel = ({
               )}
               {versionEstado === "sin_archivos" && "Este material aún no tiene archivos; la decisión queda registrada sin versión."}
               {versionEstado === "error" && (
-                <span className="text-[#D64545]">No pudimos leer los archivos. Cierra y vuelve a intentarlo.</span>
+                <span className="text-[#D64545]">No fue posible leer los archivos. Cierre la ventana e intente de nuevo.</span>
               )}
             </div>
             <div className="space-y-1.5">
@@ -160,7 +160,7 @@ export const ApprovalPanel = ({
                 id="ap-comentario"
                 placeholder={
                   open === "cambios"
-                    ? "Describe qué cambios necesitas…"
+                    ? "Describa los cambios que requiere…"
                     : "Comentario para Spark225 (opcional)…"
                 }
                 value={comentario}

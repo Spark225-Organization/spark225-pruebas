@@ -32,9 +32,9 @@ export function PuntosCliente({ materialId, noQuedo, setNoQuedo }: { materialId:
   return (
     <div className="mt-3 rounded-xl border border-[#E3E6EA] bg-white p-3">
       <p className="text-xs font-semibold text-[#0E1E2A]">
-        Lo que pediste · <span className="text-[#1E7D47]">{hechos} de {puntos.length} atendidos</span>
+        Sus solicitudes de cambio · <span className="text-[#1E7D47]">{hechos} de {puntos.length} atendidos</span>
       </p>
-      <p className="mb-2 text-[11px] text-[#7A8590]">Revisa cada punto en la versión nueva. Si alguno no quedó, márcalo.</p>
+      <p className="mb-2 text-[11px] text-[#7A8590]">Verifique cada punto en la versión actualizada e indique si alguno no fue atendido.</p>
       <ul className="space-y-1.5">
         {puntos.map((p, i) => {
           const atendido = p.estado === "resuelto";

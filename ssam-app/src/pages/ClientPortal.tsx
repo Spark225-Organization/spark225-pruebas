@@ -8,6 +8,7 @@ import { useConfigActiva } from "@/lib/config";
 import { estadoPlazo, TONO_PLAZO } from "@/lib/plazos";
 import { RecordatorioPlazos } from "@/components/portal/RecordatorioPlazos";
 import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import {
   Search,
   LayoutList,
@@ -53,10 +54,25 @@ import {
   pasoHecho,
   indicacionesDe,
   INDICACIONES_PENDIENTE,
+  materialesDelCliente,
+  seccionCliente,
+  type SeccionCliente,
 } from "@/lib/portalModelo";
 import { cn } from "@/lib/utils";
 
 type Vista = "lista" | "tablero" | "tiempo";
+type Seccion = "panel" | "productos" | "vigentes" | "planeacion" | "entregados";
+type Periodo = "" | "30" | "90" | "180" | "365";
+
+// Encabezado de cada sección del menú del cliente.
+const SECCION_INFO: Record<Exclude<Seccion, "panel">, { titulo: string; texto: string; base?: SeccionCliente }> = {
+  productos: { titulo: "Producto e indicación", texto: "Consulte sus materiales organizados por producto y por indicación médica." },
+  vigentes: { titulo: "Materiales vigentes", texto: "Materiales en desarrollo y en espera de su aprobación.", base: "vigente" },
+  planeacion: { titulo: "En planeación", texto: "Materiales solicitados que aún no inician, y sus solicitudes en curso.", base: "planeacion" },
+  entregados: { titulo: "Materiales entregados", texto: "Histórico de materiales entregados. Filtre por producto, indicación, formato y periodo.", base: "entregado" },
+};
+const formatoDe = (m: Material) => ((m as any).formato_material as string | undefined) || "Sin formato";
+const fechaEntrega = (m: Material) => m.paquete_final_entregado_at ?? (m as any).updated_at ?? null;
 
 const fechaCorta = (f?: string | null) => (f ? formatDate(f) : "—");
 
@@ -64,7 +80,11 @@ const ClientPortal = () => {
   useConfigActiva();
   const { user } = useAuth();
   const data = useOperacion();
+  const params = useParams();
+  const seccion: Seccion = (["productos", "vigentes", "planeacion", "entregados"] as const).includes(params.seccion as any) ? (params.seccion as Seccion) : "panel";
   const [vista, setVista] = useState<Vista>("lista");
+  const [formato, setFormato] = useState<string>("");
+  const [periodo, setPeriodo] = useState<Periodo>("");
   const [buscar, setBuscar] = useState("");
   const [producto, setProducto] = useState<string>("");
   const [indicacion, setIndicacion] = useState<string>("");
@@ -80,17 +100,26 @@ const ClientPortal = () => {
   }, []);
 
   // Solo sus materiales visibles (la base ya lo filtra; aquí se refuerza).
-  const mios: Material[] = useMemo(() => {
-    const cid = user?.clientId ?? null;
-    return data.materials.filter(
-      (m) =>
-        !!cid &&
-        (m.client_id ?? (m as any).cliente_id) === cid &&
-        m.visible_para_cliente !== false &&
-        !data.demoIds.has(m.id) &&
-        m.status !== "archivado",
-    );
-  }, [data.materials, data.demoIds, user?.clientId]);
+  const mios: Material[] = useMemo(
+    () => materialesDelCliente(data.materials, data.demoIds, user?.clientId),
+    [data.materials, data.demoIds, user?.clientId],
+  );
+  // Lo que muestra la sección elegida en el menú (pasado, presente o futuro).
+  const info = seccion === "panel" ? null : SECCION_INFO[seccion];
+  const base: Material[] = useMemo(
+    () => (info?.base ? mios.filter((m) => seccionCliente(m) === info.base) : mios),
+    [mios, info],
+  );
+  // Al cambiar de sección se limpian los filtros.
+  useEffect(() => {
+    setProducto("");
+    setIndicacion("");
+    setMomentoSel("");
+    setBuscar("");
+    setFormato("");
+    setPeriodo("");
+    setOcultarEntregados(false);
+  }, [seccion]);
 
   const metricas = useMemo(() => {
     const r: Record<string, MaterialMetric> = {};
@@ -128,18 +157,25 @@ const ClientPortal = () => {
     return [...map.values()].sort((a, b) => b.materiales.length - a.materiales.length);
   }, [mios, data.indications]);
 
-  const productos = useMemo(() => carpetas.map((c) => c.nombre), [carpetas]);
+  const productos = useMemo(() => [...new Set(base.map((m) => m.product_name ?? "Sin producto"))].sort(), [base]);
   const indicaciones = useMemo(() => {
     const s = new Set<string>();
-    for (const m of mios) if ((!producto || m.product_name === producto) && m.indication_name) s.add(m.indication_name);
+    for (const m of base) if ((!producto || m.product_name === producto) && m.indication_name) s.add(m.indication_name);
     return [...s].sort();
-  }, [mios, producto]);
+  }, [base, producto]);
+  const formatos = useMemo(() => [...new Set(base.map(formatoDe))].sort(), [base]);
 
   const filtrados = useMemo(() => {
     const q = buscar.trim().toLowerCase();
-    return mios.filter((m) => {
+    const desde = periodo ? Date.now() - Number(periodo) * 86400000 : null;
+    return base.filter((m) => {
       if (producto && (m.product_name ?? "Sin producto") !== producto) return false;
       if (indicacion && m.indication_name !== indicacion) return false;
+      if (formato && formatoDe(m) !== formato) return false;
+      if (desde) {
+        const f = fechaEntrega(m);
+        if (!f || new Date(f).getTime() < desde) return false;
+      }
       if (momentoSel && momento(m) !== momentoSel) return false;
       if (ocultarEntregados && momento(m) === "entregado") return false;
       if (q) {
@@ -148,7 +184,7 @@ const ClientPortal = () => {
       }
       return true;
     });
-  }, [mios, producto, indicacion, momentoSel, ocultarEntregados, buscar]);
+  }, [base, producto, indicacion, formato, periodo, momentoSel, ocultarEntregados, buscar]);
 
   const proximas = useMemo(
     () =>
@@ -161,10 +197,12 @@ const ClientPortal = () => {
     [mios, pronostico],
   );
 
-  const hayFiltro = !!(producto || indicacion || momentoSel || buscar || ocultarEntregados);
+  const hayFiltro = !!(producto || indicacion || formato || periodo || momentoSel || buscar || ocultarEntregados);
   const limpiar = () => {
     setProducto("");
     setIndicacion("");
+    setFormato("");
+    setPeriodo("");
     setMomentoSel("");
     setBuscar("");
     setOcultarEntregados(false);
@@ -198,184 +236,25 @@ const ClientPortal = () => {
 
   const activos = mios.filter((m) => momento(m) !== "entregado").length;
 
-  return (
-    <div className="space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Encabezado, como en la vista de administrador */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-sm text-[#7A8590] first-letter:uppercase">
-            {new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-[#0E1E2A]">{nombre ? tx("portal.saludo", { nombre }) : tx("portal.saludo", { nombre: "" }).replace(/,\s*$/, "")}</h1>
-          <p className="text-[#4E5964]">
-            {ind.revisar > 0 ? (
-              <span className="font-semibold text-[#E37439]">
-                {ind.revisar} {ind.revisar === 1 ? "material pendiente" : "materiales pendientes"} de tu revisión
-              </span>
-            ) : (
-              "Sin materiales pendientes de tu revisión"
-            )}
-            {" · "}
-            <span className="font-medium text-[#0E1E2A]">{activos} activos</span>
-            {" · "}
-            {ind.entregados} entregados
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-        {/* Si hay algo por revisar, eso manda: «Pedir» queda en segundo plano. */}
-        <button type="button" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
-          <Plus className="h-4 w-4" /> {tx("portal.pedir")}
-        </button>
-        <div className="inline-flex rounded-xl border border-[#E3E6EA] bg-white p-1" role="tablist" aria-label="Vista">
-          {(
-            [
-              ["lista", "Tabla", LayoutList],
-              ["tablero", "Tablero", Columns3],
-              ["tiempo", "Línea de tiempo", GanttChartSquare],
-            ] as [Vista, string, typeof LayoutList][]
-          ).map(([v, t, Ico]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={vista === v}
-              onClick={() => setVista(v)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                vista === v ? "bg-[#0E1E2A] text-white" : "text-[#4E5964] hover:bg-[#F6F7F8]",
-              )}
-            >
-              <Ico className="h-3.5 w-3.5" /> {t}
-            </button>
-          ))}
-        </div>
-        </div>
-      </div>
-
-      {/* Secciones del inicio: orden, ocultar y bloques propios los decide el modo programador (Bloque 9). */}
-      <Composicion
-        pagina="portal.inicio"
-        className="space-y-6"
-        secciones={{
-          plazos: (
-            <>
-      {/* Recordatorio: lo que vence hoy o ya venció */}
-      <RecordatorioPlazos materiales={porRevisar} abrir={setAbierto} />
-            </>
-          ),
-          revisar: (
-            <>
-      {/* Lo que espera su revisión (lo único que depende del cliente) */}
-      {porRevisar.length > 0 && (
-        <section aria-label="Pendientes de tu revisión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {porRevisar.map((m, i) => {
-            const plazo = estadoPlazo(m);
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setAbierto(m.id)}
-                style={{ animationDelay: `${i * 60}ms` }}
-                className="ssam-subir ssam-latido group flex flex-col gap-2 rounded-2xl border border-[#E37439]/35 bg-white p-4 text-left shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-[#E37439]">{m.status === "aprobacion_cliente_medico" ? "Contenido médico" : "Diseño"}</span>
-                  {m.folio != null && <span className="font-mono text-[#9AA4B2]">#{m.folio}</span>}
-                </div>
-                <p className="text-[15px] font-bold leading-snug text-[#0E1E2A]">{m.name}</p>
-                <p className="text-xs text-[#4E5964]">
-                  {m.product_name ?? "—"}
-                  {m.indication_name ? ` · ${m.indication_name}` : ""}
-                </p>
-                <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E37439] px-3 py-1.5 text-xs font-semibold text-white transition-colors group-hover:bg-[#C45B24]">
-                    Revisar <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                  {plazo && <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", TONO_PLAZO[plazo.tono])}>{plazo.corto}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </section>
-      )}
-            </>
-          ),
-          mensajes: (
-            <>
-      <MensajesSpark materiales={mios} abrir={setAbierto} />
-            </>
-          ),
-          solicitudes: (
-            <>
-      {/* Lo que pidió y lo que puede calificar (Bloque 4) */}
-      <div className="grid gap-4 empty:hidden lg:grid-cols-2 [&>*]:min-w-0 [&>*:only-child]:lg:col-span-2">
-        <MisSolicitudes abrir={setAbierto} />
-        <PorCalificar materiales={mios} />
-      </div>
-            </>
-          ),
-          etapas: (
-            <>
-      {/* Etapas en orden cronológico; cada una filtra la tabla */}
-      <section aria-label="Materiales por etapa">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {MOMENTOS.map((x, i) => {
-            const valor = mios.filter((m) => momento(m) === x.id).length;
-            const activo = momentoSel === x.id;
-            const extra =
-              x.id === "revisar" ? "dependen de ti"
-              : x.id === "desarrollo" ? "con Spark225"
-              : x.id === "aprobado" ? "en trámite de código"
-              : x.id === "producir" ? "con código o en producción"
-              : ind.entregados ? `${ind.entregadosATiempo} a tiempo` : "aún ninguno";
-            return (
-              <button
-                key={x.id}
-                type="button"
-                onClick={() => irA(x.id)}
-                aria-pressed={activo}
-                className={cn(
-                  "flex flex-col items-start rounded-2xl border bg-white px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]",
-                  activo ? "border-[#0E1E2A]" : "border-[#E3E6EA]",
-                )}
-              >
-                <span className="flex items-center gap-1.5 text-xs font-medium text-[#4E5964]">
-                  <span className="text-[10px] font-bold tabular-nums text-[#9AA4B2]">{i + 1}</span>
-                  <span className="h-2 w-2 rounded-full" style={{ background: x.color }} />
-                  {x.nombre}
-                </span>
-                <span className="mt-1 text-[28px] font-bold leading-none tabular-nums text-[#0E1E2A]">{valor}</span>
-                <span className="mt-1 text-[11px] text-[#7A8590]">{extra}</span>
-              </button>
-            );
-          })}
-        </div>
-        {ind.total > 0 && (
-          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-[#EEF0F2]" aria-hidden="true">
-            {MOMENTOS.map((x) => {
-              const n = mios.filter((m) => momento(m) === x.id).length;
-              return n ? <span key={x.id} style={{ width: `${(n / ind.total) * 100}%`, background: x.color }} title={`${x.nombre}: ${n}`} /> : null;
-            })}
-          </div>
-        )}
-      </section>
-            </>
-          ),
-          materiales: (
-            <>
+  const tarjetaMateriales = (
+    <>
       {/* Materiales: tarjeta con búsqueda, filtros y tabla, como el administrador */}
       <Card id="materiales" className="scroll-mt-6 border-none shadow-sm">
         <CardHeader className="space-y-3 pb-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-3">
             <h2 className="text-lg font-bold text-[#0E1E2A]">Materiales</h2>
             <p className="text-xs text-[#7A8590]">
-              {filtrados.length} de {mios.length}
+              {filtrados.length} de {base.length}
               {hayFiltro && (
                 <button type="button" onClick={limpiar} className="ml-2 inline-flex items-center gap-0.5 font-semibold text-[#E37439] hover:underline">
-                  <X className="h-3 w-3" /> quitar filtros
+                  <X className="h-3 w-3" /> Quitar filtros
                 </button>
               )}
             </p>
+            </div>
+            {/* El cambio de vista va junto a la tabla que modifica (revisión de Dirección, 4 dic 2026). */}
+            <SelectorVista vista={vista} cambiar={setVista} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] max-w-sm flex-1">
@@ -383,12 +262,23 @@ const ClientPortal = () => {
               <input
                 value={buscar}
                 onChange={(e) => setBuscar(e.target.value)}
-                placeholder="Buscar por nombre, producto o #folio"
+                placeholder="Buscar por nombre, producto o número de folio"
                 className="h-9 w-full rounded-xl border border-[#E3E6EA] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20"
               />
             </div>
             <Selector valor={producto} cambiar={(v) => { setProducto(v); setIndicacion(""); }} vacio="Todos los productos" opciones={productos} />
             <Selector valor={indicacion} cambiar={setIndicacion} vacio="Todas las indicaciones" opciones={indicaciones} />
+            <Selector valor={formato} cambiar={setFormato} vacio="Todos los formatos" opciones={formatos} />
+            {seccion === "entregados" && (
+              <Selector
+                valor={periodo}
+                cambiar={(v) => setPeriodo(v as Periodo)}
+                vacio="Todo el periodo"
+                opciones={["30", "90", "180", "365"]}
+                etiqueta={(x) => ({ "30": "Últimos 30 días", "90": "Últimos 90 días", "180": "Últimos 6 meses", "365": "Últimos 12 meses" })[x] ?? x}
+              />
+            )}
+            {(seccion === "panel" || seccion === "productos" || seccion === "vigentes") && (
             <Selector
               valor={momentoSel}
               cambiar={(v) => setMomentoSel(v as Momento | "")}
@@ -396,6 +286,8 @@ const ClientPortal = () => {
               opciones={MOMENTOS.map((x) => x.id)}
               etiqueta={(id) => MOMENTOS.find((x) => x.id === id)?.nombre ?? id}
             />
+            )}
+            {(seccion === "panel" || seccion === "productos") && (
             <button
               type="button"
               onClick={() => setOcultarEntregados((v) => !v)}
@@ -408,16 +300,17 @@ const ClientPortal = () => {
               {ocultarEntregados ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {ocultarEntregados ? "Entregados ocultos" : "Ocultar entregados"}
             </button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
           {filtrados.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#DBDBDB] bg-white py-14 text-center">
               <p className="text-sm font-semibold text-[#0E1E2A]">
-                {mios.length === 0 ? "Aún no hay materiales en tu portal" : "Ningún material coincide con estos filtros"}
+                {base.length === 0 ? (seccion === "entregados" ? "Aún no hay materiales entregados" : seccion === "planeacion" ? "No hay materiales en planeación" : "Aún no hay materiales en su portal") : "Ningún material coincide con estos filtros"}
               </p>
               <p className="mt-1 text-xs text-[#7A8590]">
-                {mios.length === 0 ? "Spark225 los habilitará aquí en cuanto arranquen." : "Quita algún filtro para ver más."}
+                {base.length === 0 ? "Spark225 los habilitará en esta sección en cuanto correspondan." : "Retire algún filtro para ver más resultados."}
               </p>
             </div>
           ) : vista === "lista" ? (
@@ -426,6 +319,7 @@ const ClientPortal = () => {
             <Tablero materiales={filtrados} abrir={setAbierto} />
           ) : (
             <Gantt
+              onAbrir={setAbierto}
               rows={timeline.map((r) => ({
                 material_id: r.material_id,
                 material_name: r.name,
@@ -446,10 +340,10 @@ const ClientPortal = () => {
           )}
         </CardContent>
       </Card>
-            </>
-          ),
-          productos: (
-            <>
+    </>
+  );
+  const seccionProductos = (
+    <>
       {/* Productos con indicaciones médicas + próximas entregas */}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <Card className="border-none shadow-sm">
@@ -547,16 +441,272 @@ const ClientPortal = () => {
           </CardContent>
         </Card>
       </section>
+    </>
+  );
+
+  const botonPedir = (
+    <button type="button" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
+      <Plus className="h-4 w-4" /> {tx("portal.pedir")}
+    </button>
+  );
+  const fichas = (
+    <>
+      {pidiendo && <PedirMaterial onCerrar={() => setPidiendo(false)} />}
+      <MaterialFicha material={material} onClose={() => setAbierto(null)} onCambio={data.reload} />
+    </>
+  );
+
+  // Secciones del menú del cliente: su encabezado y lo que corresponde a cada una.
+  if (info) {
+    return (
+      <div className="space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="text-[28px] font-bold tracking-tight text-[#0E1E2A]">{info.titulo}</h1>
+            <p className="mt-1 text-sm text-[#4E5964]">{info.texto}</p>
+          </div>
+          {seccion === "planeacion" && botonPedir}
+        </div>
+        {seccion === "productos" && seccionProductos}
+        {seccion === "planeacion" && (
+          <div className="empty:hidden">
+            <MisSolicitudes abrir={setAbierto} />
+          </div>
+        )}
+        {seccion === "entregados" && (
+          <div className="empty:hidden">
+            <PorCalificar materiales={mios} />
+          </div>
+        )}
+        {tarjetaMateriales}
+        {fichas}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Encabezado del panel de control */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="text-sm text-[#7A8590] first-letter:uppercase">
+            {new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight text-[#0E1E2A]">{nombre ? tx("portal.saludo", { nombre }) : tx("portal.saludo", { nombre: "" }).replace(/,\s*$/, "")}</h1>
+          <p className="text-[#4E5964]">
+            {ind.revisar > 0 ? (
+              <span className="font-semibold text-[#E37439]">
+                {ind.revisar} {ind.revisar === 1 ? "material pendiente" : "materiales pendientes"} de su revisión
+              </span>
+            ) : (
+              "Sin materiales pendientes de su revisión"
+            )}
+            {" · "}
+            <span className="font-medium text-[#0E1E2A]">{activos} activos</span>
+            {" · "}
+            {ind.entregados} entregados
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">{botonPedir}</div>
+      </div>
+
+      {/* Panorama: avance y cumplimiento de su portafolio, como el del administrador pero solo con su información. */}
+      <PanoramaCliente materiales={mios} pronostico={pronostico} ind={ind} />
+
+      {/* Secciones del inicio: orden, ocultar y bloques propios los decide el modo programador (Bloque 9). */}
+      <Composicion
+        pagina="portal.inicio"
+        className="space-y-6"
+        secciones={{
+          plazos: (
+            <>
+      {/* Recordatorio: lo que vence hoy o ya venció */}
+      <RecordatorioPlazos materiales={porRevisar} abrir={setAbierto} />
             </>
           ),
+          revisar: (
+            <>
+      {/* Lo que espera su revisión (lo único que depende del cliente) */}
+      {porRevisar.length > 0 && (
+        <section aria-label="Pendientes de su revisión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {porRevisar.map((m, i) => {
+            const plazo = estadoPlazo(m);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setAbierto(m.id)}
+                style={{ animationDelay: `${i * 60}ms` }}
+                className="ssam-subir ssam-latido group flex flex-col gap-2 rounded-2xl border border-[#E37439]/35 bg-white p-4 text-left shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#E37439]">{m.status === "aprobacion_cliente_medico" ? "Contenido médico" : "Diseño"}</span>
+                  {m.folio != null && <span className="font-mono text-[#9AA4B2]">#{m.folio}</span>}
+                </div>
+                <p className="text-[15px] font-bold leading-snug text-[#0E1E2A]">{m.name}</p>
+                <p className="text-xs text-[#4E5964]">
+                  {m.product_name ?? "—"}
+                  {m.indication_name ? ` · ${m.indication_name}` : ""}
+                </p>
+                <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E37439] px-3 py-1.5 text-xs font-semibold text-white transition-colors group-hover:bg-[#C45B24]">
+                    Revisar <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                  {plazo && <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", TONO_PLAZO[plazo.tono])}>{plazo.corto}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </section>
+      )}
+            </>
+          ),
+          mensajes: (
+            <>
+      <MensajesSpark materiales={mios} abrir={setAbierto} />
+            </>
+          ),
+          solicitudes: (
+            <>
+      {/* Lo que pidió y lo que puede calificar (Bloque 4) */}
+      <div className="grid gap-4 empty:hidden lg:grid-cols-2 [&>*]:min-w-0 [&>*:only-child]:lg:col-span-2">
+        <MisSolicitudes abrir={setAbierto} />
+        <PorCalificar materiales={mios} />
+      </div>
+            </>
+          ),
+          etapas: (
+            <>
+      {/* Etapas en orden cronológico; cada una filtra la tabla */}
+      <section aria-label="Materiales por etapa">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {MOMENTOS.map((x, i) => {
+            const valor = mios.filter((m) => momento(m) === x.id).length;
+            const activo = momentoSel === x.id;
+            const extra =
+              x.id === "revisar" ? "requieren su revisión"
+              : x.id === "desarrollo" ? "con Spark225"
+              : x.id === "aprobado" ? "en trámite de código"
+              : x.id === "producir" ? "con código o en producción"
+              : ind.entregados ? `${ind.entregadosATiempo} a tiempo` : "aún ninguno";
+            return (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => irA(x.id)}
+                aria-pressed={activo}
+                className={cn(
+                  "flex flex-col items-start rounded-2xl border bg-white px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]",
+                  activo ? "border-[#0E1E2A]" : "border-[#E3E6EA]",
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-xs font-medium text-[#4E5964]">
+                  <span className="text-[10px] font-bold tabular-nums text-[#9AA4B2]">{i + 1}</span>
+                  <span className="h-2 w-2 rounded-full" style={{ background: x.color }} />
+                  {x.nombre}
+                </span>
+                <span className="mt-1 text-[28px] font-bold leading-none tabular-nums text-[#0E1E2A]">{valor}</span>
+                <span className="mt-1 text-[11px] text-[#7A8590]">{extra}</span>
+              </button>
+            );
+          })}
+        </div>
+        {ind.total > 0 && (
+          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-[#EEF0F2]" aria-hidden="true">
+            {MOMENTOS.map((x) => {
+              const n = mios.filter((m) => momento(m) === x.id).length;
+              return n ? <span key={x.id} style={{ width: `${(n / ind.total) * 100}%`, background: x.color }} title={`${x.nombre}: ${n}`} /> : null;
+            })}
+          </div>
+        )}
+      </section>
+            </>
+          ),
+          materiales: tarjetaMateriales,
+          productos: seccionProductos,
         }}
       />
-      {pidiendo && <PedirMaterial onCerrar={() => setPidiendo(false)} />}
-
-      <MaterialFicha material={material} onClose={() => setAbierto(null)} onCambio={data.reload} />
+      {fichas}
     </div>
   );
 };
+
+/** Selector de vista (tabla, tablero, línea de tiempo), junto a la tabla que cambia. */
+function SelectorVista({ vista, cambiar }: { vista: Vista; cambiar: (v: Vista) => void }) {
+  return (
+    <div className="inline-flex rounded-xl border border-[#E3E6EA] bg-white p-1" role="tablist" aria-label="Vista de los materiales">
+      {(
+        [
+          ["lista", "Tabla", LayoutList],
+          ["tablero", "Tablero", Columns3],
+          ["tiempo", "Línea de tiempo", GanttChartSquare],
+        ] as [Vista, string, typeof LayoutList][]
+      ).map(([v, t, Ico]) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={vista === v}
+          onClick={() => cambiar(v)}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+            vista === v ? "bg-[#0E1E2A] text-white" : "text-[#4E5964] hover:bg-[#F6F7F8]",
+          )}
+        >
+          <Ico className="h-3.5 w-3.5" /> {t}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Panorama del cliente: avance y cumplimiento de su laboratorio, sin datos internos de Spark225. */
+function PanoramaCliente({ materiales, pronostico, ind }: { materiales: Material[]; pronostico: Record<string, MaterialForecast>; ind: ReturnType<typeof indicadores> }) {
+  const hoy = Date.now();
+  const ventana = hoy + 56 * 86400000;
+  let planeadas = 0, aTiempo = 0, tarde = 0;
+  for (const m of materiales) {
+    if (momento(m) === "entregado") continue;
+    const f = cuandoLlega(m, pronostico[m.id]);
+    if (!f) continue;
+    const t = new Date(f).getTime();
+    if (t > ventana) continue;
+    planeadas += 1;
+    if (m.fecha_requerida_cliente && t > new Date(m.fecha_requerida_cliente).getTime() + 86400000) tarde += 1;
+    else aTiempo += 1;
+  }
+  const cumplimiento = ind.entregados ? Math.round((ind.entregadosATiempo / ind.entregados) * 100) : null;
+  const avance = ind.total ? Math.round(((ind.entregados + ind.producir + ind.aprobados) / ind.total) * 100) : 0;
+  const Dato = ({ etiqueta, valor, sufijo, nota }: { etiqueta: string; valor: string | number; sufijo?: string; nota?: string }) => (
+    <div className="min-w-0">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">{etiqueta}</p>
+      <p className="mt-1 text-[28px] font-bold leading-none tabular-nums text-white">
+        {valor}
+        {sufijo && <span className="ml-0.5 text-base font-semibold text-white/70">{sufijo}</span>}
+      </p>
+      {nota && <p className="mt-1 text-[11px] text-white/60">{nota}</p>}
+    </div>
+  );
+  return (
+    <section aria-label="Panorama de su portafolio" className="rounded-2xl bg-[#0F1B2D] px-5 py-5 text-white">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-bold">Panorama de su portafolio</h2>
+        <p className="text-[11px] text-white/60">Próximas 8 semanas</p>
+      </div>
+      <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+        <Dato etiqueta="Avance del portafolio" valor={avance} sufijo="%" nota={`${ind.entregados + ind.producir + ind.aprobados} de ${ind.total} aprobados o entregados`} />
+        <Dato etiqueta="Entregados a tiempo" valor={cumplimiento ?? "—"} sufijo={cumplimiento == null ? undefined : "%"} nota={ind.entregados ? `${ind.entregadosATiempo} de ${ind.entregados} entregados` : "Aún sin entregas"} />
+        <Dato etiqueta="Entregas programadas" valor={planeadas} nota={planeadas ? `${aTiempo} a tiempo · ${tarde} después de su fecha` : "Sin entregas en la ventana"} />
+        <Dato etiqueta="En espera de su revisión" valor={ind.revisar} nota={ind.revisar ? "Requieren su aprobación" : "Sin pendientes"} />
+      </div>
+      {ind.total > 0 && (
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+          <span className="block h-full rounded-full bg-[#2E9E5B]" style={{ width: `${avance}%` }} />
+        </div>
+      )}
+    </section>
+  );
+}
 
 function Selector({
   valor,

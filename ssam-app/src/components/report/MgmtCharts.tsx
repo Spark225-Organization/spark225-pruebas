@@ -1,3 +1,4 @@
+import { usePuedeIr } from "@/lib/rutaPermitida";
 import {
   BarChart,
   Bar,
@@ -606,6 +607,7 @@ const TONE_DOT: Record<MgmtInsight["tone"], string> = {
 };
 
 export function InsightList({ items }: { items: MgmtInsight[] }) {
+  const puede = usePuedeIr();
   if (!items.length) return <EmptyReport />;
   return (
     <div className="space-y-2.5">
@@ -626,7 +628,7 @@ export function InsightList({ items }: { items: MgmtInsight[] }) {
             </div>
           </div>
         );
-        return ins.to ? (
+        return ins.to && puede(ins.to) ? (
           <Link key={ins.id} to={ins.to} className="block">
             {body}
           </Link>

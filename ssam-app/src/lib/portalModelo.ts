@@ -66,7 +66,6 @@ export function teToca(m: Material): string {
   const s = m.status;
   if (s === "aprobacion_cliente_medico") return "Revisar y aprobar el contenido médico";
   if (s === "aprobacion_cliente_grafico") return "Revisar y aprobar el diseño";
-  if (s === "sometimiento_final" || s === "crc") return "Registrar el código de aprobación";
   if (!m.fecha_requerida_cliente && momento(m) !== "entregado") return "Registrar la fecha requerida";
   return "";
 }
@@ -118,6 +117,9 @@ export function indicadores(ms: Material[], metricas: Record<string, MaterialMet
     const met = metricas[m.id];
     if (met?.a_tiempo_vs_requerida != null) return met.a_tiempo_vs_requerida;
     if (met?.a_tiempo != null) return met.a_tiempo;
+    // Mismo criterio que Reportes: entrega contra la fecha requerida.
+    const ent = m.paquete_final_entregado_at ?? m.updated_at;
+    if (m.fecha_requerida_cliente && ent) return ent.slice(0, 10) <= m.fecha_requerida_cliente.slice(0, 10);
     return true;
   });
   return {
@@ -140,7 +142,7 @@ export const MOTIVOS_RECHAZO: { id: string; nombre: string; ayuda: string }[] = 
   { id: "referencias_incorrectas", nombre: "Error en referencias científicas", ayuda: "Cita, número de referencia, fuente o formato del laboratorio." },
   { id: "error_diseno", nombre: "Problema de diseño", ayuda: "Colores, logo, tipografía, composición o elementos fuera de lugar." },
   { id: "ortografia_redaccion", nombre: "Falla ortográfica", ayuda: "Errores de ortografía, acentos, puntuación o redacción." },
-  { id: "otro", nombre: "Otro", ayuda: "Cualquier motivo distinto; descríbelo en el texto." },
+  { id: "otro", nombre: "Otro", ayuda: "Cualquier motivo distinto; descríbalo en el texto." },
 ];
 
 /** Nombre legible de cualquier motivo guardado (incluye los del catálogo anterior). */

@@ -69,7 +69,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             <div className="flex items-center gap-3">
               <BotonRecorrido />
               <div className="hidden text-right sm:block">
-                <p className="text-sm font-semibold leading-tight text-[#0E1E2A]">{user.name}</p>
+                <p className="text-sm font-semibold leading-tight text-[#0E1E2A]">{user.name.replace(/\s*\(.*\)$/, "")}</p>
                 <p className="text-[11px] text-[#7A8590]">Portal de materiales</p>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E37439] text-xs font-bold text-white">{user.avatar}</div>

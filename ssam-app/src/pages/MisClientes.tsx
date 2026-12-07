@@ -186,7 +186,15 @@ export default function MisClientes() {
   const misAvisos = useMemo(() => avisos.filter((a) => misIds.has(a.material_id)).slice(0, 30), [avisos, misIds]);
   const nuevos = misAvisos.filter((a) => !vistos || a.created_at > vistos);
   // Aviso emergente al entrar y cada vez que llega algo nuevo del cliente.
-  const avisado = useMemo(() => ({ hasta: "" }), []);
+  // La marca vive en la sesión: al volver a «Mis clientes» no se repite el aviso.
+  const avisado = useMemo(() => {
+    let hasta = "";
+    try { hasta = sessionStorage.getItem("ssam-avisado") ?? ""; } catch { /* nada */ }
+    return {
+      get hasta() { return hasta; },
+      set hasta(v: string) { hasta = v; try { sessionStorage.setItem("ssam-avisado", v); } catch { /* nada */ } },
+    };
+  }, []);
   useEffect(() => {
     const ultimo = nuevos[0]?.created_at ?? "";
     if (!ultimo || ultimo <= avisado.hasta) return;

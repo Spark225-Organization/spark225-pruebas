@@ -107,7 +107,7 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
     const hechos = (puntos ?? []).filter((p) => p.estado === "resuelto");
     setMensaje(
       hechos.length
-        ? `Atendimos tus correcciones:\n${hechos.map((p, i) => `${i + 1}. ${p.texto} ✔`).join("\n")}`
+        ? `Atendimos sus correcciones:\n${hechos.map((p, i) => `${i + 1}. ${p.texto} ✔`).join("\n")}`
         : rechazo
           ? tx("envio.correcciones", { material: material.name, cliente: material.client_name ?? "" })
           : tx("envio.primero", { material: material.name, cliente: material.client_name ?? "" }),
@@ -213,7 +213,7 @@ function Dialogo({ material, destino, onCerrar, onDone }: { material: Material; 
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">El cliente verá «Revisa antes del {formatDate(limite)}» y el portal se lo recordará.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">El cliente verá «Revisar antes del {formatDate(limite)}» y el portal se lo recordará.</p>
           </div>
 
           <label className="block">

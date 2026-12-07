@@ -48,12 +48,12 @@ export function PuntosCliente({ materialId, noQuedo, setNoQuedo }: { materialId:
                 <b className="mr-1">{i + 1}.</b>
                 {p.texto}
                 <span className={cn("mt-0.5 block text-[11px] font-semibold", mal ? "text-[#B23A3A]" : atendido ? "text-[#1E7D47]" : "text-[#7A8590]")}>
-                  {mal ? "Marcaste que no quedó" : atendido ? "Spark225 lo marcó como atendido" : "Pendiente"}
+                  {mal ? "Indicó que no fue atendido" : atendido ? "Spark225 lo marcó como atendido" : "Pendiente"}
                 </span>
               </span>
               {atendido && (
                 <button type="button" onClick={() => alternar(p.id)} className={cn("inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold", mal ? "bg-white text-[#4E5964] hover:bg-[#F3F4F6]" : "text-[#B23A3A] hover:bg-[#FFF1F1]")}>
-                  {mal ? <><Undo2 className="h-3 w-3" /> Sí quedó</> : "No quedó"}
+                  {mal ? <><Undo2 className="h-3 w-3" /> Sí fue atendido</> : "No fue atendido"}
                 </button>
               )}
             </li>

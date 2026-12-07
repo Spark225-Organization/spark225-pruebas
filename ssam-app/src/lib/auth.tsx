@@ -196,10 +196,10 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Administrador",
-  medical: "Medical (Doctor)",
+  medical: "Médico",
   creative: "Creativo / Diseño",
   veeva: "Ingeniero Veeva",
-  client: "Cliente Externo",
+  client: "Cliente",
 };
 
 export const ROLE_COLORS: Record<Role, string> = {

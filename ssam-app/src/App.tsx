@@ -107,10 +107,10 @@ const ProtectedRoute = ({
           <div className="rounded-full bg-destructive/10 p-6">
             <span className="text-4xl">🔒</span>
           </div>
-          <h2 className="text-2xl font-bold">Acceso Restringido</h2>
+          <h2 className="text-2xl font-bold">Acceso restringido</h2>
           <p className="text-muted-foreground max-w-sm">
-            No tienes permisos para ver esta sección. Contacta al administrador
-            para solicitar acceso.
+            No tiene permisos para ver esta sección. Solicite acceso a quien
+            administra el SSAM.
           </p>
         </div>
       </AppLayout>

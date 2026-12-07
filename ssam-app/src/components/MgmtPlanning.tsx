@@ -1,4 +1,5 @@
 // Sección "Salud por cliente" del dashboard de dirección.
+import { usePuedeIr } from "@/lib/rutaPermitida";
 // Una tarjeta por cada cliente con materiales activos, con semáforo general
 // (En control / Atención / En riesgo), materiales activos, % a tiempo,
 // conteos de Entrega vencida · Llegaría tarde · Bloqueados, entregas en 14 d
@@ -99,6 +100,7 @@ export function MgmtPlanning({
   candado,
   clientMap = {},
 }: PlanningProps) {
+  const puede = usePuedeIr();
   const blockedIds = useMemo(
     () => new Set(candado.map((c) => c.material_id)),
     [candado],
@@ -407,12 +409,14 @@ export function MgmtPlanning({
                   )}
 
                   {/* Acción */}
+                  {puede(planeacionHref) && (
                   <Link
                     to={planeacionHref}
                     className="mt-auto inline-flex items-center gap-1 self-start text-[12px] font-semibold text-[#E37439] hover:underline"
                   >
                     Ver en planeación →
                   </Link>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -466,6 +470,7 @@ export function MgmtAtencion({
   metrics: MaterialMetric[];
   insights: MgmtInsight[];
 }) {
+  const puede = usePuedeIr();
   // El detalle por material vive en /planeacion; aquí solo mostramos las 5
   // filas de mayor impacto (tarde > justo > esperando al cliente) y un
   // enlace a la planeación completa.
@@ -501,12 +506,14 @@ export function MgmtAtencion({
               <p className="text-[15px] font-semibold text-[#0F1B2D]">
                 Necesita tu atención
               </p>
+              {puede("/planeacion") && (
               <Link
                 to="/planeacion"
                 className="text-[12px] font-semibold text-[#E37439] hover:underline"
               >
                 Ver todas en planeación →
               </Link>
+              )}
             </div>
             {top5.length === 0 ? (
               <EmptyReport

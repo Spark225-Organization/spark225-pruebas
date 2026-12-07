@@ -150,11 +150,24 @@ export function Tour() {
   const vh = window.innerHeight;
   let estiloTarjeta: React.CSSProperties;
   if (caja) {
+    const ALTO = 230; // alto aproximado de la tarjeta
     const abajo = caja.top + caja.height + M + 12;
-    const cabeAbajo = abajo + 220 < vh;
-    const top = cabeAbajo ? abajo : Math.max(12, caja.top - M - 12 - 220);
-    const left = Math.min(Math.max(12, caja.left), vw - anchoTarjeta - 12);
-    estiloTarjeta = { top, left, width: anchoTarjeta };
+    const arriba = caja.top - M - 12 - ALTO;
+    const derecha = caja.left + caja.width + M + 12;
+    const izquierda = caja.left - M - 12 - anchoTarjeta;
+    const topLado = Math.min(Math.max(12, caja.top), vh - ALTO - 12);
+    if (abajo + ALTO < vh) {
+      estiloTarjeta = { top: abajo, left: Math.min(Math.max(12, caja.left), vw - anchoTarjeta - 12), width: anchoTarjeta };
+    } else if (arriba > 12) {
+      estiloTarjeta = { top: arriba, left: Math.min(Math.max(12, caja.left), vw - anchoTarjeta - 12), width: anchoTarjeta };
+    } else if (derecha + anchoTarjeta < vw - 12) {
+      // Elementos altos (el menú): la tarjeta va a un lado.
+      estiloTarjeta = { top: topLado, left: derecha, width: anchoTarjeta };
+    } else if (izquierda > 12) {
+      estiloTarjeta = { top: topLado, left: izquierda, width: anchoTarjeta };
+    } else {
+      estiloTarjeta = { bottom: 16, left: "50%", width: Math.min(anchoTarjeta, vw - 24), transform: "translateX(-50%)" };
+    }
   } else {
     estiloTarjeta = { top: "50%", left: "50%", width: Math.min(420, vw - 24), transform: "translate(-50%, -50%)" };
   }

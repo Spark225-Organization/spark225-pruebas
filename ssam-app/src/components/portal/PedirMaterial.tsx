@@ -98,7 +98,7 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
                     {inds.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
                   </select>
                 </Etq>
-                <Etq t="Fecha requerida"><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} min={new Date().toISOString().slice(0, 10)} className={campo} /></Etq>
+                <Etq t="Fecha requerida"><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} className={campo} /></Etq>
               </div>
               <Etq t="Brief">
                 <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={4} placeholder="Objetivo, a quién va dirigido, mensaje principal y lo que no debe faltar." className="w-full rounded-xl border border-[#E3E6EA] p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
@@ -122,7 +122,8 @@ export function PedirMaterial({ onCerrar }: { onCerrar: () => void }) {
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 px-6 pb-6 pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-6 pb-6 pt-4">
+          {!listo && <p className="mr-auto text-xs text-[#7A8590]">Complete tipo, nombre, fecha requerida y un brief de al menos 10 caracteres.</p>}
           <button type="button" onClick={onCerrar} className="h-11 rounded-xl px-4 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Cancelar</button>
           <button type="button" onClick={enviar} disabled={!listo || enviando} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#E37439] px-5 text-sm font-semibold text-white transition-transform hover:bg-[#C45B24] active:scale-[0.97] disabled:opacity-40">
             {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Enviar solicitud

@@ -23,6 +23,7 @@ import {
   type AgruparPor,
 } from "@/components/report/MgmtCharts";
 import { SectionTitle, CompactChip } from "@/components/MgmtSubcomponents";
+import { usePuedeIr } from "@/lib/rutaPermitida";
 import { MgmtPlanning } from "@/components/MgmtPlanning";
 import { searchFolioEverywhere, isDelivered } from "@/lib/mgmtSearch";
 import {
@@ -79,6 +80,7 @@ export const ManagementDashboard = () => {
     [data, filters],
   );
 
+  const puede = usePuedeIr();
   const kpis = useMemo(
     () => computeKpis(aprobadosPeriodo, aprobadosPrevio),
     [aprobadosPeriodo, aprobadosPrevio],
@@ -366,7 +368,7 @@ export const ManagementDashboard = () => {
         </div>
 
         <div className="mt-4">
-          {salud.enRiesgo > 0 ? (
+          {salud.enRiesgo > 0 && puede("/riesgo") ? (
             <Link
               to="/riesgo"
               className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#E37439] hover:underline"

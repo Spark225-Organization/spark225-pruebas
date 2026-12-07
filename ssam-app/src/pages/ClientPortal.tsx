@@ -191,7 +191,7 @@ const ClientPortal = () => {
       mios
         .filter((m) => momento(m) !== "entregado")
         .map((m) => ({ m, f: cuandoLlega(m, pronostico[m.id]) }))
-        .filter((x) => x.f)
+        .filter((x) => x.f && x.f.slice(0, 10) >= new Date().toISOString().slice(0, 10))
         .sort((a, b) => a.f!.localeCompare(b.f!))
         .slice(0, 5),
     [mios, pronostico],
@@ -326,11 +326,12 @@ const ClientPortal = () => {
                 client_name: r.product_name ?? null,
                 status: r.etapa,
                 fecha_inicio: r.fecha_inicio,
-                fecha_fin: r.fecha_fin,
+                // La etapa en curso llega sin fin: se dibuja hasta hoy.
+                fecha_fin: r.fecha_fin ?? new Date().toISOString().slice(0, 10),
                 dias: r.dias ?? 0,
                 dias_en_cola: 0,
                 dias_trabajo: r.dias ?? 0,
-                en_curso: false,
+                en_curso: !r.fecha_fin,
                 depende_de: null,
               }))}
               fechaComprometidaMap={Object.fromEntries(timeline.filter((r) => r.fecha_comprometida).map((r) => [r.material_id, r.fecha_comprometida]))}
@@ -360,9 +361,6 @@ const ClientPortal = () => {
                     <TableHead>Producto</TableHead>
                     <TableHead>
                       Indicaciones médicas
-                      <span className="ml-1.5 whitespace-nowrap rounded-full bg-[#F5C245]/25 px-1.5 py-0.5 text-[10px] font-semibold text-[#8A6200]" title={INDICACIONES_PENDIENTE}>
-                        en actualización
-                      </span>
                     </TableHead>
                     <TableHead className="text-right">Materiales</TableHead>
                     <TableHead className="text-right">Por revisar</TableHead>
@@ -670,7 +668,7 @@ function PanoramaCliente({ materiales, pronostico, ind }: { materiales: Material
     const f = cuandoLlega(m, pronostico[m.id]);
     if (!f) continue;
     const t = new Date(f).getTime();
-    if (t > ventana) continue;
+    if (t < hoy - 86400000 || t > ventana) continue;
     planeadas += 1;
     if (m.fecha_requerida_cliente && t > new Date(m.fecha_requerida_cliente).getTime() + 86400000) tarde += 1;
     else aTiempo += 1;
@@ -846,7 +844,7 @@ function Tablero({ materiales, abrir }: { materiales: Material[]; abrir: (id: st
               <span className="text-xs tabular-nums text-[#7A8590]">{items.length}</span>
             </div>
             <div className="flex flex-col gap-2">
-              {items.length === 0 && <p className="px-1.5 py-4 text-center text-[11px] text-[#9AA4B2]">Nada aquí</p>}
+              {items.length === 0 && <p className="px-1.5 py-4 text-center text-[11px] text-[#9AA4B2]">Sin materiales</p>}
               {items.map((m, i) => {
                 const sem = semaforo(m);
                 return (

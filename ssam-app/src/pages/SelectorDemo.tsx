@@ -32,7 +32,7 @@ const opciones = [
     rol: "client" as const,
     icono: Building2,
     titulo: "Entrar como cliente",
-    texto: "Lo que ve un laboratorio en su portal: revisa, marca correcciones sobre la pieza y aprueba o rechaza. Elige el laboratorio:",
+    texto: "Lo que ve un laboratorio en su portal: revisa, marca correcciones sobre la pieza y aprueba o rechaza. Elija el laboratorio:",
   },
 ];
 
@@ -48,7 +48,7 @@ const SelectorDemo = () => (
               Sistema de Aprobación de Materiales
             </h1>
             <p className="mt-2 max-w-xl text-sm text-[#4E5964]">
-              Versión de prueba con datos ficticios. Elige cómo quieres verlo; puedes cambiar de rol cuando quieras.
+              Versión de prueba con datos ficticios. Elija cómo desea verlo; puede cambiar de rol en cualquier momento.
             </p>
           </div>
         </div>
@@ -107,7 +107,7 @@ const SelectorDemo = () => (
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8894A0]">
-          <span>Los cambios que hagas se guardan solo en este navegador.</span>
+          <span>Los cambios que realice se guardan solo en este navegador.</span>
           <button
             type="button"
             onClick={() => {

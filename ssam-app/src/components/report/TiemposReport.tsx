@@ -339,7 +339,7 @@ export function TiemposReport({
                             <span className="text-[#0E1E2A]">{etiquetaEtapa(m.etapa)}</span>
                             <span className="ml-1 tabular-nums text-muted-foreground">({r1(m.diasEtapa)} d)</span>
                             {m.enCurso === m.etapa && (
-                              <Badge className="ml-1.5 border border-[#E37439]/25 bg-[#E37439]/12 text-[10px] text-[#E37439]">ahí sigue</Badge>
+                              <Badge className="ml-1.5 border border-[#E37439]/25 bg-[#E37439]/12 text-[10px] text-[#E37439]">en curso</Badge>
                             )}
                           </td>
                         </tr>

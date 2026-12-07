@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { usePuedeIr } from "@/lib/rutaPermitida";
 import { cn } from "@/lib/utils";
 
 export function SectionTitle({
@@ -51,5 +52,6 @@ export function CompactChip({
       </div>
     </div>
   );
-  return to ? <Link to={to}>{inner}</Link> : inner;
+  const puede = usePuedeIr();
+  return to && puede(to) ? <Link to={to}>{inner}</Link> : inner;
 }

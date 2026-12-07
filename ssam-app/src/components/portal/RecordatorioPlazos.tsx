@@ -30,7 +30,7 @@ export function RecordatorioPlazos({ materiales, abrir }: { materiales: Material
     } catch {
       /* nada */
     }
-    toast(vencidos ? `Tienes ${vencidos} ${vencidos === 1 ? "revisión vencida" : "revisiones vencidas"}.` : "Tiene revisiones por vencer.", { icon: "⏰" });
+    toast(vencidos ? `Tiene ${vencidos} ${vencidos === 1 ? "revisión vencida" : "revisiones vencidas"}.` : "Tiene revisiones por vencer.", { icon: "⏰" });
   }, [urgentes.length, vencidos]);
 
   if (!urgentes.length) return null;

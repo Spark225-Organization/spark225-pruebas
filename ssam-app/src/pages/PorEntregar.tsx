@@ -124,7 +124,7 @@ export default function PorEntregar() {
             <>
               {vencidos > 0 && <span className="font-semibold text-[#B23A3A]">{vencidos} {vencidos === 1 ? "vencido" : "vencidos"} · </span>}
               {semana > 0 && <span className="font-semibold text-foreground">{semana} esta semana · </span>}
-              {meToca.length} contigo
+              {meToca.length} {todoEquipo ? "en el equipo" : "contigo"}
             </>
           ) : (
             "Nada pendiente de tu lado."
@@ -270,7 +270,16 @@ function TableroSemanal({
   onDone: () => void;
 }) {
   const [entregando, setEntregando] = useState<string | null>(null);
+  // Entregar pide un segundo clic («¿Confirmar entrega?») para no hacerlo por error.
+  const [confirmar, setConfirmar] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirmar) return;
+    const t = window.setTimeout(() => setConfirmar(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmar]);
   const entregar = async (m: Material) => {
+    if (confirmar !== m.id) return setConfirmar(m.id);
+    setConfirmar(null);
     setEntregando(m.id);
     const r = await mutateChangeStatus(m.id, "implementado");
     setEntregando(null);
@@ -319,8 +328,8 @@ function TableroSemanal({
                     {puedeSubir && (
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         {listoParaEntregar ? (
-                          <button type="button" disabled={entregando === m.id} onClick={() => entregar(m)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2E9E5B] px-3 text-xs font-bold text-white hover:bg-[#238048] disabled:opacity-50">
-                            <PackageCheck className="h-3.5 w-3.5" /> Entregar
+                          <button type="button" disabled={entregando === m.id} onClick={() => entregar(m)} className={cn("inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold text-white disabled:opacity-50", confirmar === m.id ? "bg-[#1E7D47] ring-2 ring-[#2E9E5B]/40" : "bg-[#2E9E5B] hover:bg-[#238048]")}>
+                            <PackageCheck className="h-3.5 w-3.5" /> {confirmar === m.id ? "¿Confirmar entrega?" : "Entregar"}
                           </button>
                         ) : (
                           <>

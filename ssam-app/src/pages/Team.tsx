@@ -38,9 +38,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { TeamMember } from "@/lib/api-types";
 import { useOperacion, isEntityActive } from "@/data/operacion";
-import { ROLE_LABELS } from "@/lib/auth";
+import { ROLE_LABELS, useAuth } from "@/lib/auth";
+import { useNavigate } from "react-router-dom";
 
 const Team = () => {
+  const navigate = useNavigate();
+  const { user, can } = useAuth();
+  const tienePoder = !!user?.poderes?.includes("administrador");
+  const puedeGestionar = tienePoder || can("roles");
   const data = useOperacion();
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -152,6 +157,7 @@ const Team = () => {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
+                        {puedeGestionar && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
@@ -163,18 +169,13 @@ const Team = () => {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem className="gap-2">
-                              <Edit2 className="h-4 w-4" /> Editar Perfil
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2">
-                              <Shield className="h-4 w-4" /> Gestionar Permisos
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="gap-2 text-destructive">
-                              <Trash2 className="h-4 w-4" /> Desactivar Cuenta
+                            {/* Altas, cambios y bajas de personas viven en Administración › Personas y accesos. */}
+                            <DropdownMenuItem className="gap-2" onClick={() => navigate(tienePoder ? "/admin" : "/roles")}>
+                              <Shield className="h-4 w-4" /> {tienePoder ? "Personas y accesos" : "Roles y permisos"}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

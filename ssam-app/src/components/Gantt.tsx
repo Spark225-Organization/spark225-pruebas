@@ -109,20 +109,29 @@ export const Gantt = ({
 
   const span = maxTs - minTs || DAY;
   const pct = (ts: number) => ((ts - minTs) / span) * 100;
+  // «Semanas»: una marca por lunes y la línea se ensancha para leerse; «Meses»: una por mes.
   const monthTicks = useMemo(() => {
     const out: { ts: number; label: string }[] = [];
     const d = new Date(minTs);
-    d.setDate(1);
     d.setHours(0, 0, 0, 0);
+    if (zoom === "weeks") {
+      d.setDate(d.getDate() + ((8 - d.getDay()) % 7));
+      while (d.getTime() <= maxTs) {
+        out.push({ ts: d.getTime(), label: d.toLocaleDateString("es-MX", { day: "numeric", month: "short" }) });
+        d.setDate(d.getDate() + 7);
+      }
+      return out;
+    }
+    d.setDate(1);
     while (d.getTime() <= maxTs) {
-      out.push({
+      if (d.getTime() >= minTs) out.push({
         ts: d.getTime(),
-        label: d.toLocaleDateString("es-ES", {
+        label: d.toLocaleDateString("es-MX", {
           month: "short",
           year: "2-digit",
         }),
       });
-      d.setMonth(d.getMonth() + (zoom === "weeks" ? 1 : 2));
+      d.setMonth(d.getMonth() + 1);
     }
     return out;
   }, [minTs, maxTs, zoom]);
@@ -161,9 +170,12 @@ export const Gantt = ({
       </div>
       </div>
       <div className="overflow-x-auto rounded-[12px] border border-[#DBDBDB] bg-white">
-        <div className="min-w-[760px]" style={{ minHeight: height }}>
+        <div style={{ minHeight: height, minWidth: zoom === "weeks" ? Math.max(760, 180 + monthTicks.length * 64) : 760 }}>
           {/* Timeline header */}
-          <div className="relative h-7 border-b border-[#DBDBDB] bg-[#F8F9FA]/60">
+          <div className="flex h-7 border-b border-[#DBDBDB] bg-[#F8F9FA]/60">
+          {/* Misma columna de nombres que las filas, para que las marcas caigan sobre las barras. */}
+          <div className="w-[180px] shrink-0 border-r border-[#DBDBDB]" />
+          <div className="relative flex-1 overflow-hidden">
             {monthTicks.map((t) => (
               <div
                 key={t.ts}
@@ -179,6 +191,7 @@ export const Gantt = ({
                 style={{ left: `${pct(todayTs)}%` }}
               />
             )}
+          </div>
           </div>
 
           {/* Rows */}

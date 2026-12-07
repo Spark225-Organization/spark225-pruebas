@@ -59,9 +59,11 @@ import {
   isClienteActivo,
 } from "@/data/operacion";
 import { useAuth } from "@/lib/auth";
+import { useNavigate } from "react-router-dom";
 
 const Clients = () => {
   const { can } = useAuth();
+  const navigate = useNavigate();
   const data = useOperacion();
   const [searchTerm, setSearchTerm] = useState("");
   const [editTarget, setEditTarget] = useState<Client | null>(null);
@@ -86,10 +88,6 @@ const Clients = () => {
             Administra las entidades corporativas y sus etiquetas de aprobación.
           </p>
         </div>
-        <Button className="gap-2 bg-[#E37439] hover:bg-[#C45B24] text-white shadow-soft">
-          <Plus className="h-4 w-4" />
-          Registrar Cliente
-        </Button>
       </div>
 
       <Card className="border-none shadow-sm">
@@ -215,8 +213,8 @@ const Clients = () => {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
                             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                            <DropdownMenuItem className="gap-2">
-                              <ExternalLink className="h-4 w-4" /> Ver Detalles
+                            <DropdownMenuItem className="gap-2" onClick={() => navigate(`/materials?cliente=${client.id}`)}>
+                              <ExternalLink className="h-4 w-4" /> Ver materiales
                             </DropdownMenuItem>
                             {can("clients") && (
                               <DropdownMenuItem
@@ -227,13 +225,6 @@ const Clients = () => {
                                 etiquetas
                               </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem className="gap-2">
-                              <Edit2 className="h-4 w-4" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="gap-2 text-destructive">
-                              <Trash2 className="h-4 w-4" /> Eliminar
-                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>

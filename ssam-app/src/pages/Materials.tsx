@@ -47,6 +47,9 @@ const Materials = () => {
   const filtered = data.materials.filter(
     (m) =>
       (!filters.hideDemo || !data.demoIds.has(m.id)) &&
+      // «Ver materiales» desde Clientes o Productos llega con ?cliente= o ?producto=.
+      (!filters.clientId || m.client_id === filters.clientId) &&
+      (!filters.productId || m.product_id === filters.productId) &&
       (m.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (m.client_name ?? "")
           .toLowerCase()

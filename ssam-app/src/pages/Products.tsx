@@ -11,6 +11,7 @@ import {
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -37,6 +38,7 @@ import { useOperacion, isEntityActive } from "@/data/operacion";
 
 const Products = () => {
   const data = useOperacion();
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
 
   const products = data.products;
@@ -188,16 +190,8 @@ const Products = () => {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem className="gap-2">
-                              <ExternalLink className="h-4 w-4" /> Ver
-                              Materiales
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2">
-                              <Edit2 className="h-4 w-4" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="gap-2 text-destructive">
-                              <Trash2 className="h-4 w-4" /> Eliminar
+                            <DropdownMenuItem className="gap-2" onClick={() => navigate(`/materials?producto=${product.id}`)}>
+                              <ExternalLink className="h-4 w-4" /> Ver materiales
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>

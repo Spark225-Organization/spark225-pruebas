@@ -306,13 +306,8 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
     setEnviando(true);
     try {
       // 1. Evidencia: se sube al material como archivos de «Cambios del cliente».
-      const subidos: string[] = [];
-      for (const a of adjuntos) {
-        // Prefijo para distinguir la evidencia del cliente de la pieza que se revisa.
-        const f = new File([a.file], `Cambio_cliente_${a.file.name}`, { type: a.file.type });
-        await StorageService.upload({ file: f, materialId: material.id, stage: "cambios_cliente", uploadedBy: user.id, uploadedByName: user.name });
-        subidos.push(f.name);
-      }
+      // Mismo nombre que al aprobar: las marcas del corrector quedan como «Correcciones_…».
+      const subidos = adjuntos.length ? await subirEvidencia(material, adjuntos.map((a) => a.file), user) : [];
       const categoria = MOTIVOS_RECHAZO.find((x) => x.id === motivo)?.nombre ?? motivo;
       const cuerpo = [
         `Rechazado · ${categoria}${vigente ? ` · ${vigente.name} v${vigente.version}` : ""}:`,
@@ -428,6 +423,7 @@ function Rechazar({ material, vigente, inicial, onCerrar, onDone }: { material: 
           nombre={vigente.name}
           version={vigente.version}
           esPdf={esPdfArchivo(vigente)}
+          soloAgregar
           onCerrar={() => setCorrigiendo(false)}
           onTerminar={(r) => {
             setCorrigiendo(false);

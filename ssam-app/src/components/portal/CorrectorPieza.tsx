@@ -168,7 +168,10 @@ export function CorrectorPieza({
   esPdf,
   onCerrar,
   onTerminar,
+  soloAgregar = false,
 }: {
+  /** Abierto desde un rechazo: solo agrega las correcciones, sin «Aprobar». */
+  soloAgregar?: boolean;
   src: string;
   nombre: string;
   version?: number | null;
@@ -572,11 +575,13 @@ export function CorrectorPieza({
               {totalMarcas === 0 ? "Agregue al menos una nota o marca para continuar." : notasSinTexto ? `${notasSinTexto} ${notasSinTexto === 1 ? "nota sin texto" : "notas sin texto"}; no se incluirán en la lista.` : "Las páginas marcadas se adjuntarán como imagen."}
             </p>
             <button type="button" onClick={() => terminar("rechazar")} disabled={!totalMarcas || !!exportando} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D64545] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#B23A3A] disabled:opacity-40">
-              {exportando === "rechazar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} Rechazar con estas correcciones
+              {exportando === "rechazar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} {soloAgregar ? "Agregar al rechazo" : "Rechazar con estas correcciones"}
             </button>
+            {!soloAgregar && (
             <button type="button" onClick={() => terminar("aprobar")} disabled={!totalMarcas || !!exportando} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#2E9E5B]/40 bg-white px-3 py-2 text-sm font-semibold text-[#1E7D47] hover:bg-[#F2FBF6] disabled:opacity-40">
               {exportando === "aprobar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprobar con comentarios
             </button>
+            )}
           </div>
         </aside>
       </div>

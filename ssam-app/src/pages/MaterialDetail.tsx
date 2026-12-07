@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 
 const MaterialDetail = () => {
+  const navigate = useNavigate();
   const { id } = useParams();
   const { can, user } = useAuth();
   const data = useOperacion();
@@ -159,12 +160,12 @@ const MaterialDetail = () => {
           <Button
             variant="ghost"
             size="icon"
-            asChild
             className="rounded-full shrink-0"
+            aria-label="Volver"
+            // Regresa a donde venía (Mis clientes, Por entregar, Materiales…); si se abrió directo, a Materiales.
+            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/materials"))}
           >
-            <Link to="/materials">
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
+            <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">

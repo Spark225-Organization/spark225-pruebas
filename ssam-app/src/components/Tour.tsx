@@ -94,7 +94,16 @@ export function Tour() {
       /* nada */
     }
     if (visto) return;
-    const t = window.setTimeout(preparar, 1200);
+    // Espera a que no haya otra ventana abierta (ficha, solicitud…): nunca se pone encima.
+    let t = 0;
+    const intentar = () => {
+      if (document.querySelector('[role="dialog"]:not([data-ssam-tour]), [aria-modal="true"]:not([data-ssam-tour])')) {
+        t = window.setTimeout(intentar, 1500);
+        return;
+      }
+      preparar();
+    };
+    t = window.setTimeout(intentar, 1200);
     return () => window.clearTimeout(t);
   }, [user, enInicio, preparar]);
 
@@ -139,13 +148,16 @@ export function Tour() {
 
   useEffect(() => {
     if (!abierto) return;
+    // En captura y sin propagarse: Escape cierra solo el recorrido, no la ficha de abajo.
     const tecla = (e: KeyboardEvent) => {
+      if (!["Escape", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
+      e.stopPropagation();
       if (e.key === "Escape") cerrar();
       if (e.key === "ArrowRight") setI((x) => Math.min(x + 1, pasos.length - 1));
       if (e.key === "ArrowLeft") setI((x) => Math.max(x - 1, 0));
     };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
+    window.addEventListener("keydown", tecla, true);
+    return () => window.removeEventListener("keydown", tecla, true);
   }, [abierto, cerrar, pasos.length]);
 
   if (!abierto || !paso) return null;
@@ -180,7 +192,7 @@ export function Tour() {
   }
 
   return (
-    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label={`Recorrido: ${paso.titulo}`}>
+    <div className="fixed inset-0 z-[100]" data-ssam-tour role="dialog" aria-modal="true" aria-label={`Recorrido: ${paso.titulo}`}>
       {caja ? (
         <div
           className="pointer-events-none fixed rounded-xl ring-2 ring-[#E37439] transition-all duration-200"

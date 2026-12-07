@@ -121,6 +121,7 @@ export const Sidebar = () => {
 
   return (
     <aside
+      data-tour="menu-interno"
       aria-label="Navegación principal"
       className="hidden h-screen w-64 flex-col md:flex text-white shrink-0 border-r border-white/10 select-none"
       style={{ backgroundColor: t.menuFondo }}
@@ -228,7 +229,7 @@ export const Sidebar = () => {
       {user && (
         <div className="border-t border-white/10 p-3.5 bg-black/20">
           {/* Poderes (aparte del rol): solo aparecen si la persona los tiene */}
-          <div className="mb-2 empty:hidden"><Interruptores /></div>
+          <div className="mb-2 empty:hidden" data-tour="poderes"><Interruptores /></div>
           <div className="flex items-center gap-3 rounded-[8px] bg-white/5 p-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E37439] font-bold text-white text-xs">
               {user.avatar}

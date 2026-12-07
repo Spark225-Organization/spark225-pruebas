@@ -239,7 +239,7 @@ const ClientPortal = () => {
   const tarjetaMateriales = (
     <>
       {/* Materiales: tarjeta con búsqueda, filtros y tabla, como el administrador */}
-      <Card id="materiales" className="scroll-mt-6 border-none shadow-sm">
+      <Card id="materiales" data-tour="materiales" className="scroll-mt-6 border-none shadow-sm">
         <CardHeader className="space-y-3 pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-3">
@@ -445,7 +445,7 @@ const ClientPortal = () => {
   );
 
   const botonPedir = (
-    <button type="button" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
+    <button type="button" data-tour="pedir" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
       <Plus className="h-4 w-4" /> {tx("portal.pedir")}
     </button>
   );
@@ -528,7 +528,7 @@ const ClientPortal = () => {
             <>
       {/* Lo que espera su revisión (lo único que depende del cliente) */}
       {porRevisar.length > 0 && (
-        <section aria-label="Pendientes de su revisión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section data-tour="por-revisar" aria-label="Pendientes de su revisión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {porRevisar.map((m, i) => {
             const plazo = estadoPlazo(m);
             return (
@@ -578,7 +578,7 @@ const ClientPortal = () => {
           etapas: (
             <>
       {/* Etapas en orden cronológico; cada una filtra la tabla */}
-      <section aria-label="Materiales por etapa">
+      <section data-tour="etapas" aria-label="Materiales por etapa">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {MOMENTOS.map((x, i) => {
             const valor = mios.filter((m) => momento(m) === x.id).length;
@@ -688,7 +688,7 @@ function PanoramaCliente({ materiales, pronostico, ind }: { materiales: Material
     </div>
   );
   return (
-    <section aria-label="Panorama de su portafolio" className="rounded-2xl bg-[#0F1B2D] px-5 py-5 text-white">
+    <section data-tour="panorama" aria-label="Panorama de su portafolio" className="rounded-2xl bg-[#0F1B2D] px-5 py-5 text-white">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-bold">Panorama de su portafolio</h2>
         <p className="text-[11px] text-white/60">Próximas 8 semanas</p>

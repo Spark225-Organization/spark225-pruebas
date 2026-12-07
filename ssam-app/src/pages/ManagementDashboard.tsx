@@ -234,7 +234,7 @@ export const ManagementDashboard = () => {
         <MgmtHeader search={search} onSearch={setSearch} />
 
         {/* Banda resumen */}
-        <div className="mb-4 rounded-[14px] bg-[#0F1B2D] px-5 py-4 text-[13px] text-white/90">
+        <div data-tour="panorama-interno" className="mb-4 rounded-[14px] bg-[#0F1B2D] px-5 py-4 text-[13px] text-white/90">
           <span className="font-semibold text-white">{salud.activos}</span>{" "}
           materiales activos (no terminales). Próximas 8 semanas:{" "}
           <span className="font-semibold text-white">{banda.planeadas}</span> de
@@ -260,7 +260,7 @@ export const ManagementDashboard = () => {
         </div>
 
         <SectionTitle title="¿Cumplimos al cliente?" />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div data-tour="kpis" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <MgmtKpiCard
             label="A tiempo vs fecha que necesita el cliente"
             value={kpis.reqTotal === 0 ? "—" : kpis.reqPct}

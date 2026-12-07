@@ -68,7 +68,7 @@ export function ContactoFlotante() {
   const correo = `mailto:${correoSpark()}?subject=${encodeURIComponent(`Portal de materiales · ${tipo}${material ? ` · ${material}` : ""}`)}&body=${encodeURIComponent(cuerpo)}`;
 
   return (
-    <div ref={panel} className="fixed bottom-5 right-5 z-[55] flex flex-col items-end gap-3">
+    <div ref={panel} data-tour="contacto" className="fixed bottom-5 right-5 z-[55] flex flex-col items-end gap-3">
       {abierto && (
         <div role="dialog" aria-label="Contactar a Spark225" className="ssam-ficha w-[min(340px,calc(100vw-2.5rem))] overflow-hidden rounded-2xl border border-[#E3E6EA] bg-white shadow-2xl">
           <div className="flex items-start justify-between gap-2 bg-[#0E1E2A] px-4 py-3 text-white">

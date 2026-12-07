@@ -20,6 +20,7 @@ import { FranjaAnuncio } from "./poderes/Avisos";
 import { enlacesCliente, marcaDe, paginasPropias } from "@/lib/configBase";
 import { Link, NavLink, useSearchParams } from "react-router-dom";
 import { ClienteMarca } from "./ClienteMarca";
+import { Tour, BotonRecorrido } from "./Tour";
 import { useOperacion } from "@/data/operacion";
 import { materialesDelCliente, seccionCliente } from "@/lib/portalModelo";
 import { LayoutDashboard, FolderOpen, Columns3, CalendarRange, PackageCheck, BarChart3, ExternalLink, FileText } from "lucide-react";
@@ -60,12 +61,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         <header className="sticky top-0 z-30 border-b border-[#E3E6EA] bg-white/90 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
             {/* Identidad: Spark225 y el laboratorio activo (logotipo y nombre), en todas las pantallas del portal. */}
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3" data-tour="cliente-marca">
               <Marca tono="oscuro" ancho={96} />
               <span className="h-8 w-px shrink-0 bg-[#E3E6EA]" aria-hidden="true" />
               <ClienteMarca clientId={user.clientId} />
             </div>
             <div className="flex items-center gap-3">
+              <BotonRecorrido />
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold leading-tight text-[#0E1E2A]">{user.name}</p>
                 <p className="text-[11px] text-[#7A8590]">Portal de materiales</p>
@@ -96,6 +98,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           <main className="min-w-0 flex-1 py-6 lg:py-8"><Suspense fallback={<Cargando />}>{children}</Suspense></main>
         </div>
         <ContactoFlotante />
+        <Tour />
       </div>
     );
   }
@@ -110,7 +113,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         {/* Top Header: Clean white background, 1px border #DBDBDB */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#DBDBDB] bg-white px-4 gap-3 md:px-6 md:gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <div className="w-full max-w-md">
+            <div className="w-full max-w-md" data-tour="buscador">
               <BuscadorGlobal />
             </div>
             {clienteActivo && <ClienteMarca clientId={clienteActivo} className="hidden border-l border-[#DBDBDB] pl-4 lg:flex" />}
@@ -128,6 +131,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             <div className="hidden md:block">
               <RealtimeIndicator />
             </div>
+
+            <BotonRecorrido />
 
             <ThemeToggle />
 
@@ -163,6 +168,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         </main>
       </div>
       <BarraCelular />
+      <Tour />
     </div>
   );
 };
@@ -191,7 +197,7 @@ function MenuCliente({ paginas, enlaces }: { paginas: { slug: string; titulo: st
       isActive ? "bg-white text-[#0E1E2A] shadow-sm ring-1 ring-[#E3E6EA] font-semibold" : "text-[#4E5964] hover:bg-white/70 hover:text-[#0E1E2A]",
     );
   return (
-    <aside aria-label="Navegación del portal" className="sticky top-16 hidden h-[calc(100vh-4rem)] w-56 shrink-0 overflow-y-auto py-6 md:block">
+    <aside data-tour="menu-cliente" aria-label="Navegación del portal" className="sticky top-16 hidden h-[calc(100vh-4rem)] w-56 shrink-0 overflow-y-auto py-6 md:block">
       <nav className="space-y-1">
         {SECCIONES_CLIENTE.map((x) => (
           <NavLink key={x.href} to={x.href} end={x.href === "/portal"} className={clase}>

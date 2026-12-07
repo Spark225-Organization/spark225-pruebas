@@ -3,9 +3,9 @@
 // y la minuta vuelve a abrirse para seguir. Rechazar se guarda al momento (se puede deshacer).
 // «Ya terminé» saca la minuta de tu lista; se archiva sola cuando nadie tiene nada abierto.
 import { html } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612041830';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612061900';
 import { revisorDe, organizadorDe, minutaPrivada, esAdmin, acuerdoAbierto, acuerdoEsMio, puedeDecidir, misAcuerdosAbiertos, cerradaPara,
-  borradorDeAcuerdo, rechazarAcuerdo, cerrarMinutaPara, reabrirMinuta, minutaDuplicada } from './store.js?v=202612041830';
+  borradorDeAcuerdo, rechazarAcuerdo, cerrarMinutaPara, reabrirMinuta, minutaDuplicada } from './store.js?v=202612061900';
 
 export function RevisionMinuta({ id, ctx, cerrar }) {
   const { db, yo } = ctx;
@@ -60,7 +60,7 @@ export function RevisionMinuta({ id, ctx, cerrar }) {
     </header>
     ${m.resumen && html`<p class="rm-res">${m.resumen}</p>`}
     ${mios.length > 0 && html`<h3 class="rm-sec">Tuyos <small>${abiertosMios ? `${abiertosMios} por decidir` : 'todo decidido'}</small></h3><ol class="rm-lista">${mios.map(fila)}</ol>`}
-    ${otros.length > 0 && html`<h3 class="rm-sec">${mios.length ? 'De los demás' : 'Acuerdos'} <small>${admin ? 'como administrador puedes decidirlos' : 'cada quien decide los suyos'}</small></h3><ol class="rm-lista">${otros.map(fila)}</ol>`}
+    ${otros.length > 0 && html`<h3 class="rm-sec">${mios.length ? 'De los demás' : 'Acuerdos'} <small>cada quien decide los suyos</small></h3><ol class="rm-lista">${otros.map(fila)}</ol>`}
     ${acuerdos.length === 0 && html`<p class="pt-vacio">Esta minuta no trae acuerdos.</p>`}
     <footer class="rm-pie">
       ${m.origen && html`<a href=${m.origen} target="_blank" rel="noopener">${I('correo')}Abrir las notas</a>`}

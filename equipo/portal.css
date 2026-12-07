@@ -1129,3 +1129,9 @@ button.ind { font: inherit; color: inherit; text-align: left; cursor: pointer; p
 .op-todas { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-right: auto; }
 .op-hh-lista { overflow: auto; min-height: 0; }
 @media (max-width: 860px) { .op-ind { grid-template-columns: 1fr 1fr; } .op-dos { grid-template-columns: 1fr; } }
+
+/* Renombrar proyecto (6 dic) */
+.pr-lapiz { vertical-align: middle; opacity: .55; }
+.pr-lapiz:hover, .pr-lapiz:focus-visible { opacity: 1; }
+.pr-renombrar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.pr-renombrar .control { font-size: 1.25rem; font-weight: 600; min-width: min(420px, 100%); flex: 1; }

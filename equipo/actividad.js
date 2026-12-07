@@ -1,11 +1,11 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612041830';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612041830';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612041830';
-import { colaborador } from './nube.js?v=202612041830';
-import { LoQueNecesita } from './necesita.js?v=202612041830';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612041830';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612061900';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612061900';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612061900';
+import { colaborador } from './nube.js?v=202612061900';
+import { LoQueNecesita } from './necesita.js?v=202612061900';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612061900';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -27,6 +27,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
 
   useEffect(() => { if (esNueva) titulo.current?.focus(); }, []);
   const set = (k, v) => { setB((x) => ({ ...x, [k]: v })); setErrores((e) => ({ ...e, [k]: null })); };
+  // Elegir una fecha (aunque sea la misma que traía de relleno) le quita el «Sin fecha» (WhatsApp de Carlos, 4 dic).
+  const ponerFecha = (f) => { setB((x) => ({ ...x, fecha: f || x.fecha, sinFecha: f ? false : x.sinFecha })); setErrores((e) => ({ ...e, fecha: null })); };
   const sucio = JSON.stringify(b) !== JSON.stringify(original);
   const intentarCerrar = () => (sucio ? setDescartar(true) : cerrar());
 
@@ -104,7 +106,6 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
       const r = reprogramar(b.id, fecha, m, yo);
       toast(r.pendiente ? 'Enviado a aprobación de tu manager' : 'Guardado'); cerrar();
     });
-    if (cambios.fecha) return pedirMotivo((m) => { actualizar(b.id, cambios, yo, m); toast('Guardado'); cerrar(); });
     const aAprobar = cambios.estatus === 'hecho' && requiereAprobacion(b, yo);
     actualizar(b.id, cambios, yo);
     toast(aAprobar ? `Enviada a aprobación de ${db.personas.find((p) => p.id === b.aprobador)?.corto || 'quien aprueba'}` : 'Guardado'); cerrar();
@@ -157,8 +158,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
         <div class="fila-ico" title="Fecha">
           ${I('semana')}
           <div class="chips-scroll">
-            ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${b.fecha === f} onClick=${() => set('fecha', f)}>${etiquetaDia(f)}</button>`)}
-            <input type="date" class="control fecha-mini" value=${b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => set('fecha', e.target.value)} aria-label="Otra fecha de compromiso" />
+            ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${!b.sinFecha && b.fecha === f} onClick=${() => ponerFecha(f)}>${etiquetaDia(f)}</button>`)}
+            <input type="date" class="control fecha-mini" value=${b.sinFecha ? '' : b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => ponerFecha(e.target.value)} aria-label="Otra fecha de compromiso" />
           </div>
         </div>
         ${rangoF && html`<p class=${'fase-rango' + (fueraF ? ' fuera' : '')}>${I(fueraF ? 'alerta' : 'semana')}${fueraF || `Fase «${b.fasePlan}»: ${textoRangoFase(rangoF)}`}</p>`}

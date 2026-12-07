@@ -1,16 +1,17 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin, cuentaDe } from './store.js?v=202612041830';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin, cuentaDe, renombrarProyectoLocal } from './store.js?v=202612061900';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612041830';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612041830';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612041830';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612041830';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612041830';
-import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612041830';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612041830';
-import { MoverProyecto } from './mover-proyecto.js?v=202612041830';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612061900';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612061900';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612061900';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612061900';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612061900';
+import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612061900';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612061900';
+import { MoverProyecto } from './mover-proyecto.js?v=202612061900';
+import { colaborador } from './nube.js?v=202612061900';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -130,7 +131,23 @@ export function DetalleProyecto({ id, ctx }) {
   const p = db.proyectos.find((x) => x.id === id);
   const [pest, setPest] = useState('actividades');
   const [mover, setMover] = useState(false);
+  const [renombrar, setRenombrar] = useState(null);
+  const [renOcupado, setRenOcupado] = useState(false);
   if (!p) return html`<div class="vacio">${I('foco')}<p>Ese proyecto ya no está.</p><a class="btn" href="#/proyectos">Volver a Master Proyectos</a></div>`;
+  const guardarNombre = async () => {
+    const n = renombrar.trim(); if (!n || n === p.nombre) return setRenombrar(null);
+    setRenOcupado(true);
+    try {
+      if (p.notionId) {
+        const r = await colaborador('proyecto_renombrar', { id: p.id, nombre: n }).catch((e) => ({ ok: false, error: e.message }));
+        if (!r?.ok) return ctx.toast(r?.error || 'No se pudo cambiar en Notion.');
+      }
+      const r = renombrarProyectoLocal(p.id, n, yo);
+      if (!r.ok) return ctx.toast(r.motivo);
+      ctx.toast(p.notionId ? 'Nombre cambiado. También en Notion.' : 'Nombre cambiado');
+      setRenombrar(null);
+    } finally { setRenOcupado(false); }
+  };
   const hoy = hoyISO();
   const c = db.clientes.find((x) => x.id === p.cliente);
   const s = saludProyecto(p, hoy);
@@ -152,7 +169,11 @@ export function DetalleProyecto({ id, ctx }) {
         ${c && html`<a href=${'#/cliente/' + c.id} title=${c.nombre}><${LogoCliente} c=${c} tam="l" /></a>`}
         <div class="fc-tit">
           <span class="pp-cli">${c?.nombre || 'Sin cliente'}${programa ? html` · <a href=${'#/proyecto/' + programa.id}>${programa.nombre}</a>` : ''}</span>
-          <h1>${p.nombre}</h1>
+          ${renombrar !== null ? html`<form class="pr-renombrar" onSubmit=${(e) => { e.preventDefault(); guardarNombre(); }}>
+              <input class="control" value=${renombrar} onInput=${(e) => setRenombrar(e.target.value)} aria-label="Nombre del proyecto" autoFocus disabled=${renOcupado} />
+              <button class="btn prim chico" type="submit" disabled=${renOcupado || !renombrar.trim()}>${renOcupado ? 'Guardando…' : 'Guardar'}</button>
+              <button class="btn fantasma chico" type="button" onClick=${() => setRenombrar(null)} disabled=${renOcupado}>Cancelar</button></form>`
+            : html`<h1>${p.nombre}${!String(p.id).startsWith('g-') && (esAdmin(yo) || p.responsable === yo) && html` <button class="icon-btn chico pr-lapiz" onClick=${() => setRenombrar(p.nombre)} title="Cambiar el nombre" aria-label="Cambiar el nombre">${I('editar')}</button>`}</h1>`}
           <div class="fc-meta"><${ChipSalud} s=${s.salud} razones=${s.razones} /><span class="pp-fase">${FASE[p.fase || 'en_curso']}</span>${p.esperaCliente ? html`<span class="pp-fase ambar">Esperando cliente</span>` : null}${p.archivado || p.cancelado ? html`<span class="pp-fase ambar">${etiquetaEstado('proyecto', p)}${p.cancelado?.motivo ? ': ' + p.cancelado.motivo : ''}</span>` : null}
 </div>
         </div>

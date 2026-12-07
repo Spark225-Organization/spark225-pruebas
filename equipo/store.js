@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612041830';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612061900';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -134,7 +134,9 @@ export function mismaPersona(a, b) {
   const pa = estado.personas.find((p) => p.id === a), pb = estado.personas.find((p) => p.id === b);
   return (pa?.espejoDe && pa.espejoDe === b) || (pb?.espejoDe && pb.espejoDe === a) || false;
 }
-export function participa(a, uId) { return a.responsable === uId || a.colaboradores.includes(uId); }
+// Cuenta espejo (Carlos entra con contacto@ y su Notion es cgomez@): las dos cuentan como la misma persona (WhatsApp 4 dic:
+// «tengo muchas tareas en Notion que no están en el Portal» eran las que solo tenían su otra cuenta).
+export function participa(a, uId) { return a.responsable === uId || (a.colaboradores || []).includes(uId) || mismaPersona(a.responsable, uId) || (a.colaboradores || []).some((c) => mismaPersona(c, uId)); }
 // ---------- Lo que necesita una tarea (3 dic): tareas ligadas e insumos ----------
 // dependencias: [idTarea] (antes «dependeDe», una sola). insumos: [{ id, texto, de, externo, pidio, cuando, recibido }].
 export function dependenciasDe(a) {
@@ -200,7 +202,7 @@ function avisarRaci(a, antes, uId) {
 export const insumosPendientes = (a) => (a?.insumos || []).filter((n) => !n.recibido);
 // Lo que otros esperan de mí: tareas suyas detenidas por las mías e insumos que me piden.
 export function teEsperan(uId) {
-  const mias = new Set(estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho' && x.responsable === uId).map((x) => x.id));
+  const mias = new Set(estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho' && mismaPersona(x.responsable, uId)).map((x) => x.id));
   const tareas = estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho' && x.responsable !== uId)
     .map((x) => ({ a: x, por: dependenciasDe(x).filter((d) => mias.has(d)).map(act) })).filter((x) => x.por.length);
   const insumos = estado.actividades.filter((x) => !x.archivada && !x.borrado && x.estatus !== 'hecho')
@@ -256,7 +258,7 @@ export function validar(a, antes) {
   if (a.dependeDe && a.dependeDe === a.id) e.dependeDe = 'No puede depender de sí misma.';
   const ciclo = a.id && dependenciasDe(a).map(act).find((d) => d && creariaCiclo(a.id, d.id));
   if (ciclo) e.dependeDe = `«${ciclo.titulo}» ya espera a esta tarea; no pueden esperarse entre sí.`;
-  if (!e.fecha && a.estatus === 'hecho' && antes?.estatus !== 'hecho' && antes?.sinFecha && a.fecha === antes.fecha) e.fecha = 'Ponle fecha antes de terminarla.';
+  if (!e.fecha && a.estatus === 'hecho' && antes?.estatus !== 'hecho' && a.sinFecha) e.fecha = 'Ponle fecha antes de terminarla: elige una arriba.';
   if (!e.fecha && (!antes || antes.fecha !== a.fecha || antes.fasePlan !== a.fasePlan || !!antes.sinFecha !== !!a.sinFecha)) { const f = fueraDeFase(a); if (f) e.fecha = f; }
   return e;
 }
@@ -296,7 +298,7 @@ export function actualizar(id, cambios, uId, motivoFecha) {
   }
   const antes = { ...a };
   Object.assign(a, cambios);
-  if (cambios.fecha && a.sinFecha) delete a.sinFecha; // ya tiene fecha compromiso
+  if ((cambios.fecha || cambios.sinFecha === false) && 'sinFecha' in a) delete a.sinFecha; // ya tiene fecha compromiso
   if (cambios.fecha && cambios.fecha !== antes.fecha) {
     log(a, uId, `movió la fecha límite de ${antes.fecha} a ${cambios.fecha}`, motivoFecha);
     if (a.foco && cambios.fecha > hoyISO()) a.foco = null; // el foco es solo para hoy
@@ -593,7 +595,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612041830';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612061900';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1169,7 +1171,9 @@ export function archivarMinuta(mid, uId) {
 const responsableEquipo = (k) => (k.responsable && estado.personas.some((p) => p.id === k.responsable) ? k.responsable : null);
 export const acuerdoAbierto = (k) => !k.tarea && k.decision !== 'descartar';
 export function acuerdoEsMio(m, k, uId) { const r = responsableEquipo(k); return r ? mismaPersona(r, uId) : mismaPersona(revisorDe(m), uId); }
-export const puedeDecidir = (m, k, uId) => !m.archivada && acuerdoAbierto(k) && (acuerdoEsMio(m, k, uId) || esAdmin(uId));
+// WhatsApp 6 dic: cada quien decide SOLO lo suyo, también el Administrador. Lo que no es tuyo no lo tocas: al cerrar la minuta
+// solo se te quita a ti y a los demás les sigue saliendo lo suyo.
+export const puedeDecidir = (m, k, uId) => !m.archivada && acuerdoAbierto(k) && acuerdoEsMio(m, k, uId);
 export const cerradaPara = (m, uId) => Object.keys(m.cerradaPor || {}).some((x) => mismaPersona(x, uId));
 // La misma junta a veces llega dos veces (notas de Gemini y de otra herramienta): se muestra solo la que trae más acuerdos.
 const tituloBase = (t) => String(t || '').replace(/\s+[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}$/, '').trim().toLowerCase();
@@ -1206,6 +1210,7 @@ export function rechazarAcuerdo(mid, kid, uId, deshacer = false) {
   const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
   if (!k || k.tarea) return { ok: false, motivo: 'Ese acuerdo ya tiene tarea.' };
   if (!deshacer && !puedeDecidir(m, k, uId)) return { ok: false, motivo: 'Este acuerdo lo decide su responsable.' };
+  if (deshacer && !acuerdoEsMio(m, k, uId) && !mismaPersona(k.decidio?.por, uId) && !esAdmin(uId)) return { ok: false, motivo: 'Solo quien lo rechazó puede deshacerlo.' };
   if (deshacer) { k.decision = null; k.decidio = null; if (m.archivada && m.revision?.estado === 'archivada' && !m.revision?.sinTareas) { m.archivada = null; m.revision = { ...m.revision, estado: 'borrador' }; } }
   else { k.decision = 'descartar'; k.decidio = { por: uId, cuando: ahora() }; cierreAutomatico(m, uId); }
   estado.minutas = [...estado.minutas]; guardar();
@@ -1676,4 +1681,16 @@ export function datosOperacion(uId, hoy = hoyISO()) {
     huecos: abiertas.filter((a) => huecosDe(a).length),
     alta: abiertas.filter((a) => a.prioridad === 'alta'),
   };
+}
+
+// Renombrar un proyecto (WhatsApp de Carlos, 4 dic). Si viene de Notion, la función colaborador cambia antes el título allá.
+export function renombrarProyectoLocal(pid, nombre, uId) {
+  const p = estado.proyectos.find((x) => x.id === pid); const n = String(nombre || '').trim();
+  if (!p) return { ok: false, motivo: 'No encontré el proyecto.' };
+  if (!n) return { ok: false, motivo: 'Escribe el nombre.' };
+  if (!esAdmin(uId) && p.responsable !== uId) return { ok: false, motivo: 'Solo el Administrador o el responsable del proyecto lo renombran.' };
+  const antes = p.nombre; p.nombre = n.slice(0, 200);
+  evento(uId, `renombró «${antes}» como «${p.nombre}»`, { cliente: p.cliente });
+  estado.proyectos = [...estado.proyectos]; guardar();
+  return { ok: true };
 }

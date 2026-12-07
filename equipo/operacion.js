@@ -3,10 +3,10 @@
 // y los huecos de gobierno (tareas sin responsable, fecha, proyecto o prioridad), que aquí mismo se corrigen en grupo.
 // Cada número abre exactamente las tareas que cuenta.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612061900';
-import { hoyISO, PRIORIDADES } from './datos.js?v=202612061900';
-import { esAdmin, datosOperacion, huecosDe, diasTarde, mismaPersona, masivoReasignar, masivoFecha, actualizar } from './store.js?v=202612061900';
-import { HojaDetalle } from './inicio-portal.js?v=202612061900';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612071500';
+import { hoyISO, PRIORIDADES } from './datos.js?v=202612071500';
+import { datosOperacion, huecosDe, diasTarde, mismaPersona, masivoReasignar, masivoFecha, actualizar } from './store.js?v=202612071500';
+import { HojaDetalle } from './inicio-portal.js?v=202612071500';
 
 const INDICADORES = [
   { k: 'activas', t: 'Tareas activas', s: 'abiertas del equipo' },
@@ -26,7 +26,9 @@ export function Operacion({ ctx }) {
   const hoy = hoyISO();
   const [detalle, setDetalle] = useState(null);
   const [hueco, setHueco] = useState(null);
-  if (!esAdmin(yo)) return html`<div class="vacio">${I('candado')}<p>El tablero de operación es para administradores.</p><a class="btn" href="#/">Ir a Inicio</a></div>`;
+  // Weekly 7 dic: todo el equipo lo usa (cada quien ve y corrige las tareas que le son visibles); solo quedan fuera médicos y cuentas sin aprobar.
+  const quien = db.personas.find((p) => p.id === yo);
+  if (!quien || quien.permiso === 'medico' || quien.permiso === 'pendiente') return html`<div class="vacio">${I('candado')}<p>El tablero de operación es para el equipo de Spark225.</p><a class="btn" href="#/">Ir a Inicio</a></div>`;
   const d = datosOperacion(yo, hoy);
   const t = (k) => INDICADORES.find((x) => x.k === k);
   const ver = (k, tareas, quien) => tareas.length && setDetalle({ titulo: t(k)?.t + (quien ? ` · ${quien}` : ''), sub: t(k)?.s, tareas });

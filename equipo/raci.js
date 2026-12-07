@@ -2,8 +2,8 @@
 // Con Aprobador, «Terminada» pasa a «En revisión» hasta que esa persona la aprueba (store.actualizar).
 // Mismos campos que Notion: A — Aprobador, C — Consultados, I — Informados y la casilla «RACI validado».
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612061900';
-import { personasUnicas, esAdmin, esperaAprobacion, aprobarTarea, regresarTarea } from './store.js?v=202612061900';
+import { I, Avatar } from './ui.js?v=202612071500';
+import { personasUnicas, esAdmin, esperaAprobacion, aprobarTarea, regresarTarea } from './store.js?v=202612071500';
 
 const ROLES = [
   { k: 'aprobador', letra: 'A', nombre: 'Aprueba', ayuda: 'Una persona. Cuando la marquen terminada, le llega para aprobarla.' },

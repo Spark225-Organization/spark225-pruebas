@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612061900';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612061900';
-import { colaborador } from './nube.js?v=202612061900';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612061900';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612071500';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612071500';
+import { colaborador } from './nube.js?v=202612071500';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612071500';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -45,6 +45,11 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
     if (paso.tipo === 'texto') {
       const dom = document.querySelector('.asis-texto input')?.value;
       if (dom !== undefined && dom !== val) { val = dom; setV((x) => ({ ...x, [paso.id]: dom })); }
+    }
+    // Igual con «Otra fecha»: si el navegador no avisó la fecha escrita (Safari solo avisa al salir del campo), se lee del campo.
+    if (paso.tipo === 'fecha' && !val) {
+      const dom = document.querySelector('.asis-op.otra input')?.value;
+      if (dom) { val = dom; setV((x) => ({ ...x, [paso.id]: dom })); }
     }
     if (!listo(paso, val)) { setError(paso.falta || 'Responde para seguir.'); return; }
     const problema = paso.revisar?.(val, v);
@@ -123,7 +128,7 @@ function Campo({ paso, valor, todo, poner, elegir }) {
     return html`<div class="asis-ops fechas" role="radiogroup">
       ${ops.map((o, k) => html`<button key=${o.id || 'sin'} ref=${k === foco ? ref : null} role="radio" aria-checked=${valor === o.id} class="asis-op" onClick=${() => elegir(o.id)}>
         <span>${o.nombre}</span>${o.id && html`<small>${fechaCorta(o.id)}</small>`}</button>`)}
-      <label class=${'asis-op otra' + (otra ? ' sel' : '')}><span>Otra fecha</span><input type="date" value=${otra ? valor : ''} min=${hoyISO()} onChange=${(e) => e.target.value && poner(e.target.value)} /></label>
+      <label class=${'asis-op otra' + (otra ? ' sel' : '')}><span>Otra fecha</span><input type="date" value=${otra ? valor : ''} min=${hoyISO()} onInput=${(e) => e.target.value && poner(e.target.value)} onChange=${(e) => e.target.value && poner(e.target.value)} aria-label="Otra fecha" /></label>
     </div>`;
   }
   if (t === 'color') return html`<div class="asis-colores" role="radiogroup">${COLORES_CLIENTE.map((c, k) => html`<button key=${c} ref=${k === 0 ? ref : null} role="radio" aria-checked=${valor === c} aria-label=${'Color ' + (k + 1)} style=${`--c:${c}`} onClick=${() => elegir(c)}></button>`)}</div>`;

@@ -1,17 +1,17 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin, cuentaDe, renombrarProyectoLocal } from './store.js?v=202612061900';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin, cuentaDe, renombrarProyectoLocal } from './store.js?v=202612071500';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612061900';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612061900';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612061900';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612061900';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612061900';
-import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612061900';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612061900';
-import { MoverProyecto } from './mover-proyecto.js?v=202612061900';
-import { colaborador } from './nube.js?v=202612061900';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612071500';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612071500';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612071500';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612071500';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612071500';
+import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612071500';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612071500';
+import { MoverProyecto } from './mover-proyecto.js?v=202612071500';
+import { colaborador } from './nube.js?v=202612071500';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));

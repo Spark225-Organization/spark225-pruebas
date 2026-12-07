@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612061900';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612071500';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -595,7 +595,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612061900';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612071500';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1357,7 +1357,7 @@ export const MENU_BASE = [
   { id: 'proyectos', etq: 'Iniciativas estratégicas', corta: 'Iniciativas', href: '#/proyectos', ico: 'proyectos' }, // spec 2 dic: solo trabajo interno
   { id: 'pipeline', etq: 'Pipeline', href: '#/pipeline', ico: 'columnas' },
   { id: 'reportes', etq: 'Reportes', href: '#/reportes', ico: 'documento' },
-  { id: 'operacion', etq: 'Operación', href: '#/operacion', ico: 'grafica', roles: 'admin' }, // Daily 4 dic: tablero tipo Strategic Operations
+  { id: 'operacion', etq: 'Operación', href: '#/operacion', ico: 'grafica' }, // Daily 4 dic: tablero tipo Strategic Operations. Weekly 7 dic: lo usa todo el equipo, no solo administradores
   { id: 'areas', etq: 'Áreas', grupo: true },
   { id: 'consulta', etq: 'Consulta', grupo: true },
 ];

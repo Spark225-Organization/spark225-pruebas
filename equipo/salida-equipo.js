@@ -2,9 +2,9 @@
 // Tareas por proyecto (destino sugerido: quien lleva el proyecto), sale de donde colabora, proyectos y clientes
 // que coordinaba pasan a otra persona (también en Notion), y opcionalmente se suspende su acceso.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612061900';
-import { trabajoDe, salidaEquipo } from './store.js?v=202612061900';
-import { colaborador, cambiarPerfilAdmin } from './nube.js?v=202612061900';
+import { I, Avatar } from './ui.js?v=202612071500';
+import { trabajoDe, salidaEquipo } from './store.js?v=202612071500';
+import { colaborador, cambiarPerfilAdmin } from './nube.js?v=202612071500';
 
 export function SalidaEquipo({ p, ctx, cerrar, alTerminar }) {
   const { db, yo, toast } = ctx;

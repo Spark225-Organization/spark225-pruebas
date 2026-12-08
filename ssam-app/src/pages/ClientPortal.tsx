@@ -189,12 +189,13 @@ const ClientPortal = () => {
   const proximas = useMemo(
     () =>
       mios
-        .filter((m) => momento(m) !== "entregado")
+        // Respeta el producto y la indicación elegidos, igual que la tabla de materiales.
+        .filter((m) => momento(m) !== "entregado" && (!producto || (m.product_name ?? "Sin producto") === producto) && (!indicacion || m.indication_name === indicacion))
         .map((m) => ({ m, f: cuandoLlega(m, pronostico[m.id]) }))
         .filter((x) => x.f && x.f.slice(0, 10) >= new Date().toISOString().slice(0, 10))
         .sort((a, b) => a.f!.localeCompare(b.f!))
         .slice(0, 5),
-    [mios, pronostico],
+    [mios, pronostico, producto, indicacion],
   );
 
   const hayFiltro = !!(producto || indicacion || formato || periodo || momentoSel || buscar || ocultarEntregados);
@@ -408,11 +409,12 @@ const ClientPortal = () => {
           <CardHeader className="pb-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[#0E1E2A]">
               <Truck className="h-4 w-4 text-[#E37439]" /> Próximas entregas
+              {producto && <span className="truncate font-medium text-[#7A8590]">· {producto}{indicacion ? ` · ${indicacion}` : ""}</span>}
             </h2>
           </CardHeader>
           <CardContent>
             {proximas.length === 0 ? (
-              <p className="text-sm text-[#7A8590]">Sin entregas programadas por el momento.</p>
+              <p className="text-sm text-[#7A8590]">{producto ? "Sin entregas programadas para este producto." : "Sin entregas programadas por el momento."}</p>
             ) : (
               <ol className="space-y-2">
                 {proximas.map(({ m, f }) => {
@@ -931,7 +933,7 @@ function TresBloques({
 
   return (
     <div className="grid gap-4 lg:grid-cols-3" data-tour="tres-bloques">
-      <Bloque color="#D64545" titulo="Revise ahora" numero={porRevisar.length} sub={porRevisar.length ? "Esperan su aprobación" : "Nada pendiente de su lado"}>
+      <Bloque color="#D64545" titulo="Pendiente de revisión" numero={porRevisar.length} sub={porRevisar.length ? "Esperan su aprobación" : "Nada pendiente de su lado"}>
         {porRevisar.length === 0 && <Vacio t="Le avisaremos cuando haya una pieza para revisar." />}
         {porRevisar.slice(0, 4).map((m) => {
           const e = estadoPlazo(m);
@@ -946,7 +948,7 @@ function TresBloques({
         })}
       </Bloque>
 
-      <Bloque color="#E37439" titulo="Le estamos entregando" numero={enCamino.length} sub="Avance y fecha estimada" pie={enCamino.length > 4 ? verTodos("/portal/vigentes", `Ver los ${enCamino.length}`) : undefined}>
+      <Bloque color="#E37439" titulo="En desarrollo por Spark225" numero={enCamino.length} sub="Avance y fecha estimada" pie={enCamino.length > 4 ? verTodos("/portal/vigentes", `Ver los ${enCamino.length}`) : undefined}>
         {enCamino.length === 0 && <Vacio t="Sin materiales en proceso." />}
         {enCamino.slice(0, 4).map(({ m, f }) => {
           const i = momentoIndice(m);

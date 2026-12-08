@@ -15,7 +15,7 @@ const listo = () => {
 // ── Pedir un material ──
 /** Tipos de pieza y el dato extra que pide cada uno (ramificación del formulario). */
 export const TIPOS_PIEZA: { tipo: string; extra?: { etiqueta: string; ejemplo: string } }[] = [
-  { tipo: "Visual de ayuda", extra: { etiqueta: "Número de láminas", ejemplo: "Ej. 6" } },
+  { tipo: "Ayuda visual", extra: { etiqueta: "Número de láminas", ejemplo: "Ej. 6" } },
   { tipo: "Folleto para paciente", extra: { etiqueta: "Formato", ejemplo: "Ej. tríptico carta" } },
   { tipo: "Banner digital", extra: { etiqueta: "Medidas", ejemplo: "Ej. 300×250 y 728×90" } },
   { tipo: "Email médico" },
@@ -23,6 +23,12 @@ export const TIPOS_PIEZA: { tipo: string; extra?: { etiqueta: string; ejemplo: s
   { tipo: "Infografía", extra: { etiqueta: "Dónde se usará", ejemplo: "Ej. redes e impresa" } },
   { tipo: "Presentación para congreso", extra: { etiqueta: "Número de láminas", ejemplo: "Ej. 20" } },
   { tipo: "Post para redes", extra: { etiqueta: "Redes", ejemplo: "Ej. LinkedIn e Instagram" } },
+  { tipo: "Folder", extra: { etiqueta: "Medidas o formato", ejemplo: "Ej. carta con bolsa interior" } },
+  { tipo: "Tarjetón", extra: { etiqueta: "Medidas o formato", ejemplo: "Ej. media carta, frente y vuelta" } },
+  { tipo: "Invitación", extra: { etiqueta: "Evento y fecha", ejemplo: "Ej. simposio, 15 de marzo" } },
+  { tipo: "Propuesta creativa", extra: { etiqueta: "¿Para qué campaña o pieza?", ejemplo: "Ej. lanzamiento del producto" } },
+  { tipo: "Blog médico", extra: { etiqueta: "Tema", ejemplo: "Ej. adherencia al tratamiento" } },
+  { tipo: "Monografía", extra: { etiqueta: "Número de páginas", ejemplo: "Ej. 24" } },
   { tipo: "Otro", extra: { etiqueta: "¿Qué pieza es?", ejemplo: "Descríbela en pocas palabras" } },
 ];
 

@@ -133,7 +133,7 @@ export function crearBase(): Base {
   const contacto = (clienteId: string) => perfiles.find((p) => p.rol === "cliente" && p.cliente_id === clienteId)!;
 
   // ── Materiales ──
-  const formatos = ["Visual de ayuda", "Folleto para paciente", "Banner digital", "Email médico", "Video corto", "Infografía", "Presentación para congreso", "Post para redes"];
+  const formatos = ["Ayuda visual", "Folleto para paciente", "Banner digital", "Email médico", "Video corto", "Infografía", "Presentación para congreso", "Post para redes"];
   const temas = ["lanzamiento", "beneficios clave", "posología", "estudio clínico", "adherencia", "mecanismo de acción", "preguntas frecuentes", "recordatorio de marca"];
   // Ejercicio con Paco (26 nov 2026): solo 3 materiales, uno por laboratorio
   // ficticio, todos de Paco y esperando la revisión del cliente. Sin historial
@@ -143,7 +143,7 @@ export function crearBase(): Base {
   // responsables, para probar el panel de administrador.
   type Plan = { prod: number; etapa: number; formato: string; tema: string; resp?: string; hist?: boolean; tarde?: boolean; visible?: boolean };
   const EJERCICIO: Plan[] = [
-    { prod: 0, etapa: 7, formato: "Visual de ayuda", tema: "lanzamiento" },        // Aurora · diseño
+    { prod: 0, etapa: 7, formato: "Ayuda visual", tema: "lanzamiento" },        // Aurora · diseño
     { prod: 3, etapa: 3, formato: "Folleto para paciente", tema: "técnica de inhalación" }, // BioNova · contenido médico
     { prod: 5, etapa: 7, formato: "Post para redes", tema: "recordatorio de marca" }, // Delta · diseño
     { prod: 1, etapa: 1, formato: "Folleto para paciente", tema: "adherencia", resp: VALERIA, hist: true },
@@ -154,13 +154,13 @@ export function crearBase(): Base {
     { prod: 3, etapa: 8, formato: "Video corto", tema: "preguntas frecuentes", resp: DEMO_DISENADOR_ID, hist: true },
     { prod: 1, etapa: 9, formato: "Post para redes", tema: "lanzamiento", resp: DIEGO, hist: true },
     { prod: 5, etapa: 10, formato: "Folleto para paciente", tema: "beneficios clave", resp: SOFIA, hist: true },
-    { prod: 2, etapa: 11, formato: "Visual de ayuda", tema: "posología", resp: DEMO_DISENADOR_ID, hist: true },
+    { prod: 2, etapa: 11, formato: "Ayuda visual", tema: "posología", resp: DEMO_DISENADOR_ID, hist: true },
     { prod: 0, etapa: 12, formato: "Email médico", tema: "recordatorio de marca", resp: DIEGO, hist: true },
     { prod: 6, etapa: 0, formato: "Infografía", tema: "adherencia", resp: DEMO_DISENADOR_ID },
     { prod: 4, etapa: 4, formato: "Banner digital", tema: "lanzamiento", resp: SOFIA, hist: true },
     // Revisión de Dirección (4 dic 2026): histórico de entregados y materiales en
     // planeación, para las secciones Entregados, En planeación y Reportes del cliente.
-    { prod: 1, etapa: 12, formato: "Visual de ayuda", tema: "estudio clínico", resp: DIEGO, hist: true },
+    { prod: 1, etapa: 12, formato: "Ayuda visual", tema: "estudio clínico", resp: DIEGO, hist: true },
     { prod: 2, etapa: 12, formato: "Video corto", tema: "lanzamiento", resp: DEMO_DISENADOR_ID, hist: true },
     { prod: 3, etapa: 12, formato: "Email médico", tema: "adherencia", resp: VALERIA, hist: true },
     { prod: 5, etapa: 12, formato: "Infografía", tema: "posología", resp: SOFIA, hist: true },

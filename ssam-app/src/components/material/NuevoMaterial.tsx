@@ -13,7 +13,7 @@ import { StorageService } from "@/lib/storage";
 import { formatDate } from "@/lib/statusModel";
 import { cn } from "@/lib/utils";
 
-const FORMATOS = ["Visual de ayuda", "Folleto para paciente", "Infografía", "Banner digital", "Email médico", "Post para redes", "Video corto", "Presentación para congreso", "Tríptico", "Stand o roll up"];
+const FORMATOS = ["Ayuda visual", "Folleto para paciente", "Infografía", "Banner digital", "Email médico", "Post para redes", "Video corto", "Presentación para congreso", "Tríptico", "Stand o roll up", "Folder", "Tarjetón", "Invitación", "Propuesta creativa", "Blog médico", "Monografía"];
 const ETAPAS = [
   { id: "desarrollo_grafico", nombre: "Diseño", ayuda: "El contenido ya está aprobado; empiezo con el arte." },
   { id: "desarrollo_medico", nombre: "Contenido médico", ayuda: "Primero el cliente valida el contenido." },

@@ -3,9 +3,9 @@
 // y la minuta vuelve a abrirse para seguir. Rechazar se guarda al momento (se puede deshacer).
 // «Ya terminé» saca la minuta de tu lista; se archiva sola cuando nadie tiene nada abierto.
 import { html } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612071500';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612081730';
 import { revisorDe, organizadorDe, minutaPrivada, esAdmin, acuerdoAbierto, acuerdoEsMio, puedeDecidir, misAcuerdosAbiertos, cerradaPara,
-  borradorDeAcuerdo, rechazarAcuerdo, cerrarMinutaPara, reabrirMinuta, minutaDuplicada } from './store.js?v=202612071500';
+  borradorDeAcuerdo, rechazarAcuerdo, cerrarMinutaPara, reabrirMinuta, minutaDuplicada, tareaExistente, marcarEsOtra } from './store.js?v=202612081730';
 
 export function RevisionMinuta({ id, ctx, cerrar }) {
   const { db, yo } = ctx;
@@ -17,7 +17,7 @@ export function RevisionMinuta({ id, ctx, cerrar }) {
   const mios = acuerdos.filter((k) => acuerdoEsMio(m, k, yo));
   const otros = acuerdos.filter((k) => !acuerdoEsMio(m, k, yo));
   const abiertosMios = misAcuerdosAbiertos(m, yo).length;
-  const decididos = acuerdos.filter((k) => !acuerdoAbierto(k)).length;
+  const decididos = acuerdos.filter((k) => !acuerdoAbierto(k) || tareaExistente(m, k)).length;
   const admin = esAdmin(yo);
 
   const aceptar = (k) => { const b = borradorDeAcuerdo(m.id, k.id, yo); if (!b) return; cerrar(); ctx.abrirBorrador(b, m.id); };
@@ -31,15 +31,19 @@ export function RevisionMinuta({ id, ctx, cerrar }) {
     const resp = per(k.responsable);
     const tarea = k.tarea && db.actividades.find((a) => a.id === k.tarea);
     const puede = puedeDecidir(m, k, yo);
-    const estado = k.tarea ? 'hecho' : k.decision === 'descartar' ? 'rechazado' : 'abierto';
+    const ya = tareaExistente(m, k);
+    const estado = k.tarea ? 'hecho' : k.decision === 'descartar' ? 'rechazado' : ya ? 'existe' : 'abierto';
     return html`<li key=${k.id} class=${'rm-k e-' + estado}>
       <div class="rm-k-txt">
         <p class=${'rm-txt' + (estado === 'rechazado' ? ' tachado' : '')}>${tarea?.titulo || k.texto}</p>
         ${k.detalle && estado === 'abierto' && html`<p class="rm-det">${k.detalle}</p>`}
+        ${estado === 'existe' && html`<p class="rm-det">Ya existe la tarea «${ya.titulo}»</p>`}
         <p class="rm-sug">${resp ? html`<${Avatar} p=${resp} /> ${resp.corto}` : 'Sin responsable del equipo'}${k.fecha ? ' · ' + fechaRelativa(tarea?.fecha || k.fecha) : ''}</p>
       </div>
       <div class="rm-k-acc">
         ${estado === 'hecho' ? html`<button class="hm-ok" onClick=${() => { cerrar(); ctx.abrir(k.tarea); }}>${I('check')}Tarea creada</button>`
+        : estado === 'existe' ? html`<button class="hm-ok" title=${'Ya existe: ' + ya.titulo} onClick=${() => { cerrar(); ctx.abrir(ya.id); }}>${I('check')}Ya está en tareas</button>
+            ${acuerdoEsMio(m, k, yo) && !m.archivada && html`<button class="enlace" onClick=${() => marcarEsOtra(m.id, k.id)}>Es otra</button>`}`
         : estado === 'rechazado' ? html`<span class="rm-rech">Rechazado${k.decidio?.por && !mismo(k.decidio.por) ? ` por ${per(k.decidio.por)?.corto || ''}` : ''}</span>
             ${(acuerdoEsMio(m, k, yo) || admin) && !m.archivada && html`<button class="enlace" onClick=${() => rechazarAcuerdo(m.id, k.id, yo, true)}>Deshacer</button>`}`
         : puede ? html`<button class="btn chico" onClick=${() => rechazar(k)}>Rechazar</button><button class="btn chico prim" onClick=${() => aceptar(k)}>${I('check')}Aceptar</button>`

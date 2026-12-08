@@ -1,17 +1,17 @@
 // Proyectos como en Notion: portafolio del lunes (por cliente, con salud) y página de cada proyecto
 // con sus pestañas Actividades, Riesgos y decisiones, Minutas y Unidades.
 // Los datos del proyecto, hitos y riesgos vienen de Notion (solo lectura); las tareas se editan aquí.
-import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin, cuentaDe, renombrarProyectoLocal } from './store.js?v=202612071500';
+import { txtSaludProyecto, tareasPorFechar, puedeFecharPlan, fecharPorPlan, ponerTipoProyecto, etapaCliente, esAdmin, cuentaDe, renombrarProyectoLocal } from './store.js?v=202612081730';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612071500';
-import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs } from './store.js?v=202612071500';
-import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612071500';
-import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612071500';
-import { ActividadesProyecto } from './actividades-proyecto.js?v=202612071500';
-import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612071500';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612071500';
-import { MoverProyecto } from './mover-proyecto.js?v=202612071500';
-import { colaborador } from './nube.js?v=202612071500';
+import { hoyISO, sumarDias, ESTATUS, FASES_PROYECTO, SALUD_PROYECTO, ESTADO_HITO, SALUD_HITO, ESTADO_RIESGO, PRIORIDADES } from './datos.js?v=202612081730';
+import { vigentes, visiblePara, estatusVisible, saludProyecto, prefsDe, guardarPrefs, mismaPersona } from './store.js?v=202612081730';
+import { I, Anillo, Avatar, LogoCliente, Info, fechaRelativa, haceCuanto, Migas } from './ui.js?v=202612081730';
+import { useVista, BarraVistas, Kanban, TarjetaBase } from './vistas-notion.js?v=202612081730';
+import { ActividadesProyecto } from './actividades-proyecto.js?v=202612081730';
+import { MenuEstado, etiquetaEstado, ElegirResponsable } from './estado-cuenta.js?v=202612081730';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612081730';
+import { MoverProyecto } from './mover-proyecto.js?v=202612081730';
+import { colaborador } from './nube.js?v=202612081730';
 const T_SALUD = () => `${txtSaludProyecto()} Sin evaluar: por iniciar o terminado. Un programa no tiene salud propia: la tienen sus unidades.`;
 
 const FASE = Object.fromEntries(FASES_PROYECTO.map((f) => [f.id, f.nombre]));
@@ -173,7 +173,7 @@ export function DetalleProyecto({ id, ctx }) {
               <input class="control" value=${renombrar} onInput=${(e) => setRenombrar(e.target.value)} aria-label="Nombre del proyecto" autoFocus disabled=${renOcupado} />
               <button class="btn prim chico" type="submit" disabled=${renOcupado || !renombrar.trim()}>${renOcupado ? 'Guardando…' : 'Guardar'}</button>
               <button class="btn fantasma chico" type="button" onClick=${() => setRenombrar(null)} disabled=${renOcupado}>Cancelar</button></form>`
-            : html`<h1>${p.nombre}${!String(p.id).startsWith('g-') && (esAdmin(yo) || p.responsable === yo) && html` <button class="icon-btn chico pr-lapiz" onClick=${() => setRenombrar(p.nombre)} title="Cambiar el nombre" aria-label="Cambiar el nombre">${I('editar')}</button>`}</h1>`}
+            : html`<h1>${p.nombre}${!String(p.id).startsWith('g-') && (esAdmin(yo) || mismaPersona(p.responsable, yo)) && html` <button class="icon-btn chico pr-lapiz" onClick=${() => setRenombrar(p.nombre)} title="Cambiar el nombre" aria-label="Cambiar el nombre">${I('editar')}</button>`}</h1>`}
           <div class="fc-meta"><${ChipSalud} s=${s.salud} razones=${s.razones} /><span class="pp-fase">${FASE[p.fase || 'en_curso']}</span>${p.esperaCliente ? html`<span class="pp-fase ambar">Esperando cliente</span>` : null}${p.archivado || p.cancelado ? html`<span class="pp-fase ambar">${etiquetaEstado('proyecto', p)}${p.cancelado?.motivo ? ': ' + p.cancelado.motivo : ''}</span>` : null}
 </div>
         </div>
@@ -185,11 +185,11 @@ export function DetalleProyecto({ id, ctx }) {
           : tipoProyecto(p, db) === 'preventa' ? html`<a class="btn" href="#/pipeline">${I('flecha')}Pipeline</a>`
           : c ? html`<a class="btn" href=${'#/cliente/' + c.id}>${I('flecha')}${c.nombre}</a>` : null}
         <${MenuEstado} tipo="proyecto" obj=${p} ctx=${ctx} />
-        ${!p.tipo && c && etapaCliente(c) === 'activo' && !String(p.id).startsWith('g-') && (esAdmin(yo) || p.responsable === yo) && html`<button class="btn" title=${p.tipoPortal === 'preventa' ? 'Ya es un proyecto en ejecución del cliente' : 'Cuenta nueva que aún no ganamos: sale en Pipeline › Clientes actuales'}
+        ${!p.tipo && c && etapaCliente(c) === 'activo' && !String(p.id).startsWith('g-') && (esAdmin(yo) || mismaPersona(p.responsable, yo)) && html`<button class="btn" title=${p.tipoPortal === 'preventa' ? 'Ya es un proyecto en ejecución del cliente' : 'Cuenta nueva que aún no ganamos: sale en Pipeline › Clientes actuales'}
           onClick=${() => { const r = ponerTipoProyecto(p.id, p.tipoPortal === 'preventa' ? null : 'preventa', yo); ctx.toast(r.ok ? (p.tipoPortal === 'preventa' ? 'Ahora sale en Pipeline' : 'Volvió a proyectos del cliente') : r.motivo); }}>
           ${p.tipoPortal === 'preventa' ? 'Ya lo ganamos' : 'Pasar a pre-venta'}</button>`}
         <${ElegirResponsable} tipo="proyecto" obj=${p} ctx=${ctx} />
-        ${!String(p.id).startsWith('g-') && (esAdmin(yo) || p.responsable === yo) && html`<button class="btn" onClick=${() => setMover(true)} title="Pasarlo a otro cliente, cuenta o proyecto">${I('adelante')}Mover</button>`}
+        ${!String(p.id).startsWith('g-') && (esAdmin(yo) || mismaPersona(p.responsable, yo)) && html`<button class="btn" onClick=${() => setMover(true)} title="Pasarlo a otro cliente, cuenta o proyecto">${I('adelante')}Mover</button>`}
       </div>
       <div class="pr-barra-d">
         ${p.drive && html`<a class="btn" href=${p.drive} target="_blank" rel="noopener">${I('drive')}Drive</a>`}

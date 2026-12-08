@@ -1,11 +1,11 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612071500';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612071500';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612071500';
-import { colaborador } from './nube.js?v=202612071500';
-import { LoQueNecesita } from './necesita.js?v=202612071500';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612071500';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612081730';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612081730';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612081730';
+import { colaborador } from './nube.js?v=202612081730';
+import { LoQueNecesita } from './necesita.js?v=202612081730';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612081730';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -149,7 +149,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
 
         <div class="estatus-fila" role="radiogroup" aria-label="Estatus">
           ${ESTATUS.map((s) => html`<button key=${s.id} role="radio" aria-checked=${b.estatus === s.id} title=${s.nombre}
-            class=${'est' + (b.estatus === s.id ? ' on' : '')} onClick=${() => set('estatus', s.id)}><${Anillo} estatus=${s.id} /><span>${s.nombre}</span></button>`)}
+            class=${'est' + (b.estatus === s.id ? ' on' : '')} onClick=${() => { set('estatus', s.id); if (s.id === 'hecho' && !b.entregaReal) setB((x) => ({ ...x, entregaReal: hoy, cierreAuto: false })); }}><${Anillo} estatus=${s.id} /><span>${s.nombre}</span></button>`)}
         </div>
         ${(errores.estatus || depAbierta) && html`<div class="aviso-dep">${I('cadena')}<span>${errores.estatus || depAbierta.titulo}</span></div>`}
         ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
@@ -168,7 +168,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
           ${I('bandera')}
           <label class="fc-caja"><span>Fecha de cierre</span>
             <input type="date" class="control fecha-mini" value=${b.entregaReal || ''} onInput=${(e) => setB((x) => ({ ...x, entregaReal: e.target.value || null, cierreAuto: false }))} aria-label="Fecha de cierre" /></label>
-          ${b.entregaReal ? html`<button class="enlace" onClick=${() => setB((x) => ({ ...x, entregaReal: null, cierreAuto: false }))}>Quitar</button>` : html`<small class="tenue">${b.estatus === 'hecho' ? 'Sin fecha de cierre' : 'Se pone sola al terminarla; aquí puedes elegirla antes'}</small>`}
+          ${b.entregaReal && b.estatus !== 'hecho' ? html`<button class="enlace" onClick=${() => setB((x) => ({ ...x, entregaReal: null, cierreAuto: false }))}>Quitar</button>` : b.estatus === 'hecho' ? html`<small class=${errores.entregaReal ? 'ac-error' : 'tenue'}>${errores.entregaReal || 'Obligatoria al terminarla'}</small>` : html`<small class="tenue">${b.estatus === 'hecho' ? 'Sin fecha de cierre' : 'Se pone sola al terminarla; aquí puedes elegirla antes'}</small>`}
         </div>
 
         <div class="fila-ico" title="Prioridad">

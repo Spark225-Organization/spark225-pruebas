@@ -2,25 +2,25 @@
 // El cambio lo hace la función «colaborador» y queda también en Notion (Fase en Master Proyectos, Etapa en Clients).
 // Archivar solo lo oculta en el Portal. La papelera manda la página de Notion a su papelera (se recupera 30 días).
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612071500';
-import { esAdmin, tienePoder } from './store.js?v=202612071500';
-import { colaborador } from './nube.js?v=202612071500';
+import { I, Avatar } from './ui.js?v=202612081730';
+import { esAdmin, tienePoder, mismaPersona, renombrarProyectoLocal } from './store.js?v=202612081730';
+import { colaborador } from './nube.js?v=202612081730';
 
 const OPC = {
   proyecto: [
-    { id: 'por_iniciar', nombre: 'Por iniciar' }, { id: 'en_curso', nombre: 'En curso' }, { id: 'en_pausa', nombre: 'En pausa' },
+    { id: 'en_evaluacion', nombre: 'En evaluación' }, { id: 'por_iniciar', nombre: 'Por iniciar' }, { id: 'en_curso', nombre: 'En curso' }, { id: 'en_pausa', nombre: 'En pausa' },
     { id: 'terminado', nombre: 'Terminado' }, { id: 'cancelado', nombre: 'Cancelado', motivo: true },
   ],
   cliente: [{ id: 'activo', nombre: 'Activo (en curso)' }, { id: 'pausado', nombre: 'En pausa' }, { id: 'terminado', nombre: 'Terminado' }],
 };
 
 export const puedeAdministrar = (yo) => esAdmin(yo) || tienePoder(yo, 'administrador');
-export const puedeCambiarEstado = (obj, yo) => puedeAdministrar(yo) || obj?.responsable === yo;
+export const puedeCambiarEstado = (obj, yo) => puedeAdministrar(yo) || mismaPersona(obj?.responsable, yo);
 
 export function etiquetaEstado(tipo, obj) {
   if (!obj) return '';
   if (obj.archivado) return 'Archivado';
-  if (tipo === 'proyecto') return obj.cancelado ? 'Cancelado' : ({ por_iniciar: 'Por iniciar', en_curso: 'En curso', en_pausa: 'En pausa', terminado: 'Terminado' })[obj.fase || 'en_curso'];
+  if (tipo === 'proyecto') return obj.cancelado ? 'Cancelado' : ({ en_evaluacion: 'En evaluación', por_iniciar: 'Por iniciar', en_curso: 'En curso', en_pausa: 'En pausa', terminado: 'Terminado' })[obj.fase || 'en_curso'];
   return ({ activo: 'Activo', pausado: 'En pausa', terminado: 'Terminado', potencial: 'Potencial', perdido: 'Perdido' })[obj.etapaNotion || obj.estadoPortal] || '';
 }
 
@@ -55,6 +55,18 @@ export function MenuEstado({ tipo, obj, ctx }) {
   };
   const archivar = () => hacer(tipo === 'proyecto' ? 'proyecto_estado' : 'cliente_estado', { id: obj.id, estado: obj.archivado ? 'reactivar' : 'archivado' },
     obj.archivado ? `${obj.nombre} vuelve a la vista normal.` : `${obj.nombre} se archivó: ya no sale en la vista normal (filtro «Archivados»).`);
+  // Carlos 7 dic: «una vez creado el proyecto no puedo actualizar el nombre». También desde este menú.
+  const renombrar = async () => {
+    setAbierto(false);
+    const n = (prompt('Nuevo nombre del proyecto', obj.nombre) || '').trim();
+    if (!n || n === obj.nombre) return;
+    setTrabajando(true);
+    const r = obj.notionId ? await colaborador('proyecto_renombrar', { id: obj.id, nombre: n }).catch((e) => ({ ok: false, error: e.message })) : { ok: true };
+    setTrabajando(false);
+    if (!r?.ok) return toast(r?.error || 'No se pudo cambiar el nombre.');
+    const l = renombrarProyectoLocal(obj.id, n, yo);
+    toast(l.ok ? (obj.notionId ? 'Nombre cambiado. También en Notion.' : 'Nombre cambiado') : l.motivo);
+  };
   const papelera = () => {
     if (!confirm(`¿Mandar «${obj.nombre}» a la papelera? Sale del Portal y en Notion va a la papelera; se puede recuperar durante 30 días desde Panel de administrador › Papelera.`)) return;
     hacer('papelera', { coleccion: tipo === 'proyecto' ? 'proyectos' : 'clientes', id: obj.id }, `${obj.nombre} está en la papelera.`).then(() => { location.hash = tipo === 'proyecto' ? '#/proyectos' : '#/clientes'; });
@@ -68,6 +80,7 @@ export function MenuEstado({ tipo, obj, ctx }) {
       ${OPC[tipo].map((o) => html`<button key=${o.id} role="menuitemradio" aria-checked=${actual === o.id} class=${actual === o.id ? 'activo' : ''} onClick=${() => cambiar(o)}>
         <i class=${'me-punto e-' + o.id}></i>${o.nombre}${o.motivo ? html`<small>pide motivo</small>` : null}</button>`)}
       <hr />
+      ${tipo === 'proyecto' && !String(obj.id).startsWith('g-') && html`<button role="menuitem" onClick=${renombrar}>${I('editar')}Cambiar el nombre</button>`}
       <button role="menuitem" onClick=${archivar}>${I('archivo')}${obj.archivado ? 'Sacar del archivo' : 'Archivar'}<small>${obj.archivado ? '' : 'solo en el Portal'}</small></button>
       ${puedeAdministrar(yo) && html`<button role="menuitem" class="peligro" onClick=${papelera}>${I('basura')}Mandar a la papelera</button>`}
     </div>`}

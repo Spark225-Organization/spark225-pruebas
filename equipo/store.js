@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612071500';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612081730';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -259,6 +259,8 @@ export function validar(a, antes) {
   const ciclo = a.id && dependenciasDe(a).map(act).find((d) => d && creariaCiclo(a.id, d.id));
   if (ciclo) e.dependeDe = `«${ciclo.titulo}» ya espera a esta tarea; no pueden esperarse entre sí.`;
   if (!e.fecha && a.estatus === 'hecho' && antes?.estatus !== 'hecho' && a.sinFecha) e.fecha = 'Ponle fecha antes de terminarla: elige una arriba.';
+  // Carlos 7 dic: ninguna tarea se cierra sin fecha de cierre (Notion «Fecha Entrega REAL»). Solo al cerrarla o si la quitan.
+  if (a.estatus === 'hecho' && !a.entregaReal && (!antes || antes.estatus !== 'hecho' || antes.entregaReal)) e.entregaReal = 'Pon la fecha de cierre.';
   if (!e.fecha && (!antes || antes.fecha !== a.fecha || antes.fasePlan !== a.fasePlan || !!antes.sinFecha !== !!a.sinFecha)) { const f = fueraDeFase(a); if (f) e.fecha = f; }
   return e;
 }
@@ -595,7 +597,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612071500';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612081730';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -772,8 +774,8 @@ export function minutaDeCorreo(correo, { resumen, acuerdos, organizador, asisten
   // La misma junta llega en varios correos (a cada asistente, y en español e inglés: «Daily Standup Meeting» y
   // «Daily Standup Meeting Nov 25, 2026»). Si ya hay una minuta con el mismo título, del mismo día y con los mismos
   // acuerdos, se usa esa y solo se suman los asistentes.
-  const huella = huellaMinuta(correo.asunto, correo.cuando, acuerdos);
-  const igual = estado.minutas.find((m) => !m.fuente && m.correo && huellaMinuta(m.titulo, m.fecha, m.acuerdos) === huella);
+  const huella = huellaMinuta(correo.asunto, correo.cuando);
+  const igual = estado.minutas.find((m) => !m.fuente && m.correo && huellaMinuta(m.titulo, m.fecha) === huella);
   if (igual) {
     const todos = [...new Set([...(igual.asistentes || []), organizador, ...(asistentes || []), uId].filter(Boolean))];
     if (todos.length !== (igual.asistentes || []).length) { igual.asistentes = todos; estado.minutas = [...estado.minutas]; }
@@ -804,13 +806,11 @@ function limpiarTitulo(asunto) {
     .replace(/\s*·\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\s*$/i, '') // «… · Dec 1»
     .trim().slice(0, 90) || asunto;
 }
-// Misma junta = mismo título limpio, mismo día (hora de México) y mismos acuerdos.
-function huellaMinuta(titulo, fecha, acuerdos) {
-  const t = limpiarTitulo(titulo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const dia = fecha ? new Date(fecha).toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }) : '';
-  const k = acuerdos || [];
-  return [t, dia, k.length, (k[0]?.texto || '').trim().toLowerCase()].join('|');
-}
+// Misma junta = mismo título limpio y mismo día (hora de México). Antes también pedía los mismos acuerdos, pero la IA
+// resume distinto las notas de cada asistente y la junta quedaba dos veces (8 dic).
+const tituloJunta = (titulo) => limpiarTitulo(titulo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const diaMx = (fecha) => (fecha ? new Date(fecha).toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }) : '');
+function huellaMinuta(titulo, fecha) { return tituloJunta(titulo) + '|' + diaMx(fecha); }
 export function quitarMinuta(id) { estado.minutas = estado.minutas.filter((m) => m.id !== id); guardar(); }
 
 // ---------- Entrega a tiempo y semáforo (satisfacción calculada) ----------
@@ -941,7 +941,7 @@ export function saludProyecto(p, hoy = hoyISO()) {
   const base = { vivas: vivas.length, vencidas: vencidas.length, dias, razones: [] };
   if (p.unidades > 0 || estado.proyectos.some((x) => x.programa === p.id)) return { ...base, salud: 'programa', razones: ['Agrupa a sus unidades; cada una tiene su salud'] };
   const fase = p.fase || 'en_curso';
-  if (fase === 'terminado' || fase === 'por_iniciar') return { ...base, salud: 'sin_evaluar', razones: [fase === 'terminado' ? 'Proyecto terminado' : 'Aún no arranca'] };
+  if (fase === 'terminado' || fase === 'por_iniciar' || fase === 'en_evaluacion') return { ...base, salud: 'sin_evaluar', razones: [fase === 'terminado' ? 'Proyecto terminado' : fase === 'en_evaluacion' ? 'En evaluación' : 'Aún no arranca'] };
   const rojo = [], amarillo = [];
   const R = reglas();
   if (vencidas.length >= R.rojoVencidas) rojo.push(`${vencidas.length} tareas vencidas`);
@@ -1125,7 +1125,7 @@ export function revisorDe(m, cuando = Date.now()) {
   return orden[Math.min(turnos, orden.length - 1)];
 }
 export const puedeRevisar = (m, uId) => !m.archivada && (mismaPersona(revisorDe(m), uId) || esAdmin(uId));
-export const porRevisar = (m) => !m.archivada && (m.acuerdos || []).some((k) => !k.tarea && k.decision !== 'descartar') && !minutaDuplicada(m);
+export const porRevisar = (m) => !m.archivada && (m.acuerdos || []).some((k) => acuerdoPendiente(m, k)) && !minutaDuplicada(m);
 export function avanceRevision(m) { const l = m.acuerdos || []; return { hechos: l.filter((k) => k.tarea || (k.decision && (!['reformular', 'modificar'].includes(k.decision) || k.confirmado))).length, total: l.length }; }
 export function decidirAcuerdo(mid, kid, cambios, uId) {
   const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
@@ -1173,17 +1173,60 @@ export const acuerdoAbierto = (k) => !k.tarea && k.decision !== 'descartar';
 export function acuerdoEsMio(m, k, uId) { const r = responsableEquipo(k); return r ? mismaPersona(r, uId) : mismaPersona(revisorDe(m), uId); }
 // WhatsApp 6 dic: cada quien decide SOLO lo suyo, también el Administrador. Lo que no es tuyo no lo tocas: al cerrar la minuta
 // solo se te quita a ti y a los demás les sigue saliendo lo suyo.
-export const puedeDecidir = (m, k, uId) => !m.archivada && acuerdoAbierto(k) && acuerdoEsMio(m, k, uId);
-export const cerradaPara = (m, uId) => Object.keys(m.cerradaPor || {}).some((x) => mismaPersona(x, uId));
-// La misma junta a veces llega dos veces (notas de Gemini y de otra herramienta): se muestra solo la que trae más acuerdos.
-const tituloBase = (t) => String(t || '').replace(/\s+[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}$/, '').trim().toLowerCase();
+export const puedeDecidir = (m, k, uId) => !m.archivada && acuerdoPendiente(m, k) && acuerdoEsMio(m, k, uId);
+// Si cerraste una copia de la misma junta, las otras copias tampoco te salen.
+export const cerradaPara = (m, uId) => [m, ...hermanasDe(m)].some((o) => Object.keys(o.cerradaPor || {}).some((x) => mismaPersona(x, uId)));
+// La misma junta a veces llega dos veces (las notas le llegan a cada asistente y la IA las resume distinto):
+// se muestra una sola. Gana la que ya trae más trabajo (acuerdos decididos), luego la de más acuerdos (feedback Carlos 8 dic:
+// revisó una copia y al otro día le salió la otra como nueva).
+const claveJunta = (m) => tituloJunta(m.titulo) + '|' + diaMx(m.fecha);
+export function hermanasDe(m) {
+  if (!m || m.fuente === 'notion') return [];
+  const c = claveJunta(m);
+  return estado.minutas.filter((o) => o.id !== m.id && o.fuente !== 'notion' && claveJunta(o) === c);
+}
+const pesoMinuta = (m) => [(m.acuerdos || []).filter((k) => k.tarea || k.decision === 'descartar').length, (m.acuerdos || []).length];
 export function minutaDuplicada(m) {
   if (m.fuente === 'notion') return false;
-  const n = (m.acuerdos || []).length, dia = (m.fecha || '').slice(0, 10), t = tituloBase(m.titulo);
-  return estado.minutas.some((o) => o.id !== m.id && o.fuente !== 'notion' && (o.fecha || '').slice(0, 10) === dia && tituloBase(o.titulo) === t
-    && ((o.acuerdos || []).length > n || ((o.acuerdos || []).length === n && o.id < m.id)));
+  const [d, n] = pesoMinuta(m);
+  return hermanasDe(m).some((o) => { const [od, on] = pesoMinuta(o); return od > d || (od === d && (on > n || (on === n && o.id < m.id))); });
 }
-export const misAcuerdosAbiertos = (m, uId) => (m.acuerdos || []).filter((k) => acuerdoAbierto(k) && acuerdoEsMio(m, k, uId));
+// ¿El acuerdo ya es una tarea? (feedback Carlos 8 dic: la minuta proponía el 100 % aunque ya estuviera en sus tareas.)
+// Busca entre las tareas de su responsable de los últimos 45 días una con título parecido. No cuenta las de esta misma minuta.
+const VACIAS = new Set('para con por que los las del una uno unos unas como este esta estos estas sobre entre hacer tener desde hasta cada todo todos todas mas pero sus nuestra nuestro the and for with from that this will into'.split(' '));
+const palabras = (t) => new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !VACIAS.has(w)));
+let indiceTareas = { de: null, lista: [] };
+function tareasRecientes() {
+  if (indiceTareas.de === estado.actividades) return indiceTareas.lista;
+  const desde = new Date(Date.now() - 45 * DIA_MS).toISOString().slice(0, 10);
+  const lista = estado.actividades.filter((a) => !a.archivada && a.titulo && ((a.creada || '').slice(0, 10) >= desde || (a.fecha || '') >= desde || a.estatus !== 'hecho'))
+    .map((a) => ({ a, w: palabras(a.titulo), t: String(a.titulo).toLowerCase().trim() }));
+  indiceTareas = { de: estado.actividades, lista };
+  return lista;
+}
+export function tareaExistente(m, k) {
+  if (!k || k.tarea || k.decision === 'descartar' || k.esOtra) return null;
+  const resp = responsableEquipo(k) || revisorDe(m);
+  const w = palabras(k.texto), t = String(k.texto || '').toLowerCase().trim();
+  if (!t) return null;
+  let mejor = null, puntos = 0;
+  for (const x of tareasRecientes()) {
+    if (x.a.minuta === m.id || (resp && !participa(x.a, resp))) continue;
+    if (x.t === t) return x.a;
+    let comun = 0; w.forEach((p) => { if (x.w.has(p)) comun++; });
+    const p = comun / Math.max(1, Math.min(w.size, x.w.size));
+    if (comun >= 2 && p >= 0.6 && p > puntos) { mejor = x.a; puntos = p; }
+  }
+  return mejor;
+}
+// Abierto y además sin tarea parecida: es lo único que se pide decidir.
+export const acuerdoPendiente = (m, k) => acuerdoAbierto(k) && !tareaExistente(m, k);
+// «Es otra»: el acuerdo se parece a una tarea pero no es la misma; vuelve a pedirse.
+export function marcarEsOtra(mid, kid) {
+  const m = estado.minutas.find((x) => x.id === mid); const k = m?.acuerdos.find((x) => x.id === kid);
+  if (!k) return; k.esOtra = true; estado.minutas = [...estado.minutas]; guardar();
+}
+export const misAcuerdosAbiertos = (m, uId) => (m.acuerdos || []).filter((k) => acuerdoPendiente(m, k) && acuerdoEsMio(m, k, uId));
 export const minutaPendientePara = (m, uId) => !m.archivada && !cerradaPara(m, uId) && !minutaDuplicada(m) && misAcuerdosAbiertos(m, uId).length > 0;
 // Borrador de la tarea de un acuerdo: lo que trae la minuta; el panel pide lo que falte (proyecto, tamaño, fecha).
 export function borradorDeAcuerdo(mid, kid, uId) {
@@ -1195,7 +1238,7 @@ export function borradorDeAcuerdo(mid, kid, uId) {
     notas: [k.detalle, `De la minuta «${m.titulo}»`].filter(Boolean).join('\n') };
 }
 function cierreAutomatico(m, uId) {
-  if (m.archivada || (m.acuerdos || []).some(acuerdoAbierto)) return;
+  if (m.archivada || (m.acuerdos || []).some((k) => acuerdoPendiente(m, k))) return;
   m.archivada = ahora(); m.revision = { ...(m.revision || {}), estado: 'archivada', por: uId, actualizada: ahora() };
   evento(uId, `cerró la minuta «${m.titulo}»`, { cliente: m.cliente });
 }
@@ -1220,7 +1263,7 @@ export function rechazarAcuerdo(mid, kid, uId, deshacer = false) {
 export function cerrarMinutaPara(mid, uId) {
   const m = estado.minutas.find((x) => x.id === mid); if (!m) return { ok: false };
   let rechazadas = 0;
-  (m.acuerdos || []).forEach((k) => { if (acuerdoAbierto(k) && acuerdoEsMio(m, k, uId)) { k.decision = 'descartar'; k.decidio = { por: uId, cuando: ahora(), alCerrar: true }; rechazadas++; } });
+  (m.acuerdos || []).forEach((k) => { if (acuerdoPendiente(m, k) && acuerdoEsMio(m, k, uId)) { k.decision = 'descartar'; k.decidio = { por: uId, cuando: ahora(), alCerrar: true }; rechazadas++; } });
   m.cerradaPor = { ...(m.cerradaPor || {}), [uId]: ahora() };
   cierreAutomatico(m, uId);
   estado.minutas = [...estado.minutas]; guardar();
@@ -1688,8 +1731,8 @@ export function renombrarProyectoLocal(pid, nombre, uId) {
   const p = estado.proyectos.find((x) => x.id === pid); const n = String(nombre || '').trim();
   if (!p) return { ok: false, motivo: 'No encontré el proyecto.' };
   if (!n) return { ok: false, motivo: 'Escribe el nombre.' };
-  if (!esAdmin(uId) && p.responsable !== uId) return { ok: false, motivo: 'Solo el Administrador o el responsable del proyecto lo renombran.' };
-  const antes = p.nombre; p.nombre = n.slice(0, 200);
+  if (!esAdmin(uId) && !mismaPersona(p.responsable, uId)) return { ok: false, motivo: 'Solo el Administrador o el responsable del proyecto lo renombran.' };
+  const antes = p.nombre; p.nombre = n.slice(0, 200); p.nombreCompleto = p.nombre;
   evento(uId, `renombró «${antes}» como «${p.nombre}»`, { cliente: p.cliente });
   estado.proyectos = [...estado.proyectos]; guardar();
   return { ok: true };

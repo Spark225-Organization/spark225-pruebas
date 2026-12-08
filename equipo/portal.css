@@ -684,6 +684,7 @@
 .me-punto.e-en_curso, .me-punto.e-activo { background: var(--verde); }
 .me-punto.e-en_pausa, .me-punto.e-pausado { background: var(--ambar); }
 .me-punto.e-terminado { background: var(--tinta-2); }
+.me-punto.e-en_evaluacion { background: var(--azul, #5b8def); }
 .me-punto.e-cancelado { background: var(--rojo); }
 .pc-fase.ambar { background: color-mix(in srgb, var(--ambar) 20%, transparent); color: var(--tinta); }
 .nav-h { gap: 4px; }

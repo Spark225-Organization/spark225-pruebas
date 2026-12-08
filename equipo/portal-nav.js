@@ -1,12 +1,12 @@
 // Rediseño del Portal (spec 28 nov · Fase 2): menú lateral estilo SSAM, Base de conocimiento y tableros de área.
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612071500';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx, MENU_BASE } from './store.js?v=202612071500';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612081730';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx, MENU_BASE } from './store.js?v=202612081730';
 const MENU_BASE_ETQ = Object.fromEntries(MENU_BASE.map((m) => [m.id, m.etq]));
-import { hoyISO } from './datos.js?v=202612071500';
-import { Interruptores, MODOS } from './admin.js?v=202612071500';
-import { Composicion } from './bloques.js?v=202612071500';
+import { hoyISO } from './datos.js?v=202612081730';
+import { Interruptores, MODOS } from './admin.js?v=202612081730';
+import { Composicion } from './bloques.js?v=202612081730';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [

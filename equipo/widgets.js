@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612071500';
-import { alternarFoco, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona } from './store.js?v=202612071500';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612071500';
-import { hoyISO } from './datos.js?v=202612071500';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612071500';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612071500';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612071500';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612081730';
+import { alternarFoco, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona, acuerdoPendiente, minutaDuplicada } from './store.js?v=202612081730';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612081730';
+import { hoyISO } from './datos.js?v=202612081730';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612081730';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612081730';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612081730';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -318,13 +318,13 @@ function WCorreo({ ctx }) {
 
 // Minutas recientes: son de todo el equipo. Marca cuántos acuerdos aún no tienen tarea.
 function WMinutas({ ctx }) {
-  const l = ctx.db.minutas.slice(0, 3);
-  const pend = ctx.db.minutas.reduce((s, m) => s + m.acuerdos.filter((k) => !k.tarea).length, 0);
+  const l = ctx.db.minutas.filter((m) => !minutaDuplicada(m)).slice(0, 3);
+  const pend = ctx.db.minutas.filter((m) => !minutaDuplicada(m)).reduce((s, m) => s + m.acuerdos.filter((k) => acuerdoPendiente(m, k)).length, 0);
   return html`<div class="w">
     ${cab('nota', 'Minutas', pend ? `${pend} sin tarea` : null)}
     ${l.length === 0 ? html`<p class="w-vacio">Aquí aparecen las juntas que llegan al correo.</p>` : html`<ul class="lista-w">${l.map((m) => {
       const c = ctx.db.clientes.find((x) => x.id === m.cliente);
-      const n = m.acuerdos.filter((k) => !k.tarea).length;
+      const n = m.acuerdos.filter((k) => acuerdoPendiente(m, k)).length;
       return html`<li key=${m.id}><button onClick=${() => ctx.abrirMinuta(m.id)}><span class="bolita" style=${`--c:${c?.color}`}></span><span class="lw-t">${m.titulo}</span>${n ? html`<em class="lw-n num">${n}</em>` : html`<span class="lw-ok">${I('check')}</span>`}</button></li>`;
     })}</ul>`}
   </div>`;

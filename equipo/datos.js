@@ -63,6 +63,7 @@ export const ETAPAS_CLIENTE = [
 ];
 // Proyectos: mismas fases que Master Proyectos de Notion, en español.
 export const FASES_PROYECTO = [
+  { id: 'en_evaluacion', nombre: 'En evaluación' }, // Carlos 7 dic: solo en el Portal; en Notion queda «Not started»
   { id: 'por_iniciar', nombre: 'Por iniciar' },
   { id: 'en_curso', nombre: 'En curso' },
   { id: 'en_pausa', nombre: 'En pausa' },

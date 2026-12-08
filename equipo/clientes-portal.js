@@ -2,13 +2,13 @@
 // Jerarquía que manda: Cliente › Programa › Unidad / subproyecto › Tarea › Responsable.
 // Sin cifras financieras de Spark225 en ninguna de estas pantallas.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612071500';
-import { hoyISO, sumarDias } from './datos.js?v=202612071500';
+import { I, Avatar, fechaRelativa, LogoCliente, Migas, haceCuanto } from './ui.js?v=202612081730';
+import { hoyISO, sumarDias } from './datos.js?v=202612081730';
 import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, cumplimiento, etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto,
-  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir, tipoEfectivo } from './store.js?v=202612071500';
-import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612071500';
-import { MenuEstado, ElegirResponsable, LogoEditable } from './estado-cuenta.js?v=202612071500';
-import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612071500';
+  SEMAFORO, mismaPersona, personasUnicas, esAdmin, porDecidir, tipoEfectivo, acuerdoPendiente, minutaDuplicada } from './store.js?v=202612081730';
+import { FilaMT, Kanban, HojaMT } from './mi-trabajo.js?v=202612081730';
+import { MenuEstado, ElegirResponsable, LogoEditable } from './estado-cuenta.js?v=202612081730';
+import { ProyectosDeCliente } from './proyectos-carpetas.js?v=202612081730';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ETAPAS = [
@@ -248,7 +248,7 @@ export function PipelinePreventa({ ctx }) {
   const grupos = [...new Set(proys.map((p) => p.cliente))].map((cid) => ({ c: clienteDe(cid) || { id: cid, nombre: cid }, ps: proys.filter((p) => p.cliente === cid) }))
     .map((g) => ({ ...g, venc: g.ps.flatMap(tareasDe).filter((a) => vencida(a, hoy)).length, abiertas: g.ps.flatMap(tareasDe).length }))
     .filter((g) => !quien || g.abiertas).sort((a, b) => b.venc - a.venc || a.c.nombre.localeCompare(b.c.nombre));
-  const minutas = db.minutas.filter((m) => grupos.some((g) => g.c.id === m.cliente) && (!m.asistentes?.length || m.asistentes.some((x) => mismaPersona(x, yo)))).slice(0, 6);
+  const minutas = db.minutas.filter((m) => !minutaDuplicada(m) && grupos.some((g) => g.c.id === m.cliente) && (!m.asistentes?.length || m.asistentes.some((x) => mismaPersona(x, yo)))).slice(0, 6);
   const acciones = { decidir: (a) => setHoja({ tipo: 'decidir', a }), espera: (a) => setHoja({ tipo: 'espera', a }) };
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>Pipeline</h1><span class="sub">Trabajo de pre-venta · sin montos ni etapas de GHL</span></div></header>
     <div class="mt-pastillas"><span class="mt-p"><b class="num">${conTrabajo}</b> oportunidades con trabajo</span><span class=${'mt-p roja' + (nVenc ? '' : ' cero')}><b class="num">${nVenc}</b> vencidas</span><span class=${'mt-p ambar' + (sinPaso.length ? '' : ' cero')}><b class="num">${sinPaso.length}</b> sin siguiente paso</span></div>
@@ -257,7 +257,7 @@ export function PipelinePreventa({ ctx }) {
       <select class="control chico" value=${pr.ppTipo} onChange=${(e) => poner({ ppTipo: e.target.value })} aria-label="Tipo"><option value="todos">Tipo: Todos</option><option value="prospectos">Prospectos</option><option value="actuales">Clientes actuales</option></select>
       <div class="segmentado chico mt-vista">${[['lista', 'Lista'], ['kanban', 'Kanban']].map(([k, t]) => html`<button key=${k} aria-pressed=${pr.ppVista === k} onClick=${() => poner({ ppVista: k })}>${t}</button>`)}</div>
     </div></div>
-    ${minutas.length > 0 && html`<div class="pp-minutas">${minutas.map((m) => { const n = (m.acuerdos || []).filter((k) => !k.tarea).length; return html`<button key=${m.id} class="pp-min" onClick=${() => ctx.abrirMinuta(m.id)}><small>${clienteDe(m.cliente)?.nombre || ''} · ${haceCuanto(m.fecha)}</small><b>${m.titulo}</b><span class=${n ? 'ambar' : 'verde'}>${n ? `${n} acuerdos · Revisar` : 'Todo asignado'}</span></button>`; })}</div>`}
+    ${minutas.length > 0 && html`<div class="pp-minutas">${minutas.map((m) => { const n = (m.acuerdos || []).filter((k) => acuerdoPendiente(m, k)).length; return html`<button key=${m.id} class="pp-min" onClick=${() => ctx.abrirMinuta(m.id)}><small>${clienteDe(m.cliente)?.nombre || ''} · ${haceCuanto(m.fecha)}</small><b>${m.titulo}</b><span class=${n ? 'ambar' : 'verde'}>${n ? `${n} acuerdos · Revisar` : 'Todo asignado'}</span></button>`; })}</div>`}
     ${pr.ppVista === 'kanban' ? html`<${Kanban} lista=${todas} ctx=${ctx} hoy=${hoy} acciones=${acciones} />` : html`
       ${grupos.map((g) => html`<section key=${g.c.id} class="mt-cli pp-cli">
         <h3 style=${`--c:${g.c.color || 'var(--tinta-3)'}`}><i></i>${g.c.nombre}<span class="pp-etq">${etapaCliente(g.c) === 'potencial' ? 'Prospecto' : 'Cliente actual · nueva unidad'}</span><small>${g.venc} ${g.venc === 1 ? 'vencida' : 'vencidas'} · ${g.abiertas} abiertas</small></h3>

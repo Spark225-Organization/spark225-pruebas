@@ -2,11 +2,11 @@
 // Filtra por persona (yo, todos, alguien) y por cliente. Se ve en columnas por estatus o en lista por fecha.
 // Arriba van las minutas que llegan del correo: son de todos.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, ESTATUS } from './datos.js?v=202612071500';
-import { vigentes, participa, visiblePara, estatusVisible, prefsDe, guardarPrefs, acuerdoATarea, personasUnicas } from './store.js?v=202612071500';
-import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612071500';
-import { arrastrarActividad, teclasActividad } from './mecha.js?v=202612071500';
-import { useArrastre } from './arrastre.js?v=202612071500';
+import { hoyISO, sumarDias, ESTATUS } from './datos.js?v=202612081730';
+import { vigentes, participa, visiblePara, estatusVisible, prefsDe, guardarPrefs, acuerdoATarea, personasUnicas, acuerdoPendiente } from './store.js?v=202612081730';
+import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612081730';
+import { arrastrarActividad, teclasActividad } from './mecha.js?v=202612081730';
+import { useArrastre } from './arrastre.js?v=202612081730';
 
 const finDeSemana = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, 6 - ((d.getDay() + 6) % 7)); };
 
@@ -142,7 +142,7 @@ function FilaPipe({ a, ctx, hoy, todos }) {
 // ---------- Minutas ----------
 function TarjetaMinuta({ m, ctx }) {
   const c = ctx.db.clientes.find((x) => x.id === m.cliente);
-  const sinTarea = m.acuerdos.filter((k) => !k.tarea).length;
+  const sinTarea = m.acuerdos.filter((k) => acuerdoPendiente(m, k)).length;
   return html`<button class="pm-card" style=${`--c:${c?.color}`} onClick=${() => ctx.abrirMinuta(m.id)}>
     <span class="pm-cli"><i class="bolita"></i>${c?.nombre}<em>${haceCuanto(m.fecha)}</em></span>
     <b>${m.titulo}</b>
@@ -154,7 +154,7 @@ export function HojaMinuta({ id, ctx, cerrar }) {
   const m = ctx.db.minutas.find((x) => x.id === id);
   if (!m) return null;
   const c = ctx.db.clientes.find((x) => x.id === m.cliente);
-  const pend = (m.acuerdos || []).filter((k) => !k.tarea);
+  const pend = (m.acuerdos || []).filter((k) => acuerdoPendiente(m, k));
   const crearUna = (k) => { acuerdoATarea(m.id, k.id, ctx.yo); };
   return html`
     <div class="velo alto" onClick=${cerrar}></div>

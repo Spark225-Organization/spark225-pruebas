@@ -526,6 +526,14 @@ function rpc(nombre: string, p: Fila): Res {
   switch (nombre) {
     case "change_material_status":
       if (soyCliente()) return { data: null, error: { message: "Sin permiso en modo cliente." } };
+      // Filtro obligatorio (retro de Carlos, 7 dic 2026): nada entra a revisión del
+      // cliente sin el checklist final de envío completo y reciente. En la base
+      // real, esta misma regla debe ir en change_material_status (SQL pendiente).
+      if (/^aprobacion_cliente_/.test(p.p_new_status)) {
+        const tipo = p.p_new_status === "aprobacion_cliente_medico" ? "pre_envio_medico" : "pre_envio_grafico";
+        const hecho = (db.pre_send_items ?? []).some((x: Fila) => x.material_id === m!.id && x.tipo === tipo && Date.now() - new Date(x.completado_at ?? 0).getTime() < 30 * 60000);
+        if (!hecho) return { data: null, error: { message: "Falta el checklist final de envío. Use «Enviar al cliente» y complételo." } };
+      }
       moverA(m!, p.p_new_status);
       break;
     case "set_fecha_comprometida":

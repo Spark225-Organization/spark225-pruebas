@@ -90,7 +90,7 @@ export const masivo = {
   fecha: (ms: MaterialAdmin[], fecha: string, motivo: string, reg: Registrar) =>
     porMaterial(ms, async (m) => (await api.materials.setFechaComprometida(m.id, fecha, motivo, "otro")).error, { accion: "masivo_fecha", despues: { fecha_comprometida: fecha }, motivo }, reg),
   etapa: (ms: MaterialAdmin[], status: string, motivo: string, reg: Registrar) =>
-    porMaterial(ms, async (m) => (m.status === status ? null : (await api.materials.changeStatus(m.id, status)).error), { accion: status === "archivado" ? "masivo_archivar" : "masivo_etapa", despues: { status }, motivo }, reg),
+    porMaterial(ms, async (m) => (m.status === status ? null : /^aprobacion_cliente_/.test(status) ? "Para enviar al cliente se exige el checklist de envío: use «Enviar al cliente» en el material." : (await api.materials.changeStatus(m.id, status)).error), { accion: status === "archivado" ? "masivo_archivar" : "masivo_etapa", despues: { status }, motivo }, reg),
   papelera: async (ms: MaterialAdmin[], motivo: string) => {
     const fallos: string[] = [];
     for (const m of ms) {

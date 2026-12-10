@@ -142,10 +142,10 @@ export function ChecklistEnvio({
           </div>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-[#E37439]">
-              <ListChecks className="h-3.5 w-3.5" /> {esCliente(destino) ? `Antes de enviar a ${destinoNombre.toLowerCase()}` : "Checklist del diseñador · obligatorio"}
+              <ListChecks className="h-3.5 w-3.5" /> {esCliente(destino) ? `Checklist final antes de enviar a ${destinoNombre.toLowerCase()} · obligatorio · a cargo de quien envía (Creativo)` : "Checklist del diseñador · obligatorio"}
             </p>
             <h3 className="mt-0.5 truncate text-lg font-bold text-[#0E1E2A]">{material.name}</h3>
-            <p className="text-xs text-[#7A8590]">{formato ? `Formato: ${formato}. ` : ""}Revisa cada punto; lo que no aplique, explica por qué. Sin el checklist completo no se puede enviar.</p>
+            <p className="text-xs text-[#7A8590]">{formato ? `Formato: ${formato}. ` : ""}Revisa cada punto; lo que no aplique, explica por qué. Sin el checklist completo no se puede enviar. Queda registrado a tu nombre{user ? ` (${user.name})` : ""}.</p>
           </div>
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="rounded-full p-1.5 text-[#7A8590] hover:bg-[#F3F4F6]">
             <X className="h-4 w-4" />

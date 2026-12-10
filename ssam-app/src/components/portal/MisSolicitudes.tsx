@@ -38,8 +38,13 @@ export function MisSolicitudes({ abrir }: { abrir: (materialId: string) => void 
   };
 
   return (
-    <section aria-label="Sus solicitudes" className="rounded-2xl border border-[#E3E6EA] bg-white">
-      <h2 className="px-5 pb-1 pt-4 text-sm font-bold text-[#0E1E2A]">Sus solicitudes</h2>
+    <section aria-label="Solicitudes en cola" className="rounded-2xl border border-[#E3E6EA] bg-white">
+      {/* Retro de Carlos (8 dic 2026): una solicitud no es un material. Hasta que
+          Spark225 la acepta no entra a desarrollo ni aparece en Materiales. */}
+      <div className="px-5 pb-1 pt-4">
+        <h2 className="text-sm font-bold text-[#0E1E2A]">Solicitudes en cola</h2>
+        <p className="text-xs text-[#7A8590]">Lo que usted pidió y aún no entra a desarrollo. Cuando Spark225 lo acepte, aparecerá en sus materiales.</p>
+      </div>
       <ul className="divide-y divide-[#EEF0F2]">
         {orden.map((s) => {
           const e = ESTADO[s.estado];
@@ -51,7 +56,10 @@ export function MisSolicitudes({ abrir }: { abrir: (materialId: string) => void 
                   <span className="block truncate text-sm font-semibold text-[#0E1E2A]">{s.titulo}</span>
                   <span className="block text-xs text-[#7A8590]">{s.tipo_pieza}{s.fecha_deseada ? ` · para el ${new Date(`${s.fecha_deseada}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}` : ""}</span>
                 </span>
-                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold", e.c)}>{e.t}</span>
+                {!s.material_id && s.estado !== "rechazada" && (
+                  <span className="shrink-0 rounded-full border border-dashed border-[#9AA4B2] px-2.5 py-1 text-[11px] font-semibold text-[#4E5964]">Solicitud · aún no en desarrollo</span>
+                )}
+                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold", e.c)}>{s.material_id ? "Ya en desarrollo" : e.t}</span>
                 {s.material_id && (
                   <button type="button" onClick={() => abrir(s.material_id!)} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E37439] hover:underline">Ver material <ArrowRight className="h-3.5 w-3.5" /></button>
                 )}

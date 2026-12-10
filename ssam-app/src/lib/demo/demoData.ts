@@ -179,6 +179,17 @@ export function crearBase(): Base {
   const paquete: Fila[] = [];
   const candados: Fila[] = [];
 
+  // Conversaciones de ejemplo distintas por material (retro de Carlos, 8 dic 2026:
+  // antes los cuatro mensajes del cliente decían lo mismo). Pregunta del cliente
+  // y respuesta de Spark225, en pares.
+  const CONVERSACIONES: [string, string][] = [
+    ["¿Podemos destacar más el beneficio principal en la portada?", "Claro. Lo destacamos en la portada y le enviamos la nueva versión para su revisión."],
+    ["La referencia 2 debe citar la IPP vigente, no la anterior.", "Gracias. Actualizamos la referencia 2 a la IPP vigente; ya está en la versión que le compartimos."],
+    ["¿Es posible tener también una versión en formato horizontal?", "Sí. Preparamos la versión horizontal y la sumamos al paquete final; le confirmamos la fecha esta semana."],
+    ["El color del logo se ve distinto al de la guía de marca.", "Tiene razón: corregimos el color con el código de la guía. Puede compararlo con la versión anterior en la ficha."],
+    ["¿Podemos sumar la leyenda de farmacovigilancia al pie?", "Agregada al pie de cada lámina. El área médica de Spark225 ya la validó."],
+  ];
+
   plan.forEach((etapa, i) => {
     const prod = productos[EJERCICIO[i].prod];
     const cli = clientes.find((c) => c.id === prod.cliente_id)!;
@@ -266,9 +277,9 @@ export function crearBase(): Base {
       comentarios.push({ id: nuevoId("c"), material_id: id, texto: "Referencias revisadas; falta validar la cita del estudio en la lámina 3.", autor_id: internos[0].id, visibilidad: "interno", parent_id: null, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 5)) });
     }
     if (CON_HISTORIAL && etapa >= 3) {
-      const cc = { id: nuevoId("c"), material_id: id, texto: "¿Podemos destacar más el beneficio principal en la portada?", autor_id: contacto(cli.id).id, visibilidad: "visible_para_cliente", parent_id: null, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 9)) };
+      const cc = { id: nuevoId("c"), material_id: id, texto: CONVERSACIONES[i % CONVERSACIONES.length][0], autor_id: contacto(cli.id).id, visibilidad: "visible_para_cliente", parent_id: null, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 9)) };
       comentarios.push(cc);
-      comentarios.push({ id: nuevoId("c"), material_id: id, texto: "Claro, lo ajustamos en la siguiente versión.", autor_id: resp.id, visibilidad: "visible_para_cliente", parent_id: cc.id, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 10)) });
+      comentarios.push({ id: nuevoId("c"), material_id: id, texto: CONVERSACIONES[i % CONVERSACIONES.length][1], autor_id: resp.id, visibilidad: "visible_para_cliente", parent_id: cc.id, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 10)) });
     }
     if (CON_HISTORIAL && etapa >= 4) {
       aprobaciones.push({ id: nuevoId("p"), material_id: id, stage: "aprobacion_cliente_medico", decision: i % 4 === 0 ? "cambios" : "aprobado", motivo: i % 4 === 0 ? ["referencias_incorrectas", "ortografia_redaccion", "solicitud_fuera_plan", "otro"][(i / 4) % 4] : null, approver_id: contacto(cli.id).id, comentario: i % 4 === 0 ? "Ajustar el claim de eficacia." : "Contenido médico aprobado.", version_id: null, created_at: iso(masDias(solicitado, 12)) });

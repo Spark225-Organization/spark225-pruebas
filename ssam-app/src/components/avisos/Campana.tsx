@@ -126,9 +126,15 @@ export function Campana() {
         onClick={() => setAbierto((v) => !v)}
         aria-label={nuevos ? `Avisos: ${nuevos} ${nuevos === 1 ? "nuevo" : "nuevos"}` : "Avisos"}
         aria-expanded={abierto}
-        className={cn("relative flex h-9 w-9 items-center justify-center rounded-xl transition-colors", abierto ? "bg-[#F3F4F6] text-[#0E1E2A]" : "text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]")}
+        className={cn(
+          "relative flex h-9 items-center justify-center rounded-xl transition-colors",
+          // Cliente: campana más visible (retro de Carlos, 8 dic 2026), con borde, texto y color si hay avisos.
+          esCliente ? "gap-1.5 border px-3 text-sm font-semibold" : "w-9",
+          esCliente && nuevos > 0 ? "border-[#E37439] bg-[#FFF2EA] text-[#C45B24] hover:bg-[#FFE6D6]" : esCliente ? "border-[#E3E6EA] bg-white text-[#0E1E2A] hover:bg-[#F3F4F6]" : abierto ? "bg-[#F3F4F6] text-[#0E1E2A]" : "text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]",
+        )}
       >
         <Bell className={cn("h-[18px] w-[18px]", urgente && "ssam-campana")} />
+        {esCliente && <span className="hidden sm:inline">Avisos</span>}
         {nuevos > 0 && (
           <span className={cn("absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ring-2 ring-white", urgente ? "bg-[#D64545]" : "bg-[#E37439]")}>
             {nuevos > 9 ? "9+" : nuevos}

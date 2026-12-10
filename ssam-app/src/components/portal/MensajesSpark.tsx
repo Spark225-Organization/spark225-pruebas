@@ -78,6 +78,7 @@ export function MensajesSpark({ materiales, abrir }: { materiales: Material[]; a
           <button type="button" onClick={marcar} className="text-xs font-semibold text-[#7A8590] hover:text-[#E37439]">Marcar como vistos</button>
         )}
       </div>
+      <p className="mt-1 text-xs text-[#4E5964]">Para responder, abra el mensaje: la conversación con Spark225 está en el panel derecho de la ficha del material.</p>
       <ul className="mt-2 divide-y divide-[#EEF0F2]">
         {lista.map((m) => (
           <li key={m.id}>
@@ -86,7 +87,10 @@ export function MensajesSpark({ materiales, abrir }: { materiales: Material[]; a
                 <span className="block truncate text-sm text-[#0E1E2A]"><b>{m.autor}</b> · {nombre(m.material_id)}</span>
                 <span className="block truncate text-xs text-[#4E5964]">{m.texto.split("\n")[0]}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-[#7A8590]">{formatDate(m.created_at)}</span>
+              <span className="flex shrink-0 flex-col items-end gap-0.5">
+                <span className="text-[11px] text-[#7A8590]">{formatDate(m.created_at)}</span>
+                <span className="text-xs font-bold text-[#E37439]">Ver y responder →</span>
+              </span>
             </button>
           </li>
         ))}

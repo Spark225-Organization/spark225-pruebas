@@ -13,12 +13,12 @@ export type Momento =
   | "producir"     // con código o en producción
   | "entregado";   // paquete final entregado o implementado
 
-export const MOMENTOS: { id: Momento; nombre: string; corto: string; color: string }[] = [
-  { id: "revisar", nombre: "Por revisar", corto: "Por revisar", color: "#E37439" },
-  { id: "desarrollo", nombre: "En desarrollo", corto: "En desarrollo", color: "#4E5964" },
-  { id: "aprobado", nombre: "Aprobados", corto: "Aprobados", color: "#7A6FB0" },
-  { id: "producir", nombre: "Por producirse", corto: "Por producirse", color: "#D99A12" },
-  { id: "entregado", nombre: "Entregados", corto: "Entregados", color: "#2E9E5B" },
+export const MOMENTOS: { id: Momento; nombre: string; corto: string; color: string; ayuda: string }[] = [
+  { id: "revisar", nombre: "Pendiente de revisión", corto: "Por revisar", color: "#E37439", ayuda: "Esperan su aprobación" },
+  { id: "desarrollo", nombre: "En desarrollo por Spark225", corto: "En desarrollo", color: "#4E5964", ayuda: "Spark225 los está trabajando" },
+  { id: "aprobado", nombre: "Aprobados · código en trámite", corto: "Aprobados", color: "#7A6FB0", ayuda: "Usted ya los aprobó; falta el código regulatorio" },
+  { id: "producir", nombre: "Por producirse · con código", corto: "Por producirse", color: "#D99A12", ayuda: "Ya tienen código; en producción" },
+  { id: "entregado", nombre: "Entregados", corto: "Entregados", color: "#2E9E5B", ayuda: "Paquete final entregado" },
 ];
 
 export function momento(m: Material): Momento {
@@ -39,6 +39,17 @@ export function seccionCliente(m: Material): SeccionCliente {
   if (momento(m) === "entregado") return "entregado";
   if (m.status === "ideacion") return "planeacion";
   return "vigente";
+}
+
+/** Una sola definición para TODOS los conteos del portal del cliente (retro de
+ *  Carlos, 8 dic 2026): cada material cae en un solo momento, y tarjetas,
+ *  contadores, menú y filtros cuentan desde aquí, así que siempre cuadran.
+ *  «planeacion» es un subconjunto de «desarrollo» (aún no inicia). */
+export type ResumenCliente = { porMomento: Record<Momento, Material[]>; planeacion: Material[]; total: number };
+export function resumenCliente(ms: Material[]): ResumenCliente {
+  const porMomento = { revisar: [], desarrollo: [], aprobado: [], producir: [], entregado: [] } as Record<Momento, Material[]>;
+  for (const m of ms) porMomento[momento(m)].push(m);
+  return { porMomento, planeacion: ms.filter((m) => seccionCliente(m) === "planeacion"), total: ms.length };
 }
 
 /** Materiales que ve un cliente: los de su laboratorio, visibles y no archivados. */
@@ -111,8 +122,9 @@ export interface Indicadores {
 }
 
 export function indicadores(ms: Material[], metricas: Record<string, MaterialMetric | undefined>): Indicadores {
-  const by = (x: Momento) => ms.filter((m) => momento(m) === x).length;
-  const entregados = ms.filter((m) => momento(m) === "entregado");
+  const r = resumenCliente(ms);
+  const by = (x: Momento) => r.porMomento[x].length;
+  const entregados = r.porMomento.entregado;
   const aTiempo = entregados.filter((m) => {
     const met = metricas[m.id];
     if (met?.a_tiempo_vs_requerida != null) return met.a_tiempo_vs_requerida;

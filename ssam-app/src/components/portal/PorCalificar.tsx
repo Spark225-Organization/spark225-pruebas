@@ -10,7 +10,9 @@ import { misCalificaciones, type Calificacion } from "@/lib/cliente";
 import { Calificar, Estrellas } from "@/components/portal/Calificar";
 import { tx } from "@/lib/configBase";
 
-export const calificable = (m: Material) => ["aprobado", "producir", "entregado"].includes(momento(m));
+// Solo se evalúa lo entregado (retro de Carlos, 8 dic 2026): un material aprobado
+// aún no se entrega y no debe aparecer en «Evalúe el material entregado».
+export const calificable = (m: Material) => momento(m) === "entregado";
 
 export function PorCalificar({ materiales }: { materiales: Material[] }) {
   useConfigActiva();

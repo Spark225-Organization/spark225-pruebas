@@ -388,3 +388,26 @@ svg.cifra text{animation:none;stroke-dashoffset:0}
 @media (max-width:860px){.split .navy .rel{max-width:100%}}
 @media (max-width:980px){.top nav a{padding:12px 8px 14px;font-size:14.5px}.top nav{justify-content:flex-start}}
 @media (min-width:700px) and (max-width:980px){.top nav{-webkit-mask-image:none}}
+/* ---------- artículos SEO/GEO ---------- */
+.byline{display:flex;align-items:center;gap:14px;margin-top:30px}
+.byline img{width:56px;height:56px;border-radius:50%;object-fit:cover;object-position:top;background:#1C4670;border:2px solid var(--ama)}
+.byline p{margin:0;font-size:15px;color:#C9D6E3;line-height:1.5}.byline a{color:#fff;font-weight:650}
+.art .fig{margin:0 0 40px}.art .fig img{width:100%;height:auto;border-radius:14px;display:block;box-shadow:0 30px 50px -30px rgba(10,31,51,.45)}
+.art .fig figcaption{font-family:Archivo,sans-serif;font-size:14px;color:var(--piz);margin-top:12px}
+.resumen{background:var(--azul);color:#fff;border-radius:14px;padding:28px 32px;margin:0 0 32px}
+.resumen h2{font-size:22px;margin:0 0 12px;color:var(--ama)}.resumen ul{margin:0;padding-left:20px}.resumen li{font-size:17px;line-height:1.55;margin:8px 0}
+.indice{border:1px solid var(--linea);border-radius:14px;padding:22px 28px;margin:0 0 44px}
+.indice p{font-weight:700;margin:0 0 8px}.indice ol{margin:0;padding-left:20px}.indice li{margin:6px 0}.indice a{color:var(--azul)}
+.art .cuerpo a{color:var(--azul);text-decoration:underline;text-decoration-color:var(--nar);text-underline-offset:3px}
+.art .cuerpo h2{scroll-margin-top:110px}
+.recuadro{background:var(--papel);border-left:4px solid var(--ama);padding:22px 26px;border-radius:0 12px 12px 0;margin:36px 0;font-size:18px}
+.recuadro h4{font-family:Archivo,sans-serif;margin:0 0 8px;font-size:19px;color:var(--azul)}
+.msj{white-space:pre-line;font-family:Archivo,sans-serif;font-size:16px;line-height:1.55;background:#E7F5E9;border-radius:14px 14px 14px 4px;padding:18px 22px;margin:0 0 22px;max-width:520px;color:#14301C}
+.faq details{border-bottom:1px solid var(--linea);padding:16px 0}
+.faq summary{font-family:Archivo,sans-serif;font-weight:650;font-size:19px;cursor:pointer;color:var(--azul)}
+.faq details p{margin:12px 0 0!important;font-size:18px}
+.fuentes{font-size:16px}.nota-legal{font-size:15px!important;color:var(--piz);font-style:italic}
+.autor a{color:var(--azul)}.autor .liga{font-weight:650}
+.nota .img img{display:block}
+.nota .img{aspect-ratio:1200/630!important;height:auto!important;min-height:0!important;padding:0!important;overflow:hidden}
+.nota .img:before,.nota .img:after{display:none!important}

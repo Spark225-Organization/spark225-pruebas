@@ -13,7 +13,7 @@ var top=document.querySelector('.top');
 function onScroll(){top&&top.classList.toggle('scroll',scrollY>20)}
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 // apariciones al desplazarse
-var sel='.intro,.fila,.nota,.creo>div,.puntos li,.formatos>div,.herr,.diag,.destacado .lista>*,.charla>div,.bio>div,.art .cuerpo>*';
+var sel='.intro,.fila,.nota,.creo>div,.puntos li,.formatos>div,.herr,.diag,.destacado .lista>*,.charla>div,.bio>div';
 var els=document.querySelectorAll(sel);
 els.forEach(function(e){var hs=[].filter.call(e.parentNode.children,function(x){return x.matches(sel)});e.style.setProperty('--d',Math.min(hs.indexOf(e),5)*0.08+'s');e.classList.add('r')});
 var ob=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('vis');ob.unobserve(en.target)}})},{rootMargin:'0px 0px -8% 0px'}):null;

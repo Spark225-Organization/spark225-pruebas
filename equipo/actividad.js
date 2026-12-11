@@ -157,11 +157,13 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
 
         <div class="fila-ico arriba" title="Fecha compromiso de entrega">
           ${I('semana')}
-          <div class="fc-compromiso"><span class="fc-etq">Fecha compromiso de entrega${!b.sinFecha && b.fecha ? html`<b> · ${fechaCorta(b.fecha)}</b>` : ''}</span>
-          <div class="chips-scroll">
-            ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${!b.sinFecha && b.fecha === f} onClick=${() => ponerFecha(f)}>${etiquetaDia(f)}</button>`)}
-            <input type="date" class="control fecha-mini" value=${b.sinFecha ? '' : b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => ponerFecha(e.target.value)} aria-label="Fecha compromiso de entrega" title="Fecha compromiso de entrega" />
-          </div></div>
+          <div class="fc-compromiso">
+            <label class="fc-caja"><span>Fecha compromiso de entrega</span>
+              <input type="date" class="control fecha-mini" value=${b.sinFecha ? '' : b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => ponerFecha(e.target.value)} aria-label="Fecha compromiso de entrega" /></label>
+            <div class="chips-scroll">
+              ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${!b.sinFecha && b.fecha === f} onClick=${() => ponerFecha(f)}>${etiquetaDia(f)}</button>`)}
+            </div>
+          </div>
         </div>
         ${rangoF && html`<p class=${'fase-rango' + (fueraF ? ' fuera' : '')}>${I(fueraF ? 'alerta' : 'semana')}${fueraF || `Fase «${b.fasePlan}»: ${textoRangoFase(rangoF)}`}</p>`}
 

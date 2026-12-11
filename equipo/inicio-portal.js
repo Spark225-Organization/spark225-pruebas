@@ -2,17 +2,17 @@
 // encabezado · banner Objetivos 2027 · 4 indicadores · Clientes activos / potenciales / proyectos internos ·
 // Lo que está pasando · Hoy (60 %) y columna derecha (40 %): Foco, Agenda, Correo y Minutas por revisar.
 // Regla de dinero: la ÚNICA cifra financiera de Spark225 en todo el Portal es la del banner (WIG y Venta 2027).
-import { Composicion } from './bloques.js?v=202612081730';
+import { Composicion } from './bloques.js?v=202612111100';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612081730';
-import { hoyISO, sumarDias } from './datos.js?v=202612081730';
-import { reglas, tx } from './store.js?v=202612081730';
+import { I, Avatar } from './ui.js?v=202612111100';
+import { hoyISO, sumarDias } from './datos.js?v=202612111100';
+import { reglas, tx } from './store.js?v=202612111100';
 import { vigentes, participa, visiblePara, esAdmin, cumplimiento, objetivosVigentes, historialObjetivos, publicarObjetivos,
-  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, minutaPendientePara, misAcuerdosAbiertos } from './store.js?v=202612081730';
-import { WidgetSuelto } from './widgets.js?v=202612081730';
-import { tipoProyecto } from './proyectos-carpetas.js?v=202612081730';
-import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612081730';
-import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612081730';
+  etapaCliente, semaforoCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, minutaPendientePara, misAcuerdosAbiertos } from './store.js?v=202612111100';
+import { WidgetSuelto, FocoAncho } from './widgets.js?v=202612111100';
+import { tipoProyecto } from './proyectos-carpetas.js?v=202612111100';
+import { guardarPrefs as guardarPrefsPy } from './store.js?v=202612111100';
+import { agrupar, ListaAgrupada } from './portal-nav.js?v=202612111100';
 
 const fmt = (o) => new Intl.DateTimeFormat('es-MX', o);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -258,10 +258,9 @@ export function InicioPortal(ctx) {
       indicadores: html`<${Indicadores} ctx=${ctx} hoy=${hoy} ver=${setDetalle} />`,
       cuentas: html`<${TarjetasCuentas} ctx=${ctx} hoy=${hoy} />`,
       loquepasa: html`<${LoQuePasa} ctx=${ctx} hoy=${hoy} />`,
-      columnas: html`<div class="ip-cols">
+      columnas: html`<${FocoAncho} ctx=${ctx} hoy=${hoy} /><div class="ip-cols">
       <div class="ip-izq"><${Hoy} ctx=${ctx} hoy=${hoy} /></div>
       <div class="ip-der">
-        <${WidgetSuelto} tipo="foco" ctx=${ctx} hoy=${hoy} />
         <${WidgetSuelto} tipo="agenda" ctx=${ctx} hoy=${hoy} />
         <${WidgetSuelto} tipo="correo" ctx=${ctx} hoy=${hoy} />
         <${MinutasPorRevisar} ctx=${ctx} />

@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612081730';
-import { alternarFoco, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona, acuerdoPendiente, minutaDuplicada } from './store.js?v=202612081730';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612081730';
-import { hoyISO } from './datos.js?v=202612081730';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612081730';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612081730';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612081730';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612111100';
+import { alternarFoco, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona, acuerdoPendiente, minutaDuplicada } from './store.js?v=202612111100';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612111100';
+import { hoyISO } from './datos.js?v=202612111100';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612111100';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612111100';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612111100';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -543,4 +543,63 @@ export function WidgetSuelto({ tipo, ctx, hoy }) {
   const persona = ctx.yo;
   const suyas = vigentes().filter((a) => participa(a, persona) && visiblePara(a, ctx.yo));
   return html`<div class="w-celda t-s w-suelto"><${Widget} w=${{ id: 'suelto-' + tipo, tipo }} ctx=${ctx} persona=${persona} hoy=${hoy} suyas=${suyas} editable=${false} /></div>`;
+}
+
+// Foco a lo ancho del Inicio (Adán, 11 dic): tus 3 lugares de foco en fila y, abajo, todas tus tareas abiertas
+// para escoger, con buscador y filtros (vencidas, hoy, esta semana, todas). Se agregan y quitan con un toque.
+export function FocoAncho({ ctx, hoy }) {
+  const persona = ctx.yo;
+  const [, refrescar] = useState(0);
+  const [elegir, setElegir] = useState(false);
+  const [q, setQ] = useState('');
+  const [filtro, setFiltro] = useState('todas');
+  const suyas = vigentes().filter((a) => participa(a, persona) && visiblePara(a, ctx.yo));
+  const deHoy = suyas.filter((a) => a.fecha === hoy);
+  const hechas = deHoy.filter((a) => a.estatus === 'hecho').length;
+  const foco = suyas.filter((a) => a.foco === hoy && a.responsable === persona);
+  const abiertos = foco.filter((a) => a.estatus !== 'hecho').length;
+  const finSemana = sumarDias(hoy, 6);
+  const norm = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const cli = (a) => ctx.db.clientes.find((x) => x.id === a.cliente);
+  const abiertas = suyas.filter((a) => a.responsable === persona && a.estatus !== 'hecho' && a.foco !== hoy);
+  const FILTROS = [
+    ['vencidas', 'Vencidas', (a) => !a.sinFecha && a.fecha < hoy],
+    ['hoy', 'Hoy', (a) => !a.sinFecha && a.fecha === hoy],
+    ['semana', 'Esta semana', (a) => !a.sinFecha && a.fecha >= hoy && a.fecha <= finSemana],
+    ['todas', 'Todas', () => true],
+  ];
+  const fn = FILTROS.find((f) => f[0] === filtro)[2];
+  const candidatas = abiertas.filter(fn).filter((a) => !q || norm(a.titulo + ' ' + (cli(a)?.nombre || '')).includes(norm(q)))
+    .sort((a, b) => (a.sinFecha - b.sinFecha) || (a.fecha || '9').localeCompare(b.fecha || '9'));
+  const alternar = (a) => { const r = alternarFoco(a.id, ctx.yo); if (!r.ok) ctx.toast(r.motivo || 'Máximo 3 en foco'); refrescar((n) => n + 1); };
+  const lugares = [0, 1, 2].map((k) => foco[k] || null);
+  const C = 2 * Math.PI * 28;
+  const pct = deHoy.length ? hechas / deHoy.length : 0;
+  return html`<section class="foco-ancho">
+    <div class="fa-cab">
+      <svg width="64" height="64" viewBox="0 0 72 72" role="img" aria-label=${`${hechas} de ${deHoy.length} de hoy hechas`}>
+        <defs><linearGradient id="g-anillo-fa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5C245" /><stop offset="1" stop-color="#E47739" /></linearGradient></defs>
+        <circle cx="36" cy="36" r="28" fill="none" stroke="var(--grafito)" stroke-width="8" />
+        <circle cx="36" cy="36" r="28" fill="none" stroke="url(#g-anillo-fa)" stroke-width="8" stroke-linecap="round" stroke-dasharray=${C} stroke-dashoffset=${C * (1 - pct)} transform="rotate(-90 36 36)" style="transition:stroke-dashoffset 400ms var(--ease)" />
+        <text x="36" y="41" text-anchor="middle" class="anillo-num">${hechas}/${deHoy.length}</text>
+      </svg>
+      <div class="fa-tit"><h2>Foco de hoy</h2><span class="tenue">${foco.length}/3 · lo que sí o sí sale hoy</span></div>
+      <button class=${'btn ' + (elegir ? 'fantasma' : 'prim')} onClick=${() => setElegir(!elegir)}>${elegir ? 'Listo' : abiertos < 3 ? 'Escoger tareas' : 'Cambiar'}</button>
+    </div>
+    <ol class="fa-lugares">${lugares.map((a, k) => a
+      ? html`<li key=${a.id} class=${'fa-lugar' + (a.estatus === 'hecho' ? ' hecha' : '')} style=${`--c:${cli(a)?.color || 'var(--tinta-3)'}`}>
+          <button class="fa-abrir" onClick=${() => ctx.abrir(a.id)}><span class="fa-num num">${k + 1}</span><span class="fa-txt"><b>${a.titulo}</b><small>${cli(a)?.nombre || ''}${a.sinFecha ? '' : ' · ' + fechaRelativa(a.fecha)}</small></span></button>
+          <button class="foco-x" onClick=${() => alternar(a)} aria-label=${`Quitar «${a.titulo}» del foco`} title="Quitar del foco">×</button></li>`
+      : html`<li key=${'v' + k} class="fa-lugar vacio"><button class="fa-abrir" onClick=${() => setElegir(true)}><span class="fa-num num">${k + 1}</span><span class="fa-txt tenue">Escoge una tarea</span></button></li>`)}</ol>
+    ${elegir && html`<div class="fa-pick">
+      <div class="fa-filtros">
+        <input class="control fa-buscar" autofocus placeholder="Buscar en mis tareas" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Buscar en mis tareas" />
+        <div class="fa-chips" role="radiogroup" aria-label="Filtro">${FILTROS.map(([id, t, f]) => html`<button key=${id} role="radio" class="chip-op" aria-checked=${filtro === id} aria-pressed=${filtro === id} onClick=${() => setFiltro(id)}>${t} <small class="num">${abiertas.filter(f).length}</small></button>`)}</div>
+      </div>
+      ${candidatas.length ? html`<ul class="fa-cands">${candidatas.map((a) => { const tarde = !a.sinFecha && a.fecha < hoy; const lleno = abiertos >= 3;
+        return html`<li key=${a.id}><button disabled=${lleno} title=${lleno ? 'Ya tienes 3 en foco: quita una primero' : 'Agregar al foco'} style=${`--c:${cli(a)?.color || 'var(--tinta-3)'}`} onClick=${() => alternar(a)}>
+          <i class="bolita"></i><span class="fa-txt"><b>${a.titulo}</b><small>${cli(a)?.nombre || ''}</small></span><small class=${'num fa-f' + (tarde ? ' rojo' : '')}>${a.sinFecha ? 'sin fecha' : fechaRelativa(a.fecha)}</small><span class="fa-mas" aria-hidden="true">+</span></button></li>`; })}</ul>`
+        : html`<p class="tenue fa-vacio">${abiertas.length ? 'Nada con ese filtro.' : 'No tienes tareas abiertas.'}</p>`}
+    </div>`}
+  </section>`;
 }

@@ -1,11 +1,11 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612081730';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612081730';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612081730';
-import { colaborador } from './nube.js?v=202612081730';
-import { LoQueNecesita } from './necesita.js?v=202612081730';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612081730';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612111100';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612111100';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612111100';
+import { colaborador } from './nube.js?v=202612111100';
+import { LoQueNecesita } from './necesita.js?v=202612111100';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612111100';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -155,12 +155,13 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
         ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
         ${!esNueva && original.fecha && vecesReprogramada(original) >= 1 && managerDe(original.responsable) && html`<p class="aviso-repro">${I('alerta')}Ya se reprogramó ${vecesReprogramada(original)} ${vecesReprogramada(original) === 1 ? 'vez' : 'veces'}: si cambias la fecha, queda pendiente hasta que la apruebe el manager.</p>`}
 
-        <div class="fila-ico" title="Fecha">
+        <div class="fila-ico arriba" title="Fecha compromiso de entrega">
           ${I('semana')}
+          <div class="fc-compromiso"><span class="fc-etq">Fecha compromiso de entrega${!b.sinFecha && b.fecha ? html`<b> · ${fechaCorta(b.fecha)}</b>` : ''}</span>
           <div class="chips-scroll">
             ${dias.map((f) => html`<button key=${f} class="chip-op" aria-pressed=${!b.sinFecha && b.fecha === f} onClick=${() => ponerFecha(f)}>${etiquetaDia(f)}</button>`)}
-            <input type="date" class="control fecha-mini" value=${b.sinFecha ? '' : b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => ponerFecha(e.target.value)} aria-label="Otra fecha de compromiso" />
-          </div>
+            <input type="date" class="control fecha-mini" value=${b.sinFecha ? '' : b.fecha} min=${rangoF?.inicio || ''} max=${rangoF?.fin || ''} onInput=${(e) => ponerFecha(e.target.value)} aria-label="Fecha compromiso de entrega" title="Fecha compromiso de entrega" />
+          </div></div>
         </div>
         ${rangoF && html`<p class=${'fase-rango' + (fueraF ? ' fuera' : '')}>${I(fueraF ? 'alerta' : 'semana')}${fueraF || `Fase «${b.fasePlan}»: ${textoRangoFase(rangoF)}`}</p>`}
 
@@ -210,8 +211,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
 
         <div class="fila-ico" title="Cliente">
           ${I('clientes')}
-          <div class="chips-scroll">${db.clientes.filter((c) => !c.privado || b.responsable === yo).map((c) => html`<button key=${c.id} class="cli-op" style=${`--c:${c.color}`} aria-pressed=${b.cliente === c.id}
-            onClick=${() => { setB((x) => ({ ...x, cliente: c.id, proyecto: db.proyectos.some((p) => p.id === x.proyecto && p.cliente === c.id) ? x.proyecto : 'g-' + c.id })); }}><i></i>${c.nombre}</button>`)}</div>
+          <${ListaClientes} clientes=${db.clientes.filter((c) => !c.privado || b.responsable === yo)} actual=${b.cliente}
+            elegir=${(id) => setB((x) => ({ ...x, cliente: id, proyecto: db.proyectos.some((p) => p.id === x.proyecto && p.cliente === id) ? x.proyecto : 'g-' + id }))} />
         </div>
 
         <${LoQueNecesita} b=${b} set=${set} db=${db} yo=${yo} abrir=${abrir} />
@@ -354,4 +355,23 @@ function DetalleTarea({ a, b, set, db }) {
           ${muchos && html`<button class="enlace" onClick=${() => setVerTodo(!verTodo)}>${verTodo ? 'Ver menos' : `Ver todo (${bloques.length})`}</button>`}</div>`}
     </div>`}
   </section>`;
+}
+
+// Cliente de la tarea (Adán, 11 dic): lista vertical con buscador, no chips de lado a lado:
+// en la Mac, deslizar de lado en la fila de chips regresaba la página.
+function ListaClientes({ clientes, actual, elegir }) {
+  const [abierta, setAbierta] = useState(false);
+  const [q, setQ] = useState('');
+  const c = clientes.find((x) => x.id === actual);
+  const norm = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const lista = clientes.filter((x) => norm(x.nombre).includes(norm(q)));
+  if (!abierta) return html`<button class="lc-actual" style=${`--c:${c?.color || 'var(--tinta-3)'}`} onClick=${() => setAbierta(true)} aria-haspopup="listbox">
+    <i></i><span>${c?.nombre || 'Elige el cliente'}</span><small>Cambiar</small></button>`;
+  return html`<div class="lc-caja">
+    <input class="control lc-buscar" autofocus placeholder="Buscar cliente" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Buscar cliente"
+      onKeyDown=${(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAbierta(false); } if (e.key === 'Enter' && lista[0]) { elegir(lista[0].id); setAbierta(false); setQ(''); } }} />
+    <ul class="lc-lista" role="listbox" aria-label="Clientes">${lista.map((x) => html`<li key=${x.id}><button role="option" aria-selected=${x.id === actual} style=${`--c:${x.color}`}
+      onClick=${() => { elegir(x.id); setAbierta(false); setQ(''); }}><i></i><span>${x.nombre}</span>${x.id === actual ? html`<small>Actual</small>` : null}</button></li>`)}
+      ${!lista.length && html`<li class="tenue lc-vacio">Ningún cliente con «${q}»</li>`}</ul>
+  </div>`;
 }

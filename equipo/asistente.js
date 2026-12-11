@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612081730';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612081730';
-import { colaborador } from './nube.js?v=202612081730';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612081730';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612111100';
+import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612111100';
+import { colaborador } from './nube.js?v=202612111100';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612111100';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -168,7 +168,7 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
       resumen: (x) => (x === '__sin' ? 'Sin fase' : x) },
     { id: 'responsable', tipo: 'opciones', corto: 'Quién', pregunta: '¿Quién la hace?', ayuda: 'Le llega un aviso si no eres tú.',
       opciones: db.personas.map((p) => ({ id: p.id, nombre: p.id === yo ? 'Yo' : p.corto, sub: p.puesto, persona: p })), resumen: (x) => (x === yo ? 'Yo' : nombreP(x)) },
-    { id: 'fecha', tipo: 'fecha', corto: 'Para cuándo', pregunta: '¿Para cuándo?', falta: 'Elige una fecha.', resumen: (x) => fechaRelativa(x),
+    { id: 'fecha', tipo: 'fecha', corto: 'Compromiso de entrega', pregunta: 'Fecha compromiso de entrega', falta: 'Elige la fecha compromiso de entrega.', resumen: (x) => fechaRelativa(x),
       // Fechas por fase: si la fase tiene fechas, la tarea debe caer dentro.
       ayuda: (v) => { const r = rangoDeFase(proyectoFinal(v), faseFinal(v)); return r ? `La fase «${faseFinal(v)}» va del ${textoRangoFase(r).replace(' – ', ' al ')}.` : null; },
       rango: (v) => rangoDeFase(proyectoFinal(v), faseFinal(v)),

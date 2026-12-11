@@ -1,9 +1,9 @@
 // Mover un proyecto (Daily 4 dic): a otro cliente, a otra cuenta o dentro de otro proyecto.
 // Sus tareas y sus unidades se van con él. En Notion cambian «Cliente» y «Programa padre» (función colaborador).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612081730';
-import { cuentasDe, moverProyectoLocal, etapaCliente } from './store.js?v=202612081730';
-import { colaborador } from './nube.js?v=202612081730';
+import { I } from './ui.js?v=202612111100';
+import { cuentasDe, moverProyectoLocal, etapaCliente } from './store.js?v=202612111100';
+import { colaborador } from './nube.js?v=202612111100';
 
 export function MoverProyecto({ p, ctx, cerrar }) {
   const { db, yo } = ctx;

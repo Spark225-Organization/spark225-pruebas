@@ -1,11 +1,12 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612111300';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion } from './store.js?v=202612111300';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612111300';
-import { colaborador } from './nube.js?v=202612111300';
-import { LoQueNecesita } from './necesita.js?v=202612111300';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612111300';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612111500';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612111500';
+import { AvisoDuplicada } from './asistente.js?v=202612111500';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612111500';
+import { colaborador } from './nube.js?v=202612111500';
+import { LoQueNecesita } from './necesita.js?v=202612111500';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612111500';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -23,6 +24,9 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
   const [nuevoEnlace, setNuevoEnlace] = useState('');
   const titulo = useRef();
   const esNueva = !original.id;
+  // Tarea nueva con título parecido a otra abierta del mismo cliente: se avisa y se pide confirmar.
+  const dups = useMemo(() => (esNueva && (b.titulo || '').trim().length >= 4 ? posiblesDuplicadas({ titulo: b.titulo, cliente: b.cliente }) : []), [esNueva, b.titulo, b.cliente]);
+  const [dupOk, setDupOk] = useState(false);
   const hoy = hoyISO();
 
   useEffect(() => { if (esNueva) titulo.current?.focus(); }, []);
@@ -91,6 +95,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
     if (esNueva && !personal && (!b.proyecto || String(b.proyecto).startsWith('g-'))) { e.proyecto = 'Elige el proyecto (o márcala como Personal).'; }
     setErrores(e);
     if (Object.values(e).some(Boolean)) { if (e.proyecto || e.esfuerzo || e.repeticion) setMas(true); toast('No se guardó: ' + Object.values(e).find(Boolean)); return; }
+    if (esNueva && dups.length && !dupOk) { setDupOk(true); toast('Ya existe una tarea parecida. Revísala o toca «Agregar de todos modos».'); return; }
     if (esNueva) {
       const a = crear(b, yo);
       toast(a.responsable === yo ? 'Listo' : `Asignada a ${responsable?.corto}`);
@@ -136,6 +141,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
           <textarea ref=${titulo} class=${'titulo-campo' + (errores.titulo ? ' error' : '')} rows="2" placeholder="Nueva actividad" value=${b.titulo}
             onInput=${(e) => set('titulo', e.target.value)} aria-label="Nombre de la tarea"></textarea>
           <span class="ct-lapiz" aria-hidden="true">${I('editar')}</span></label>
+        ${dups.length > 0 && html`<${AvisoDuplicada} lista=${dups} ctx=${{ yo, db, abrir }} salir=${cerrar} />`}
         ${aCargo}
         <${Raci} b=${b} set=${set} db=${db} yo=${yo} />
         <div class="cajon-resumen">
@@ -260,7 +266,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
       </div>
 
       <div class="cajon-pie">
-        <button class="btn prim ancho" onClick=${guardar}>${esNueva ? 'Agregar' : 'Guardar'}</button>
+        <button class="btn prim ancho" onClick=${guardar}>${esNueva ? (dups.length && dupOk ? 'Agregar de todos modos' : 'Agregar') : 'Guardar'}</button>
       </div>
     </aside>
     ${descartar && html`

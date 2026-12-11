@@ -3,9 +3,9 @@
 // y la minuta vuelve a abrirse para seguir. Rechazar se guarda al momento (se puede deshacer).
 // «Ya terminé» saca la minuta de tu lista; se archiva sola cuando nadie tiene nada abierto.
 import { html } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612111300';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612111500';
 import { revisorDe, organizadorDe, minutaPrivada, esAdmin, acuerdoAbierto, acuerdoEsMio, puedeDecidir, misAcuerdosAbiertos, cerradaPara,
-  borradorDeAcuerdo, rechazarAcuerdo, cerrarMinutaPara, reabrirMinuta, minutaDuplicada, tareaExistente, marcarEsOtra } from './store.js?v=202612111300';
+  borradorDeAcuerdo, rechazarAcuerdo, cerrarMinutaPara, reabrirMinuta, minutaDuplicada, tareaExistente, marcarEsOtra } from './store.js?v=202612111500';
 
 export function RevisionMinuta({ id, ctx, cerrar }) {
   const { db, yo } = ctx;

@@ -1,10 +1,10 @@
 // Asistentes para crear: una pregunta a la vez, con guía y sin formularios largos.
 // Sirve para tarea, cliente y proyecto. Enter avanza, Esc cierra, cada respuesta se puede corregir en el resumen.
 import { html, useState, useEffect, useLayoutEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612111300';
-import { crear, nuevaVacia, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612111300';
-import { colaborador } from './nube.js?v=202612111300';
-import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612111300';
+import { hoyISO, sumarDias, SALUD, CARITAS, COLORES_CLIENTE, PRIORIDADES, ETAPAS_CLIENTE } from './datos.js?v=202612111500';
+import { crear, nuevaVacia, posiblesDuplicadas, crearCliente, crearProyecto, actualizarCliente, fasesProyecto, rangoDeFase, fueraDeFase, textoRangoFase } from './store.js?v=202612111500';
+import { colaborador } from './nube.js?v=202612111500';
+import { I, Avatar, LogoCliente, Carita, fechaRelativa, fechaCorta } from './ui.js?v=202612111500';
 
 // ---------- Opciones de fecha que entiende cualquiera ----------
 function opcionesFecha(conSinFecha) {
@@ -27,7 +27,7 @@ function opcionesFecha(conSinFecha) {
 }
 
 // ---------- Asistente genérico ----------
-export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar, Vista }) {
+export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar, Vista, Aviso, hayAviso }) {
   const [v, setV] = useState(inicial);
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
@@ -57,7 +57,9 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
     ir(i + 1);
   };
   const elegir = (val) => { setV((x) => ({ ...x, [paso.id]: val })); setTimeout(() => siguiente(val), 170); };
-  const terminar = () => { const r = alCrear(v); if (r === false) return; cerrar(); };
+  // Si hay un aviso (p. ej. ya existe una tarea parecida), Enter no crea: hay que tocar «Crear de todos modos».
+  const avisar = enResumen && hayAviso?.(v);
+  const terminar = (teclado) => { if (teclado === true && avisar) return; const r = alCrear(v); if (r === false) return; cerrar(); };
 
   // El teclado siempre usa el estado más reciente (vía ref), aunque se escriba muy rápido.
   const ultimo = useRef();
@@ -69,7 +71,7 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
       else if (e.key === 'Enter' && !e.shiftKey) {
         if (document.activeElement?.type === 'date') return;
         if (document.activeElement?.tagName === 'BUTTON') return; // un botón enfocado ya responde a Enter por sí solo
-        e.preventDefault(); u.enResumen ? u.terminar() : u.siguiente();
+        e.preventDefault(); u.enResumen ? u.terminar(true) : u.siguiente();
       }
     };
     addEventListener('keydown', k);
@@ -89,6 +91,7 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
         ${enResumen
           ? html`<h2 class="asis-q">¿Todo bien?</h2>
             <p class="asis-ayuda">Toca cualquier dato para corregirlo.</p>
+            ${avisar && html`<${Aviso} v=${v} cerrar=${cerrar} />`}
             ${Vista && html`<div class="asis-vista"><${Vista} v=${v} /></div>`}
             <ul class="asis-resumen">${activos.map((p, k) => html`<li key=${p.id}><button onClick=${() => ir(k)}><span>${p.corto}</span><b>${p.resumen(v[p.id], v) || '—'}</b>${I('flecha', 'rot-180')}</button></li>`)}</ul>`
           : html`<h2 class="asis-q">${paso.pregunta}</h2>
@@ -99,7 +102,7 @@ export function Asistente({ titulo, pasos, inicial, textoCrear, alCrear, cerrar,
       <div class="asis-pie">
         ${i > 0 ? html`<button class="btn fantasma" onClick=${() => ir(i - 1)}>Atrás</button>` : html`<span></span>`}
         ${enResumen
-          ? html`<button class="btn prim asis-crear" onClick=${terminar}>${I('check')}${textoCrear}</button>`
+          ? html`<button class="btn prim asis-crear" onClick=${() => terminar()}>${I('check')}${avisar ? 'Crear de todos modos' : textoCrear}</button>`
           : html`<button class="btn prim" onClick=${() => siguiente()}>${paso.opcional && (v[paso.id] === undefined || v[paso.id] === null) ? 'Omitir' : 'Siguiente'}<kbd>↵</kbd></button>`}
       </div>
     </div>`;
@@ -182,7 +185,10 @@ export function AsistenteTarea({ ctx, inicial = {}, cerrar }) {
       <div class="tj-top"><span class="tj-cli">${c?.nombre}</span><${Avatar} p=${db.personas.find((p) => p.id === v.responsable)} /></div>
       <div class="tj-t">${v.titulo}</div><div class="tj-f">${fechaRelativa(v.fecha)}</div></div>`;
   };
+  const dups = (v) => posiblesDuplicadas({ titulo: v.titulo, cliente: v.cliente });
+  const Aviso = ({ v, cerrar: salir }) => html`<${AvisoDuplicada} lista=${dups(v)} ctx=${ctx} salir=${salir} />`;
   return html`<${Asistente} titulo="Nueva tarea" textoCrear="Crear tarea" pasos=${pasos} Vista=${Vista} cerrar=${cerrar}
+    Aviso=${Aviso} hayAviso=${(v) => dups(v).length > 0}
     inicial=${{ responsable: ctx.persona || yo, fecha: undefined, ...inicial }}
     alCrear=${(v) => {
       if (v.proyecto === '__nuevo') { ctx.toast('Crea el proyecto y luego la tarea'); return setTimeout(() => ctx.crear('proyecto', { cliente: v.cliente }), 50); }
@@ -262,5 +268,16 @@ export function MenuCrear({ elegir, cerrar, proyecto = null, cliente = null }) {
   return html`<div class="menu-crear" ref=${ref} role="menu" aria-label="Crear">
     <p class="mc-t">Crear</p>
     ${ops.map(([id, ico, t, kbd]) => html`<button key=${id} role="menuitem" class=${id.endsWith('-aqui') ? 'mc-aqui' : ''} onClick=${() => elegir(id)}><span class="mc-ico">${I(ico)}</span><span class="mc-txt">${t}</span>${kbd && html`<kbd>${kbd}</kbd>`}</button>`)}
+  </div>`;
+}
+
+// Aviso compartido: «Ya existe una tarea parecida». Abre la existente para no duplicar.
+export function AvisoDuplicada({ lista, ctx, salir }) {
+  if (!lista?.length) return null;
+  const quien = (id) => (id === ctx.yo ? 'tú' : ctx.db.personas.find((p) => p.id === id)?.corto || 'sin asignar');
+  return html`<div class="aviso-dup" role="alert">
+    <p>${I('alerta')}<b>${lista.length === 1 ? 'Ya existe una tarea parecida' : `Ya existen ${lista.length} tareas parecidas`}.</b> Si es la misma, ábrela en vez de crear otra.</p>
+    <ul>${lista.map((a) => html`<li key=${a.id}><button onClick=${() => { salir?.(); setTimeout(() => ctx.abrir(a.id), 30); }}>
+      <span>${a.titulo}</span><small>${quien(a.responsable)} · ${a.sinFecha ? 'sin fecha' : fechaRelativa(a.fecha)}</small></button></li>`)}</ul>
   </div>`;
 }

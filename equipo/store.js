@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612111300';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612111500';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -597,7 +597,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612111300';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612111500';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo']);
@@ -1736,4 +1736,25 @@ export function renombrarProyectoLocal(pid, nombre, uId) {
   evento(uId, `renombró «${antes}» como «${p.nombre}»`, { cliente: p.cliente });
   estado.proyectos = [...estado.proyectos]; guardar();
   return { ok: true };
+}
+
+// ---------- Aviso de tarea duplicada ----------
+// Busca tareas abiertas del mismo cliente con un título igual o muy parecido, para avisar antes de crear otra.
+const VACIAS_DUP = new Set(['para', 'con', 'del', 'las', 'los', 'una', 'uno', 'que', 'por', 'sus', 'mas', 'como', 'esta', 'este', 'sobre', 'entre', 'hacia']);
+const palabrasDe = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ')
+  .split(/\s+/).filter((w) => w.length > 2 && !VACIAS_DUP.has(w));
+export function posiblesDuplicadas({ titulo, cliente }, excluirId) {
+  const nuevas = palabrasDe(titulo);
+  if (!nuevas.length) return [];
+  const junta = nuevas.join(' ');
+  return estado.actividades.filter((a) => {
+    if (a.id === excluirId || a.archivada || a.estatus === 'hecho') return false;
+    if (cliente && a.cliente !== cliente) return false;
+    const otras = palabrasDe(a.titulo);
+    if (!otras.length) return false;
+    const otraJ = otras.join(' ');
+    if (junta === otraJ || (junta.length > 8 && otraJ.includes(junta)) || (otraJ.length > 8 && junta.includes(otraJ))) return true;
+    const s = new Set(otras); const comunes = [...new Set(nuevas)].filter((w) => s.has(w)).length;
+    return comunes >= 2 && comunes / Math.min(new Set(nuevas).size, s.size) >= 0.7;
+  }).slice(0, 4);
 }

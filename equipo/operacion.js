@@ -3,10 +3,10 @@
 // y los huecos de gobierno (tareas sin responsable, fecha, proyecto o prioridad), que aquí mismo se corrigen en grupo.
 // Cada número abre exactamente las tareas que cuenta.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612111500';
-import { hoyISO, PRIORIDADES } from './datos.js?v=202612111500';
-import { datosOperacion, huecosDe, diasTarde, mismaPersona, masivoReasignar, masivoFecha, actualizar } from './store.js?v=202612111500';
-import { HojaDetalle } from './inicio-portal.js?v=202612111500';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612111700';
+import { hoyISO, PRIORIDADES } from './datos.js?v=202612111700';
+import { datosOperacion, huecosDe, diasTarde, mismaPersona, masivoReasignar, masivoFecha, actualizar } from './store.js?v=202612111700';
+import { HojaDetalle } from './inicio-portal.js?v=202612111700';
 
 const INDICADORES = [
   { k: 'activas', t: 'Tareas activas', s: 'abiertas del equipo' },

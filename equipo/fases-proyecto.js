@@ -1,8 +1,8 @@
 // «Organizar fases» de un proyecto (3 dic): ordenar, renombrar, agregar, quitar y poner fechas a cada fase.
 // Todo se edita en borrador y se aplica junto al guardar. Al quitar una fase con tareas, sus tareas pasan a otra.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { fasesProyecto, organizarFases, vigentes, fueraDeFase } from './store.js?v=202612111500';
-import { I } from './ui.js?v=202612111500';
+import { fasesProyecto, organizarFases, vigentes, fueraDeFase } from './store.js?v=202612111700';
+import { I } from './ui.js?v=202612111700';
 
 const fmtDia = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' });
 

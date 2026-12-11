@@ -3,10 +3,10 @@
 // Formas de organizar: carpetas por cliente (con el programa como subcarpeta), por estado o en una sola cuadrícula.
 // Filtros: buscar, estado del proyecto, persona y «solo donde participo». Lo elegido se recuerda por persona.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612111500';
-import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612111500';
-import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, tipoEfectivo, cuentasDe, ESTADOS_CUENTA, puedeOrganizarCliente, guardarCuentas, cuentasSugeridas, personasUnicas } from './store.js?v=202612111500';
-import { Kanban } from './vistas-notion.js?v=202612111500';
+import { I, Avatar, LogoCliente, fechaRelativa } from './ui.js?v=202612111700';
+import { hoyISO, FASES_PROYECTO } from './datos.js?v=202612111700';
+import { vigentes, participa, visiblePara, prefsDe, guardarPrefs, etapaCliente, semaforoProyecto, saludProyecto, SEMAFORO, mismaPersona, tipoEfectivo, cuentasDe, ESTADOS_CUENTA, puedeOrganizarCliente, guardarCuentas, cuentasSugeridas, personasUnicas } from './store.js?v=202612111700';
+import { Kanban } from './vistas-notion.js?v=202612111700';
 
 const NOTION_PROYECTOS = 'https://app.notion.com/p/5089f8b5edf8442e965575cc50322587';
 const ORDEN_S = { riesgo: 0, espera: 1, atencion: 2, control: 3 };

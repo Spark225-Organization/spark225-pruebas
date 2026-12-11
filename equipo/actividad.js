@@ -1,12 +1,12 @@
 // Panel de una actividad: lo esencial arriba, el resto en «Más».
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612111500';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612111500';
-import { AvisoDuplicada } from './asistente.js?v=202612111500';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612111500';
-import { colaborador } from './nube.js?v=202612111500';
-import { LoQueNecesita } from './necesita.js?v=202612111500';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612111500';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612111700';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612111700';
+import { AvisoDuplicada } from './asistente.js?v=202612111700';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612111700';
+import { colaborador } from './nube.js?v=202612111700';
+import { LoQueNecesita } from './necesita.js?v=202612111700';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612111700';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);

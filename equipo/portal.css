@@ -1190,3 +1190,5 @@ html, body, .chips-scroll, .cajon, .cajon-cuerpo { overscroll-behavior-x: none; 
 .fa-mas { flex: none; font-size: 18px; color: var(--chispa); line-height: 1; }
 .fa-vacio { margin: 12px 0 0; }
 @media (max-width: 760px) { .fa-lugares { grid-template-columns: 1fr; } }
+.fc-compromiso .fc-caja { max-width: 100%; flex-wrap: wrap; white-space: normal; }
+.fc-compromiso .fecha-mini { width: 150px; min-width: 0; }

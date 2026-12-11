@@ -386,3 +386,5 @@ svg.cifra text{animation:none;stroke-dashoffset:0}
 .split .navy .rel{max-width:50%}
 .split .navy .rel:before{content:"";position:absolute;inset:-40px -60px -40px -56px;background:linear-gradient(90deg,rgba(10,31,51,.75),rgba(10,31,51,0));z-index:-1}
 @media (max-width:860px){.split .navy .rel{max-width:100%}}
+@media (max-width:980px){.top nav a{padding:12px 8px 14px;font-size:14.5px}.top nav{justify-content:flex-start}}
+@media (min-width:700px) and (max-width:980px){.top nav{-webkit-mask-image:none}}

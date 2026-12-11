@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Charly Gómez · Propuesta de sitio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..110,400..900&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0F2B46;--navy2:#0A1F33;--ama:#F5C245;--nar:#E47739;--piz:#4E5964;--papel:#F4F6F8;--linea:#E3E8EE}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;overflow-x:hidden;font-family:Archivo,system-ui,sans-serif;color:var(--navy);background:var(--papel);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.h{font-weight:750;letter-spacing:-.02em;line-height:1.02;font-stretch:88%;margin:0}
+p{margin:0}
+.navy{background:radial-gradient(110% 90% at 75% 65%,#1C4670 0%,#0F2B46 55%,#0A1F33 100%);color:#fff;position:relative;overflow:hidden}
+.hex{position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='90'><path d='M26 0 L52 15 L52 45 L26 60 L0 45 L0 15Z M26 60 L26 90' fill='none' stroke='white' stroke-opacity='.07'/></svg>");background-size:52px 90px}
+.hex.dk{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='90'><path d='M26 0 L52 15 L52 45 L26 60 L0 45 L0 15Z M26 60 L26 90' fill='none' stroke='%230F2B46' stroke-opacity='.06'/></svg>")}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.2;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.tag{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.tag:before{content:"";width:24px;height:3px;background:var(--nar)}
+.card{background:#fff;border-radius:12px;box-shadow:0 24px 40px -14px rgba(4,16,28,.28),0 2px 6px rgba(4,16,28,.08)}
+.logo{display:inline-flex;align-items:stretch;font-size:19px;line-height:1;font-stretch:78%;text-decoration:none}
+.logo b{background:var(--ama);color:var(--navy);font-weight:850;letter-spacing:-.4px;padding:5px 5px 6px 11px;border-radius:24px 0 0 24px;display:flex;align-items:center}
+.logo b i{font-style:normal;color:var(--nar)}
+.logo span{border:2px solid currentColor;border-left:none;font-weight:550;padding:3px 11px 4px 5px;border-radius:0 24px 24px 0;display:flex;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:650;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+.btn.pri{background:var(--ama);color:var(--navy)}
+.btn.pri:hover{background:#F8D06B}
+.btn.alt{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(--nar);outline-offset:3px}
+.aviso{background:var(--nar);color:#fff;text-align:center;font-size:13px;font-weight:600;padding:7px 12px}
+header.nav{position:sticky;top:0;z-index:10;background:rgba(10,31,51,.92);backdrop-filter:blur(8px);color:#fff}
+header.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;flex-wrap:wrap}
+header.nav nav{display:flex;gap:22px;font-size:15px;flex-wrap:wrap}
+header.nav nav a{text-decoration:none;opacity:.85}
+header.nav nav a:hover{opacity:1}
+.hero{min-height:640px}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:end;min-height:640px}
+.hero .txt{padding:90px 0 170px;position:relative;z-index:2}
+.hero h1{font-size:clamp(40px,5.4vw,68px);margin-top:20px;max-width:640px}
+.hero .sub{font-size:19px;line-height:1.55;color:#D2DEEA;max-width:520px;margin-top:22px}
+.hero .ctas{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap}
+.foto{position:relative;align-self:end;justify-self:center;height:600px}
+.foto{filter:drop-shadow(0 0 26px rgba(70,130,190,.4))}
+.foto img{height:100%;display:block;filter:contrast(1.04) saturate(.88) brightness(.96);-webkit-mask-image:linear-gradient(to bottom,#000 85%,rgba(0,0,0,.5) 100%);mask-image:linear-gradient(to bottom,#000 85%,rgba(0,0,0,.5) 100%)}
+.foto .t{position:absolute;inset:0;-webkit-mask-size:100% 100%;mask-size:100% 100%;mix-blend-mode:multiply;background:linear-gradient(to bottom,rgba(15,43,70,0) 35%,rgba(15,43,70,.5) 100%)}
+.foto .r{position:absolute;inset:0;-webkit-mask-size:100% 100%;mask-size:100% 100%;mix-blend-mode:soft-light;background:linear-gradient(100deg,rgba(255,196,120,0) 40%,rgba(255,196,120,.5) 100%)}
+.veinte{position:absolute;right:-10px;top:40px;font-size:340px;font-weight:900;font-stretch:70%;line-height:.8;color:transparent;-webkit-text-stroke:2px rgba(228,119,57,.8);letter-spacing:-14px;z-index:0}
+.datos{position:absolute;left:28px;bottom:30px;z-index:3;display:flex;gap:0;flex-wrap:wrap}
+.datos .card{display:flex;flex-wrap:wrap;gap:0;padding:0;overflow:hidden}
+.datos div.d{padding:18px 26px;border-right:1px solid var(--linea);color:var(--navy)}
+.datos div.d:last-child{border-right:0}
+.datos b{display:block;font-size:26px;font-weight:750;letter-spacing:-.02em}
+.datos small{font-size:13px;color:var(--piz)}
+section{position:relative}
+.sec{padding:120px 0 90px}
+.sec h2{font-size:clamp(32px,3.6vw,46px);max-width:760px;margin-top:14px}
+.lead{font-size:18px;line-height:1.6;color:var(--piz);max-width:640px;margin-top:16px}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:44px}
+.pub{padding:30px 30px 32px;position:relative}
+.pub h3{font-size:24px;margin:10px 0 0;letter-spacing:-.01em}
+.pub p{font-size:16px;line-height:1.6;color:var(--piz);margin-top:12px}
+.pub ul{margin:16px 0 0;padding-left:18px;font-size:15.5px;line-height:1.75}
+.pub .k{font-size:13px;font-weight:700;color:var(--nar)}
+.temas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:44px}
+.tema{padding:24px 22px 26px;border-top:4px solid var(--nar)}
+.tema .n{font-size:13px;color:var(--piz)}
+.tema h3{font-size:20px;margin:8px 0 0;line-height:1.2}
+.tema p{font-size:15px;line-height:1.55;color:var(--piz);margin-top:10px}
+.feed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:40px}
+.feed figure{margin:0}
+.feed img{display:block;width:100%;border-radius:10px;box-shadow:0 24px 40px -16px rgba(4,16,28,.35)}
+.feed figcaption{font-size:14px;color:var(--piz);margin-top:12px;line-height:1.45}
+.diag .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center;position:relative}
+.diag .lead{color:#C9D6E3}
+.tool{color:var(--navy);padding:28px}
+.barra{height:6px;background:var(--linea);border-radius:6px;overflow:hidden}
+.barra i{display:block;height:100%;width:33%;background:var(--nar);transition:width .3s}
+.tool .q{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:18px 0 16px;line-height:1.25}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:1.5px solid #D5DEE8;border-radius:10px;padding:14px 16px;margin:8px 0;font:inherit;font-size:15.5px;color:var(--navy);cursor:pointer}
+.opt:hover{border-color:var(--navy)}
+.res{display:none}
+.res h4{font-size:22px;margin:14px 0 8px}
+.res p{font-size:15.5px;line-height:1.55;color:var(--piz)}
+.nl .card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);overflow:hidden;margin-top:0}
+.nl .izq{padding:44px}
+.nl .der{position:relative;min-height:340px}
+.nl label{display:block;font-size:14px;font-weight:600;margin:26px 0 8px}
+.nl .fila{display:flex;gap:10px;flex-wrap:wrap}
+.nl input{flex:1 1 220px;min-height:48px;border:1.5px solid #D5DEE8;border-radius:10px;padding:0 14px;font:inherit;font-size:16px}
+.nl small{display:block;font-size:13px;color:var(--piz);margin-top:10px}
+.sobre .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px;align-items:center}
+.sobre .ft{position:relative;height:520px;border-radius:16px;overflow:hidden}
+.sobre .ft img{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:96%}
+.sobre p.b{font-size:17px;line-height:1.7;color:var(--piz);margin-top:16px}
+.cierre{text-align:left}
+.cierre .wrap{padding:90px 28px;display:flex;justify-content:space-between;align-items:center;gap:30px;flex-wrap:wrap;position:relative}
+footer{background:var(--navy2);color:#C9D6E3;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:30px 28px;flex-wrap:wrap}
+footer .sp{display:flex;align-items:center;gap:10px}
+footer .sp img{height:34px;background:#fff;border-radius:6px;padding:3px 6px}
+@media (max-width:900px){
+.hero .wrap,.diag .wrap,.sobre .wrap,.nl .card{grid-template-columns:1fr}
+.foto{height:440px}
+.hero .txt{padding:60px 0 20px}
+.datos{position:static;margin:0 0 30px}.datos div.d{flex:1 1 100%;border-right:0;border-bottom:1px solid var(--linea)}.hero .txt{padding:60px 0 20px}header.nav .btn{display:none}
+.temas{grid-template-columns:repeat(2,minmax(0,1fr))}
+.feed,.dos{grid-template-columns:1fr}
+.veinte{font-size:220px}
+header.nav nav{display:none}
+}
+</style>
+</head>
+<body>
+<div class="aviso">Propuesta de sitio para revisión de Carlos. No está publicada ni indexada.</div>
+<header class="nav">
+<div class="wrap">
+<a class="logo" href="#inicio" style="color:#fff" aria-label="Charly Gómez, inicio"><b>Charly<i>.</i></b><span>Gómez</span></a>
+<nav aria-label="Secciones"><a href="#para-quien">Para quién</a><a href="#temas">Temas</a><a href="#diagnostico">Diagnóstico</a><a href="#newsletter">Newsletter</a><a href="#sobre">Sobre Charly</a></nav>
+<a class="btn pri" href="#sesion">Agenda 20 minutos</a>
+</div>
+</header>
+
+<section id="inicio" class="navy hero">
+<div class="hex"></div>
+<div class="wrap">
+<div class="txt">
+<span class="tag">Hola, soy Charly Gómez</span>
+<h1 class="h">Que tu estrategia llegue al médico y se note en la prescripción.</h1>
+<p class="sub">Trabajé 20 años dentro de la industria farmacéutica. Hoy comparto lo que aprendí con gerentes de producto, de marca y de unidad de negocio en Latinoamérica.</p>
+<div class="ctas"><a class="btn pri" href="#diagnostico">Haz el diagnóstico</a><a class="btn alt" href="#newsletter">Recibe el newsletter</a></div>
+</div>
+<div class="foto">
+<span class="veinte" aria-hidden="true">20</span>
+<img src="img/charly-pie.png" alt="Charly Gómez" style="position:relative;z-index:1">
+<div class="t" style="-webkit-mask-image:url(img/charly-pie.png);mask-image:url(img/charly-pie.png);z-index:1"></div>
+<div class="r" style="-webkit-mask-image:url(img/charly-pie.png);mask-image:url(img/charly-pie.png);z-index:1"></div>
+</div>
+<div class="datos"><div class="card">
+<div class="d"><b>20+ años</b><small>dentro de la industria farmacéutica</small></div>
+<div class="d"><b>Latinoamérica</b><small>varias geografías y especialidades</small></div>
+<div class="d"><b>Cada martes</b><small>un tema explicado a fondo</small></div>
+</div></div>
+</div>
+<div class="grain"></div>
+</section>
+
+<section id="para-quien" class="sec">
+<div class="hex dk"></div>
+<div class="wrap" style="position:relative">
+<span class="tag">Para quién escribo</span>
+<h2 class="h">Dos públicos, una misma idea: que el trabajo se note en resultados.</h2>
+<div class="dos">
+<div class="card pub"><p class="k">Industria farmacéutica</p><h3>Gerentes de producto, de marca y de unidad de negocio</h3>
+<p>Para quien tiene que defender su presupuesto, preparar un lanzamiento y demostrar que la estrategia cambió la prescripción.</p>
+<ul><li>Cómo medir lo que importa a dirección</li><li>Trabajo con la fuerza de ventas</li><li>Lanzamientos y regulación</li><li>IA en el día a día, sin riesgo</li></ul></div>
+<div class="card pub"><p class="k">Médicos y clínicas</p><h3>Médicos con consultorio y dueños de clínicas</h3>
+<p>Para quien quiere una agenda más llena y pacientes que regresan, cuidando su reputación y lo que permite COFEPRIS.</p>
+<ul><li>Pacientes que vuelven a su segunda cita</li><li>Reseñas y reputación</li><li>Qué publicar y qué no</li><li>Cuánto cuesta un paciente nuevo</li></ul></div>
+</div>
+</div>
+</section>
+
+<section id="temas" class="sec" style="padding-top:40px">
+<div class="wrap">
+<span class="tag">De qué hablo</span>
+<h2 class="h">Lo que aprendí en 20 años, convertido en guías que puedes aplicar esta semana.</h2>
+<div class="temas">
+<div class="card tema"><p class="n">Tema 1</p><h3>Medir lo que importa</h3><p>Números de prescripción, no solo de actividad, para llegar mejor a la junta con dirección.</p></div>
+<div class="card tema"><p class="n">Tema 2</p><h3>El médico y la fuerza de ventas</h3><p>Qué material sí se usa en consulta y qué preguntarle a tus representantes después de cada ciclo.</p></div>
+<div class="card tema"><p class="n">Tema 3</p><h3>Lanzamientos y regulación</h3><p>Cómo aprovechar los meses de espera y qué haría distinto si la aprobación se retrasa.</p></div>
+<div class="card tema"><p class="n">Tema 4</p><h3>IA en farma</h3><p>Qué tareas delegar, cuáles no y por qué el criterio regulatorio sigue siendo tuyo.</p></div>
+</div>
+<div class="feed">
+<figure><img src="img/02-li-mie6-guia-1-portada.jpg" alt="Portada del carrusel: cómo llevar a dirección números de prescripción" loading="lazy"><figcaption>Guía en LinkedIn: cómo llevar a dirección números de prescripción, no de actividad.</figcaption></figure>
+<figure><img src="img/07-ig-mar5-whatsapp.jpg" alt="Plantilla de WhatsApp para confirmar citas" loading="lazy"><figcaption>Para médicos: el mensaje para confirmar citas que tus pacientes sí contestan.</figcaption></figure>
+<figure><img src="img/26-li-lun25-ia.jpg" alt="Opinión: la IA no va a reemplazar al gerente de producto" loading="lazy"><figcaption>Opinión: la IA no va a reemplazar al gerente de producto.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section id="diagnostico" class="navy diag sec">
+<div class="hex"></div>
+<div class="wrap">
+<div>
+<span class="tag">Herramienta gratuita</span>
+<h2 class="h">Diagnóstico de tu estrategia digital en farma</h2>
+<p class="lead">Ocho preguntas sobre cómo llegas al médico, cómo mides y cómo usas la IA. Al terminar recibes un resultado con tus prioridades para este año.</p>
+<p class="lead" style="font-size:15px;margin-top:22px">Aquí puedes probar tres preguntas de ejemplo. La versión completa se construye en la fase 1.</p>
+</div>
+<div class="card tool" aria-live="polite">
+<div class="barra"><i id="barra"></i></div>
+<div id="preguntas">
+<p class="q" id="q">¿Cómo sabes hoy si un médico cambió su prescripción después de tu campaña?</p>
+<div id="opts"></div>
+</div>
+<div class="res" id="res">
+<p class="k" style="font-size:13px;font-weight:700;color:var(--nar)">Resultado de ejemplo</p>
+<h4 class="h" id="resT"></h4>
+<p id="resP"></p>
+<div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><a class="btn pri" href="#sesion">Revisarlo con Charly</a><button class="btn alt" id="otra" type="button">Volver a empezar</button></div>
+</div>
+</div>
+</div>
+<div class="grain"></div>
+</section>
+
+<section id="newsletter" class="sec nl">
+<div class="wrap">
+<div class="card">
+<div class="izq">
+<span class="tag">Newsletter en LinkedIn, cada martes</span>
+<h2 class="h" style="margin-top:14px">Apuntes de los martes</h2>
+<p class="lead">Un tema de la industria farmacéutica explicado a fondo: lo que vi en 20 años y qué hacer al respecto. Cinco minutos de lectura.</p>
+<form onsubmit="event.preventDefault();document.getElementById('nlmsg').textContent='Listo. En la versión final te llevará a suscribirte en LinkedIn.'">
+<label for="correo">Tu correo de trabajo</label>
+<div class="fila"><input id="correo" type="email" placeholder="nombre@laboratorio.com" required><button class="btn pri" type="submit">Suscribirme</button></div>
+<small id="nlmsg">Sin publicidad. Puedes darte de baja cuando quieras.</small>
+</form>
+</div>
+<div class="der navy"><div class="hex"></div>
+<div style="position:absolute;right:40px;top:36px;width:230px;height:230px;border-radius:50%;background:var(--nar)"></div>
+<div class="foto" style="position:absolute;right:0;bottom:0;height:330px">
+<img src="img/charly-medio.png" alt="" style="position:relative;z-index:1">
+<div class="t" style="-webkit-mask-image:url(img/charly-medio.png);mask-image:url(img/charly-medio.png);z-index:1"></div>
+</div>
+<div class="grain"></div></div>
+</div>
+</div>
+</section>
+
+<section id="sesion" class="sec" style="padding-top:20px">
+<div class="wrap">
+<div class="dos" style="margin-top:0">
+<div class="card pub"><p class="k">Sesión 1 a 1</p><h3>20 minutos para revisar tu plan</h3><p>Si eres gerente de producto o de unidad de negocio, revisamos juntos cómo vas a medir lo que importa este año. Sin presentación de ventas.</p>
+<a class="btn pri" style="margin-top:22px" href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">Escríbeme por LinkedIn</a></div>
+<div class="card pub"><p class="k">Conferencias y medios</p><h3>Cómo implementar IA en la industria farmacéutica</h3><p>Conferencia para equipos comerciales y de marketing, congresos y eventos de la industria. Disponible también para pódcast, columnas y entrevistas.</p>
+<a class="btn alt" style="margin-top:22px;color:var(--navy)" href="mailto:contacto@spark225.com?subject=Conferencia%20con%20Charly%20G%C3%B3mez">Invitar a Charly</a></div>
+</div>
+</div>
+</section>
+
+<section id="sobre" class="sec sobre" style="padding-top:40px">
+<div class="wrap">
+<div class="ft navy"><div class="hex"></div><img src="img/charly-pie.png" alt="Charly Gómez"><div class="grain"></div></div>
+<div>
+<span class="tag">Sobre Charly</span>
+<h2 class="h">Estuve sentado de tu lado del escritorio.</h2>
+<p class="b">Trabajé más de 20 años dentro de la industria farmacéutica, en distintas geografías, indicaciones y especialidades. Lancé productos, defendí presupuestos y aprendí lo que pasa cuando un plan choca con la realidad del médico.</p>
+<p class="b">Después fundé Spark225, una agencia de marketing digital para la industria de la salud, y comparto aquí lo que he visto para que otros lleguen más lejos con su estrategia.</p>
+<p class="b" style="font-size:15px">Vive en la Ciudad de México y trabaja con equipos en Latinoamérica.</p>
+</div>
+</div>
+</section>
+
+<section class="navy cierre">
+<div class="hex"></div>
+<div class="wrap">
+<h2 class="h" style="font-size:clamp(28px,3.2vw,40px);max-width:640px">¿Qué número te piden a ti en la junta de presupuesto? Cuéntamelo.</h2>
+<a class="btn pri" href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">Sígueme en LinkedIn</a>
+</div>
+<div class="grain"></div>
+</section>
+
+<footer>
+<div class="wrap">
+<a class="logo" href="#inicio" style="color:#fff"><b>Charly<i>.</i></b><span>Gómez</span></a>
+<div class="sp"><span>Fundador de</span><img src="img/spark225.png" alt="Spark225"></div>
+<span>Propuesta de diseño, diciembre 2026</span>
+</div>
+</footer>
+
+<script>
+const Q=[
+{q:'¿Cómo sabes hoy si un médico cambió su prescripción después de tu campaña?',o:['Lo medimos por médico o por segmento','Vemos el mercado total cada trimestre','Solo medimos visitas, correos y clics']},
+{q:'¿Qué tanto escuchas a tu fuerza de ventas después de cada ciclo?',o:['Tenemos una revisión estructurada','Platicamos cuando hay problemas','Casi no hay retroalimentación']},
+{q:'¿Cómo usa tu equipo la IA hoy?',o:['Con reglas claras sobre qué sí y qué no','Cada quien la usa por su cuenta','Todavía no la usamos']}];
+let i=0,pts=0;
+const q=document.getElementById('q'),opts=document.getElementById('opts'),barra=document.getElementById('barra');
+function pinta(){q.textContent=Q[i].q;opts.innerHTML='';Q[i].o.forEach((t,k)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.textContent=t;b.onclick=()=>{pts+=k;i++;if(i<Q.length){pinta()}else{fin()}};opts.appendChild(b)});barra.style.width=((i+1)/Q.length*100)+'%'}
+function fin(){document.getElementById('preguntas').style.display='none';const r=document.getElementById('res');r.style.display='block';
+const t=pts<=1?['Vas por buen camino','Ya mides lo que importa. Tu siguiente paso es convertir esos datos en la historia que convence a dirección.']:pts<=3?['Tienes una buena base','Tu prioridad es pasar de medir actividad a medir cambio en prescripción, empezando por un grupo pequeño de médicos.']:['Hay mucho por ganar','Empieza por separar actividad de resultados y por escuchar a tu fuerza de ventas después de cada ciclo.'];
+document.getElementById('resT').textContent=t[0];document.getElementById('resP').textContent=t[1]}
+document.getElementById('otra').onclick=()=>{i=0;pts=0;document.getElementById('preguntas').style.display='block';document.getElementById('res').style.display='none';pinta()};
+pinta();
+</script>
+</body>
+</html>

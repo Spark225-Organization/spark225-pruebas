@@ -2,9 +2,9 @@
 // con sus mismos nombres, y el Portal recuerda la última que usó cada persona.
 // Aquí viven las piezas que comparten: el selector de vistas, el Board, el Calendario y el Chart.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { sumarDias } from './datos.js?v=202612111100';
-import { prefsDe, guardarPrefs } from './store.js?v=202612111100';
-import { I } from './ui.js?v=202612111100';
+import { sumarDias } from './datos.js?v=202612111300';
+import { prefsDe, guardarPrefs } from './store.js?v=202612111300';
+import { I } from './ui.js?v=202612111300';
 
 const ICONO_TIPO = { tabla: 'lista', board: 'columnas', calendario: 'calendario', grafica: 'grafica', lista: 'lista' };
 

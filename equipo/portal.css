@@ -1192,3 +1192,7 @@ html, body, .chips-scroll, .cajon, .cajon-cuerpo { overscroll-behavior-x: none; 
 @media (max-width: 760px) { .fa-lugares { grid-template-columns: 1fr; } }
 .fc-compromiso .fc-caja { max-width: 100%; flex-wrap: wrap; white-space: normal; }
 .fc-compromiso .fecha-mini { width: 150px; min-width: 0; }
+
+/* ---- 11 dic: el cuadrito del calendario queda pegado a la fecha (los usuarios lo sentían lejos) ---- */
+.fc-caja .fecha-mini, .fc-compromiso .fecha-mini { width: 138px !important; max-width: 138px; flex: none; padding-right: 6px; cursor: pointer; }
+input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 2px; cursor: pointer; }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Diagnósticos · Charly Gómez</title>
+<meta name="description" content="Diagnóstico de estrategia digital para farma y para consultorios médicos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<div class="aviso">Propuesta de sitio para revisión de Carlos. No está publicada ni indexada.</div>
+<header class="top">
+<div class="w">
+<a class="logo" href="../" style="color:#fff" aria-label="Charly Gómez, inicio"><b>Charly<i>.</i></b><span>Gómez</span></a>
+<nav aria-label="Principal"><a href="../">Inicio</a><a href="../servicios/">Servicios</a><a href="../conferencias/">Conferencias</a><a href="../blog/">Blog</a><a href="../diagnosticos/" aria-current=page>Diagnósticos</a><a href="../herramientas/">Herramientas para médicos</a><a href="../sobre/">Sobre Charly</a></nav>
+<button class="menu" type="button" aria-expanded="false">Menú</button>
+<a class="btn pri" href="../servicios/#sesion">Agenda 20 minutos</a>
+</div>
+</header>
+<main>
+<section class="navy ph "><div class="hex"></div>
+<div class="w"><div class="txt rel"><p class="migas"><a href="../">Inicio</a> / Diagnósticos</p><h1>Diagnósticos en ocho preguntas.</h1><p class="lead">Dos diagnósticos gratuitos: uno para equipos de la industria farmacéutica y otro para médicos con consultorio o clínica. Al final ves tu resultado por área y qué hacer primero.</p></div></div><div class="grain"></div></section>
+<section class="s">
+<div class="w">
+<div class="tabs" role="tablist" aria-label="Elige tu diagnóstico">
+<button role="tab" id="tab-farma" aria-controls="p-farma" aria-selected="true">Para equipos de farma</button>
+<button role="tab" id="tab-consultorio" aria-controls="p-consultorio" aria-selected="false">Para tu consultorio</button>
+</div>
+<div id="p-farma" role="tabpanel" aria-labelledby="tab-farma"><div class="diag">
+<aside><h3>Tu estrategia digital en farma</h3><p>Para gerentes de producto, de marca y de unidad de negocio. Revisa cinco áreas:</p><ul><li>Medición</li><li>Fuerza de ventas</li><li>Material para el médico</li><li>Lanzamientos</li><li>Inteligencia artificial</li></ul><p>Toma unos tres minutos.</p></aside>
+<div class="panel" id="m-farma" aria-live="polite"></div></div></div>
+<div id="p-consultorio" role="tabpanel" aria-labelledby="tab-consultorio" hidden><div class="diag">
+<aside><h3>Tu consultorio antes y después de la consulta</h3><p>Para médicos con consultorio y dueños de clínicas. Revisa cinco áreas:</p><ul><li>Agenda</li><li>Seguimiento</li><li>Reputación</li><li>Presencia digital</li><li>Medición</li></ul><p>Toma unos tres minutos.</p></aside>
+<div class="panel" id="m-consultorio" aria-live="polite"></div></div></div>
+</div>
+</section>
+<script>
+const D={
+farma:{areas:{med:'Medición',fv:'Fuerza de ventas',cont:'Material para el médico',lan:'Lanzamientos',ia:'Inteligencia artificial'},
+rec:{med:['Separa actividad de cambio y sigue a un grupo pequeño de médicos antes y después de tu campaña.','../blog/numeros-de-prescripcion/','Leer la guía'],
+fv:['Agenda una revisión corta después de cada ciclo con tres preguntas fijas: qué objeción escucharon, qué material usaron y qué médico cambió.'],
+cont:['Pregunta a cinco médicos qué material conservan y cuál tiran, y diseña a partir de eso.'],
+lan:['Usa los meses de espera para preparar a líderes de opinión, entrenar al equipo y probar mensajes.'],
+ia:['Define por escrito qué tareas puede hacer la IA y cuáles siempre pasan por revisión médica y regulatoria.','../conferencias/','Ver la conferencia']},
+q:[['med','¿Cómo sabes si un médico cambió su prescripción después de tu campaña?',['Solo medimos actividad: visitas, correos y clics','Vemos el mercado total cada trimestre','Lo medimos por médico o por segmento']],
+['med','¿Qué llevas a la junta de presupuesto?',['Un reporte de actividades','Actividad y algunos datos de mercado','Inversión, cambio logrado y siguiente apuesta']],
+['fv','¿Cómo recoges lo que tus representantes escuchan del médico?',['Casi no hay retroalimentación','Platicamos cuando hay problemas','Con una revisión estructurada después de cada ciclo']],
+['fv','¿Tus representantes saben qué mensaje funciona con qué tipo de médico?',['Todos llevan el mismo mensaje','Hay algunas variantes por especialidad','Ajustamos el mensaje por segmento y lo revisamos']],
+['cont','¿Sabes qué material usa el médico en consulta?',['No lo sabemos','Por comentarios de los representantes','Lo preguntamos y medimos su uso']],
+['lan','Si la aprobación de tu próximo lanzamiento se retrasa seis meses, ¿qué pasa con tu plan?',['Se congela todo','Movemos fechas y seguimos igual','Tenemos acciones para preparar al mercado mientras tanto']],
+['ia','¿Cómo usa tu equipo la IA hoy?',['Todavía no la usamos','Cada quien la usa por su cuenta','Con reglas claras sobre qué sí y qué no']],
+['ia','¿Quién revisa lo que produce la IA antes de que llegue al médico?',['Nadie en particular','Depende del caso','Siempre pasa por revisión médica y regulatoria']]],
+cta:['Revisa tu resultado con Charly','../servicios/#sesion']},
+consultorio:{areas:{ag:'Agenda',seg:'Seguimiento',rep:'Reputación',pre:'Presencia digital',med:'Medición'},
+rec:{ag:['Confirma cada cita uno o dos días antes y ten una lista de espera para los espacios que se liberan.','../herramientas/#whatsapp','Usar la plantilla'],
+seg:['Agenda la siguiente cita antes de que el paciente salga y explícale en una frase para qué es.','../blog/segunda-cita/','Leer el artículo'],
+rep:['Responde todas las reseñas sin confirmar que la persona es tu paciente ni dar detalles clínicos.','../herramientas/#resena','Ver la plantilla'],
+pre:['Revisa tu perfil de Google cada mes y publica contenido que responda las preguntas reales de tus pacientes.'],
+med:['Registra cuántos pacientes nuevos asisten cada mes y de dónde llegaron. Es la base para saber qué funciona.','../herramientas/#costo','Usar la calculadora']},
+q:[['ag','¿Cómo confirman las citas?',['No las confirmamos','Llamamos cuando hay tiempo','Con un mensaje uno o dos días antes']],
+['ag','Cuando un paciente cancela, ¿qué pasa con ese espacio?',['Se queda vacío','A veces lo llenamos','Tenemos lista de espera']],
+['seg','¿El paciente sale con su siguiente cita agendada?',['Casi nunca','A veces','Siempre que la necesita']],
+['seg','¿Contactan al paciente después de la consulta?',['No','Solo si hay un problema','Sí, con un mensaje de seguimiento']],
+['rep','¿Responden las reseñas en Google?',['No las revisamos','Solo las buenas','Todas, cuidando la confidencialidad']],
+['pre','¿Tu perfil de Google tiene horarios, fotos y teléfono actualizados?',['No lo sé','Parcialmente','Sí, lo revisamos cada mes']],
+['pre','¿Qué publicas en redes?',['No publicamos','Publicamos sin plan','Contenido útil para pacientes, con un plan']],
+['med','¿Sabes cuántos pacientes nuevos llegan al mes y de dónde?',['No','Más o menos','Sí, lo registramos']]],
+cta:['Conoce cómo te ayuda Spark225','https://spark225.com']}};
+function motor(id){const c=D[id],box=document.getElementById('m-'+id);let i=0,r=[];
+function q(){const x=c.q[i];box.innerHTML='<div class="prog"><span>Pregunta '+(i+1)+' de '+c.q.length+'</span><span>'+c.areas[x[0]]+'</span></div><div class="barra"><i style="width:'+((i)/c.q.length*100)+'%"></i></div><p class="preg">'+x[1]+'</p>';
+x[2].forEach((t,k)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.textContent=t;b.onclick=()=>{r[i]=k;i++;i<c.q.length?q():fin()};box.appendChild(b)});
+if(i>0){const a=document.createElement('button');a.type='button';a.className='atras';a.textContent='Pregunta anterior';a.onclick=()=>{i--;q()};box.appendChild(a)}
+const f=box.querySelector('.opt');if(f&&i>0)f.focus()}
+function fin(){const tot={},max={};c.q.forEach((x,k)=>{tot[x[0]]=(tot[x[0]]||0)+r[k];max[x[0]]=(max[x[0]]||0)+2});
+const pct=Math.round(r.reduce((a,b)=>a+b,0)/(c.q.length*2)*100);
+const t=pct>=75?['Vas bien encaminado','Tienes bases sólidas. El siguiente paso es afinar las áreas que quedaron más abajo.']:pct>=40?['Tienes una buena base','Hay prácticas que ya funcionan y otras que puedes ordenar en pocas semanas. Empieza por las áreas marcadas.']:['Hay mucho por ganar','La buena noticia: los primeros cambios son sencillos y se notan rápido. Empieza por las áreas marcadas.'];
+let h='<div class="res"><span class="k">Tu resultado: '+pct+' de 100</span><h3>'+t[0]+'</h3><p>'+t[1]+'</p><ul class="areas">';
+Object.keys(c.areas).sort((a,b)=>tot[a]/max[a]-tot[b]/max[b]).forEach(a=>{const p=Math.round(tot[a]/max[a]*100);const rc=c.rec[a];
+h+='<li><div class="nom">'+c.areas[a]+'<span>'+p+' de 100</span></div><div class="barra"><i style="width:'+p+'%;background:'+(p<50?'#E47739':p<75?'#F5C245':'#0F2B46')+'"></i></div>'+(p<75?'<p>'+rc[0]+(rc[1]?' <a class="liga" href="'+rc[1]+'">'+rc[2]+'</a>':'')+'</p>':'')+'</li>'});
+h+='</ul><div class="btns"><a class="btn osc" href="'+c.cta[1]+'">'+c.cta[0]+'</a><button class="btn lin" type="button" id="re-'+id+'">Volver a empezar</button></div><p class="ayuda">Tus respuestas no se guardan ni se envían a ningún lado.</p></div>';
+box.innerHTML=h;document.getElementById('re-'+id).onclick=()=>{i=0;r=[];q()};box.querySelector('h3').setAttribute('tabindex','-1');box.querySelector('h3').focus()}
+q()}
+motor('farma');motor('consultorio');
+</script>
+</main>
+<footer>
+<div class="w">
+<div><a class="logo" href="../" style="color:#fff"><b>Charly<i>.</i></b><span>Gómez</span></a>
+<p style="margin-top:20px;max-width:340px">Estrategia, medición e inteligencia artificial para la industria farmacéutica y de la salud en Latinoamérica.</p>
+<div class="sp"><span>Fundador de</span><a href="https://spark225.com" target="_blank" rel="noopener"><img src="../img/spark225.png" alt="Spark225"></a></div></div>
+<div><h4>Para farma</h4><ul><li><a href="../servicios/">Servicios</a></li><li><a href="../conferencias/">Conferencias</a></li><li><a href="../diagnosticos/">Diagnóstico de estrategia</a></li></ul></div>
+<div><h4>Para médicos</h4><ul><li><a href="../herramientas/">Herramientas</a></li><li><a href="../diagnosticos/#consultorio">Diagnóstico del consultorio</a></li><li><a href="../blog/">Blog</a></li></ul></div>
+<div><h4>Contacto</h4><ul><li><a href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">LinkedIn</a></li><li><a href="mailto:contacto@spark225.com">contacto@spark225.com</a></li><li><a href="../sobre/#prensa">Kit de prensa</a></li></ul></div>
+</div>
+<div class="legal"><span>Charly Gómez, 2027</span><span>Propuesta de diseño, diciembre 2026</span></div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

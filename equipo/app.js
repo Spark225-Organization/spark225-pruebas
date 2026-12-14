@@ -104,6 +104,8 @@ function App() {
   const [rapida, setRapida] = useState(null);
   const [motivo, setMotivo] = useState(null);
   const [toasts, setToasts] = useState([]);
+  // Avisos nuevos (14 dic): tarjeta grande arriba a la derecha que no se va sola; hay que cerrarla.
+  const [alertas, setAlertas] = useState([]);
   const [ultimoCliente, setUltimoCliente] = useState('interno');
   const [galeria, setGaleria] = useState(null);
   const [chat, setChat] = useState(null);
@@ -150,7 +152,7 @@ function App() {
         : n.actividad ? { texto: 'Ver', f: () => setCajon({ id: n.actividad }) }
         : minutaDeAviso(n, db) ? { texto: 'Ver minuta', f: () => setMinuta(minutaDeAviso(n, db)) }
         : n.url ? { texto: 'Abrir', f: () => window.open(n.url, '_blank', 'noopener') } : null;
-      toast(n.texto, accion);
+      setAlertas((l) => [...l.filter((x) => x.id !== n.id).slice(-3), { id: n.id, texto: n.texto, accion, importante: n.tipo === 'importante' }]);
       if (!n.push && (document.hidden || n.tipo === 'importante')) notificar(n.texto, { tag: n.clave || n.id, url: n.url }); // si vino del servidor, el teléfono ya lo recibió
     });
   }, [db.avisos, fase, yo]);
@@ -397,6 +399,14 @@ function App() {
       ${minuta && (() => { const mm = db.minutas.find((x) => x.id === minuta); return mm && mm.fuente !== 'notion' && (mm.acuerdos || []).length
         ? html`<${RevisionMinuta} id=${minuta} ctx=${ctx} cerrar=${() => setMinuta(null)} />` : html`<${HojaMinuta} id=${minuta} ctx=${ctx} cerrar=${() => setMinuta(null)} />`; })()}
       ${rapida && html`<${AltaRapida} pos=${rapida} ctx=${ctx} cerrar=${() => setRapida(null)} />`}
+      <div class="alertas" role="alert" aria-live="assertive">
+        ${alertas.length > 1 && html`<button class="alertas-todas" onClick=${() => setAlertas([])}>Cerrar todas (${alertas.length})</button>`}
+        ${alertas.map((t) => html`<div class=${'alerta' + (t.importante ? ' importante' : '')} key=${t.id}>
+          <div class="alerta-cuerpo"><b>Nuevo aviso</b><p>${t.texto}</p>
+            ${t.accion && html`<button class="btn chico primario" onClick=${() => { t.accion.f(); setAlertas((x) => x.filter((y) => y.id !== t.id)); }}>${t.accion.texto}</button>`}</div>
+          <button class="alerta-cerrar" aria-label="Cerrar aviso" onClick=${() => setAlertas((x) => x.filter((y) => y.id !== t.id))}>×</button>
+        </div>`)}
+      </div>
       <div class="toasts" role="status" aria-live="polite">
         ${toasts.map((t) => html`<div class="toast" key=${t.id}><span>${t.texto}</span>${t.accion && html`<button onClick=${() => { t.accion.f(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>${t.accion.texto}</button>`}</div>`)}
       </div>

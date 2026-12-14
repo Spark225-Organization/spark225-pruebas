@@ -800,6 +800,20 @@ textarea.control { height: auto; padding: 10px 12px; resize: vertical; line-heig
 @keyframes entrar-der { from { transform: translateX(24px); opacity: 0; } }
 @keyframes caer { from { transform: translate(-50%, -8px); opacity: 0; } }
 @keyframes caer-solo { from { transform: translateY(-6px); opacity: 0; } }
+/* Avisos nuevos (14 dic): grandes, arriba a la derecha y no se cierran solos. */
+.alertas { position: fixed; z-index: 90; top: 16px; right: 16px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.alertas-todas { align-self: flex-end; border: 0; border-radius: 10px; padding: 6px 12px; background: var(--humo); box-shadow: var(--sombra-pop); color: var(--tinta-2); font: 500 12.5px Inter, sans-serif; cursor: pointer; }
+.alerta { position: relative; display: flex; gap: 12px; padding: 16px 44px 16px 18px; border-radius: 16px; background: var(--humo); border: 2px solid var(--chispa); border-left-width: 8px; box-shadow: var(--sombra-pop), 0 0 0 6px color-mix(in srgb, var(--chispa) 14%, transparent); animation: alerta-entra 320ms var(--ease); }
+.alerta.importante { border-color: #D64545; box-shadow: var(--sombra-pop), 0 0 0 6px rgba(214, 69, 69, 0.16); }
+.alerta-cuerpo { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.alerta-cuerpo b { font: 600 13px Sora, Inter, sans-serif; color: var(--chispa); }
+.alerta.importante .alerta-cuerpo b { color: #D64545; }
+.alerta-cuerpo p { margin: 0; font-size: 15.5px; line-height: 1.4; font-weight: 500; color: var(--tinta); }
+.alerta-cerrar { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--grafito); color: var(--tinta); font-size: 20px; line-height: 1; cursor: pointer; }
+.alerta-cerrar:hover { background: var(--chispa); color: #fff; }
+@keyframes alerta-entra { 0% { transform: translateX(40px); opacity: 0; } 70% { transform: translateX(-6px); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .alerta { animation: none; } }
+@media (max-width: 600px) { .alertas { top: calc(10px + env(safe-area-inset-top)); right: 10px; width: calc(100vw - 20px); } }
 @keyframes subir { from { transform: translateY(8px); opacity: 0; } }
 @keyframes subir-hoja { from { transform: translate(-50%, 24px); opacity: 0; } }
 @keyframes abrir-menu { from { transform: scale(0.96); opacity: 0; } }

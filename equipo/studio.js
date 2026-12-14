@@ -15,7 +15,7 @@ export const MENU_STUDIO = [
   { id: 'biblioteca', etq: 'Biblioteca', href: '#/studio/biblioteca', ico: 'archivo' },
   { id: 'redes', etq: 'Redes', href: '#/studio/redes', ico: 'diseno' },
   { id: 'aprobar', etq: 'Por aprobar', href: '#/studio/aprobar', ico: 'check' },
-  { id: 'video', etq: 'Video', href: '#/studio/video', ico: 'video', proximo: true },
+  { id: 'video', etq: 'Video', href: '#/studio/video', ico: 'video' },
   { id: 'seo', etq: 'SEO y anuncios', href: '#/studio/seo', ico: 'documento', proximo: true },
   { id: 'investigacion', etq: 'Investigación', href: '#/studio/investigacion', ico: 'brujula', proximo: true },
 ];
@@ -176,7 +176,8 @@ export function Studio({ ruta, ctx }) {
   if (sec === 'marcas') return html`<${Marcas} ctx=${ctx} />`;
   if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
-  if (sec === 'redes') return html`<${Parrilla} ctx=${ctx} />`;
+  if (sec === 'redes') return html`<${Parrilla} key="redes" ctx=${ctx} />`;
+  if (sec === 'video') return html`<${Parrilla} key="video" ctx=${ctx} video />`;
   if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'aprobar') return html`<${PorAprobar} ctx=${ctx} />`;
   if (PROXIMOS[sec]) return html`<${Proximo} p=${PROXIMOS[sec]} />`;
@@ -184,7 +185,6 @@ export function Studio({ ruta, ctx }) {
 }
 
 const PROXIMOS = {
-  video: { t: 'Video', ico: 'video', bloque: 3, hace: 'Clips con IA, avatar y edición', con: ['HeyGen', 'Veo · Gemini', 'Sora · ChatGPT', 'Editor Spark'] },
   seo: { t: 'SEO y anuncios', ico: 'documento', bloque: 4, hace: 'Blogs, artículos SEO y anuncios', con: ['Claude', 'ChatGPT', 'Semrush'] },
   investigacion: { t: 'Investigación', ico: 'brujula', bloque: 5, hace: 'Mercado, competencia, rendimiento y reportes', con: ['Semrush', 'Metricool', 'Claude'] },
 };
@@ -213,7 +213,7 @@ function InicioStudio({ ctx }) {
         : html`<p class="pt-vacio">Aún no hay recursos.</p>`}
     </section>
     <h2 class="pt-h pt-h-suelto">Crear</h2>
-    <div class="st-bloques"><a class="st-bloque-card activo" href="#/studio/redes">${I('diseno')}<b>Redes</b><small>Parrilla, piezas y aprobación</small></a>${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
+    <div class="st-bloques"><a class="st-bloque-card activo" href="#/studio/redes">${I('diseno')}<b>Redes</b><small>Parrilla, piezas y aprobación</small></a><a class="st-bloque-card activo" href="#/studio/video">${I('video')}<b>Video</b><small>Edición, animación, HeyGen e IA</small></a>${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
 }
 
 // ---------- Marcas ----------

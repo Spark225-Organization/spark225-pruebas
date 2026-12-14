@@ -15,6 +15,15 @@ export const FORMATOS = [
   { id: 'horizontal', t: 'Horizontal 1.91:1', w: 1200, h: 627 },
   { id: 'infografia', t: 'Infografía 4:5', w: 1080, h: 1350 },
   { id: 'texto', t: 'Solo texto', w: 0, h: 0 },
+  { id: 'reel', t: 'Video 9:16 (reel)', w: 1080, h: 1920, video: true },
+  { id: 'video45', t: 'Video 4:5', w: 1080, h: 1350, video: true },
+  { id: 'video11', t: 'Video 1:1', w: 1080, h: 1080, video: true },
+  { id: 'video169', t: 'Video 16:9', w: 1920, h: 1080, video: true },
+];
+// Bloque 3 · Video: cómo se produce un video.
+export const TIPOS_VIDEO = [
+  { id: 'grabado', t: 'Editar video grabado' }, { id: 'animacion', t: 'Animación de marca' },
+  { id: 'heygen', t: 'Avatar con HeyGen' }, { id: 'generativa', t: 'IA generativa (prompts)' },
 ];
 export const ESTADOS = [
   { id: 'idea', t: 'Idea' }, { id: 'produccion', t: 'En producción' }, { id: 'revision', t: 'En revisión' },
@@ -23,7 +32,7 @@ export const ESTADOS = [
 const MOTORES = ['Claude', 'ChatGPT', 'Gemini', 'Diseño propio'];
 const RED_CORTO = { LinkedIn: 'in', Instagram: 'IG', Facebook: 'FB', TikTok: 'TT', YouTube: 'YT', X: 'X', Blog: 'Blog', Newsletter: 'NL', 'Sitio web': 'Web', WhatsApp: 'WA' };
 const LIMITE_COPY = { LinkedIn: 3000, Instagram: 2200, TikTok: 2200, X: 280, Facebook: 5000 };
-const ABRIR = { ChatGPT: 'https://chatgpt.com/', Gemini: 'https://gemini.google.com/app', Claude: 'https://claude.ai/new' };
+const ABRIR = { ChatGPT: 'https://chatgpt.com/', Gemini: 'https://gemini.google.com/app', Claude: 'https://claude.ai/new', HeyGen: 'https://app.heygen.com/' };
 const estadoTxt = (id) => ESTADOS.find((e) => e.id === id)?.t || id;
 const formato = (id) => FORMATOS.find((f) => f.id === id) || FORMATOS[0];
 const hoyISO = () => new Date().toISOString().slice(0, 10);
@@ -71,6 +80,21 @@ export function promptPieza(p, m, db, motor) {
   return l.join('\n');
 }
 
+export function promptVideo(p, m, db, tipo) {
+  const f = formato(p.formato);
+  const l = [];
+  if (tipo === 'grabado') l.push(`Edita este video para ${p.red} de la marca «${m.nombre}»: gancho fuerte en los primeros 2 segundos, quita silencios y tropiezos, subtítulos, reencuadre a ${f.w} × ${f.h} px y el logo discreto. Máximo 60 segundos salvo que el contenido pida más.`);
+  if (tipo === 'animacion') l.push(`Crea una animación de marca (motion graphics) para ${p.red} de «${m.nombre}», ${f.w} × ${f.h} px: textos cortos que entran con ritmo, datos clave y cierre con logo y llamada a la acción.`);
+  if (tipo === 'heygen') l.push(`Escribe el guion que dirá un avatar de HeyGen para ${p.red} de «${m.nombre}»: de 45 a 90 segundos, frases cortas para decir en voz alta, gancho en la primera frase y cierre con llamada a la acción. Solo el texto hablado; marca pausas con [pausa].`);
+  if (tipo === 'generativa') l.push(`Escribe de 3 a 6 prompts de escena, en inglés, para un generador de video con IA (Veo, Sora o Runway), para un video ${f.w}×${f.h} de ${p.red} de «${m.nombre}». Numéralos; cada uno con duración, plano, movimiento de cámara, iluminación, estilo y lo que pasa. Sin texto ni logos dentro de las escenas (se agregan después).`);
+  if (p.tema) l.push(`Tema: ${p.tema}`);
+  if (p.brief) l.push(`Idea: ${p.brief}`);
+  if (p.copy) l.push(`Texto del post (contexto): ${p.copy}`);
+  if (m.medico) l.push('Contenido de salud: sin promesas de curación, sin antes y después, sin datos de pacientes (COFEPRIS).');
+  l.push('', 'KIT DE MARCA', kitMarca(m, db));
+  return l.join('\n');
+}
+
 // ---------- CSV para Metricool (carga masiva). Draft = TRUE: entra como borrador y se programa a mano. ----------
 // Columnas según el anexo «Available Fields in the Template» de la ayuda de Metricool (dic 2026).
 // Supuesto por verificar: que la plantilla descargada tenga estas mismas columnas y en este orden.
@@ -101,23 +125,25 @@ function ChipRed({ red }) { return html`<span class="sr-red" data-red=${red}>${R
 function ChipEstado({ e }) { return html`<span class="sr-estado" data-e=${e}>${estadoTxt(e)}</span>`; }
 
 // ---------- Parrilla ----------
-export function Parrilla({ ctx }) {
+export function Parrilla({ ctx, video }) {
+  const titulo = video ? 'Video' : 'Redes';
+  const deVideo = (p) => !video || !!formato(p.formato).video;
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db);
   const pref = prefsDe(yo).studioMarca;
   const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
   const [mes, setMes] = useState(hoyISO().slice(0, 7));
   const [propo, setPropo] = useState(false);
-  if (!marcas.length) return html`<${Cabecera} titulo="Redes" sub="Parrilla, piezas y aprobación" />
+  if (!marcas.length) return html`<${Cabecera} titulo=${titulo} sub="Parrilla, piezas y aprobación" />
     <section class="pt-panel"><p class="pt-vacio">Primero da de alta una marca.</p><a class="btn prim" href="#/studio/marca/nueva">Nueva marca</a></section>`;
   const m = marcas.find((x) => x.id === marcaId) || marcas[0];
   const setMarca = (v) => { setMarcaL(v); guardarPrefs(yo, { studioMarca: v }); };
-  const piezas = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes)).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
-  const sinFecha = (db.studio_piezas || []).filter((p) => p.marca === m.id && !p.fecha);
+  const piezas = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes) && deVideo(p)).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+  const sinFecha = (db.studio_piezas || []).filter((p) => p.marca === m.id && !p.fecha && deVideo(p));
   const [y, mm] = mes.split('-').map(Number);
   const mover = (d) => { const f = new Date(y, mm - 1 + d, 1); setMes(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`); };
   const nueva = (fecha) => {
-    const p = guardarStudio('studio_piezas', { marca: m.id, red: m.perfiles?.[0]?.red || 'LinkedIn', fecha: fecha || null, hora: '10:00', formato: 'post45', tema: '', brief: '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
+    const p = guardarStudio('studio_piezas', { marca: m.id, red: (video && m.perfiles?.find((x) => ['Instagram', 'TikTok', 'YouTube'].includes(x.red))?.red) || m.perfiles?.[0]?.red || 'LinkedIn', fecha: fecha || null, hora: '10:00', formato: video ? 'reel' : 'post45', tipoVideo: video ? 'grabado' : undefined, tema: '', brief: '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
     location.hash = '#/studio/pieza/' + p.id;
   };
   const aprobadas = piezas.filter((p) => p.estado === 'aprobada');
@@ -144,7 +170,7 @@ export function Parrilla({ ctx }) {
   const hoy = hoyISO();
   const cuenta = ESTADOS.map((e) => [e, piezas.filter((p) => p.estado === e.id).length]).filter(([, n]) => n);
   const chip = (p) => html`<a key=${p.id} class="sr-chip" data-e=${p.estado} href=${'#/studio/pieza/' + p.id} title=${(p.tema || 'Sin tema') + ' · ' + estadoTxt(p.estado)}><${ChipRed} red=${p.red} /><span>${p.tema || 'Sin tema'}</span></a>`;
-  return html`<${Cabecera} titulo="Redes" sub=${m.nombre}>
+  return html`<${Cabecera} titulo=${titulo} sub=${m.nombre}>
       <button class="btn" onClick=${exportar} title="Piezas aprobadas del mes, como borrador para Metricool">${I('descargar')}CSV Metricool${aprobadas.length ? ` (${aprobadas.length})` : ''}</button>
       <button class="btn" disabled=${enCurso(encP)} onClick=${() => setPropo(!propo)}>${I('chat')}Proponer con Claude</button>
       <button class="btn prim" onClick=${() => nueva(null)}>${I('mas')}Pieza</button><//>
@@ -246,7 +272,22 @@ export function PiezaVista({ id, ctx }) {
   const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
   const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = '#/studio/redes'; toast('Pieza borrada'); };
   const aprueba = puedeAprobar(m, yo);
-  const enc = encargoDe(db, (e) => e.tipo === 'pieza' && e.pieza === p.id);
+  const enc = encargoDe(db, (e) => e.pieza === p.id && e.tipo !== 'parrilla');
+  const esVideo = !!formato(p.formato).video;
+  const tipoV = p.tipoVideo || 'grabado';
+  const pedirVideo = (tipo) => {
+    if (tipo === 'video_editar' && !p.video_drive) return toast('Pega el enlace de Drive del video');
+    guardarStudio('studio_encargos', { tipo, pieza: p.id, marca: m.id, prompt: promptVideo(p, m, db, tipoV), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
+    if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
+    setInd('');
+    toast(puenteActivo(db) ? 'Pedido a Claude' : 'En fila: el puente está apagado');
+  };
+  const copiarGuion = async (abrir) => {
+    if (!p.guion?.trim()) return toast('Primero escribe o pide el guion');
+    try { await navigator.clipboard.writeText(p.guion); toast(abrir ? 'Guion copiado: pégalo en HeyGen' : 'Copiado'); } catch (_) { toast('No se pudo copiar'); }
+    if (abrir) window.open(ABRIR.HeyGen, '_blank', 'noopener');
+  };
+  const usaPuente = esVideo || p.motor === 'Claude';
   const [ind, setInd] = useState('');
   const pedirClaude = () => {
     guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
@@ -269,15 +310,21 @@ export function PiezaVista({ id, ctx }) {
         ${recs.length ? html`<div class=${'sr-laminas' + (recs.length === 1 ? ' una' : '')}>${recs.map((r, i) => html`<button key=${r.id} class="sr-lamina" onClick=${() => setVerRec(r.id)} aria-label=${'Ver ' + r.nombre}>
             ${r.miniatura ? html`<img src=${r.miniatura} alt="" />` : I((r.archivo?.mime || '').includes('pdf') ? 'documento' : 'archivo')}${recs.length > 1 && html`<em>${i + 1}</em>`}</button>`)}</div>
           <p class="st-meta">${v.motor || ''} · ${nombreDe(db, v.por)} · ${new Date(v.cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</p>`
-          : html`<button class="st-soltar grande" onClick=${() => input.current?.click()}>${I('subir')}<span>Sube la imagen, las láminas o el PDF</span></button>`}
-        <div class="sr-motor">
+          : html`<button class="st-soltar grande" onClick=${() => input.current?.click()}>${I('subir')}<span>${esVideo ? 'Sube el video terminado' : 'Sube la imagen, las láminas o el PDF'}</span></button>`}
+        ${esVideo ? html`<div class="sr-motor">
+          ${tipoV === 'grabado' && html`<button class="btn prim" disabled=${enCurso(enc) || !p.video_drive} title=${p.video_drive ? '' : 'Pega primero el enlace de Drive'} onClick=${() => pedirVideo('video_editar')}>${I('video')}${versiones.length ? 'Otra edición con Claude' : 'Editar con Claude'}</button>`}
+          ${tipoV === 'animacion' && html`<button class="btn prim" disabled=${enCurso(enc)} onClick=${() => pedirVideo('video_animar')}>${I('video')}${versiones.length ? 'Otra animación' : 'Animar con Claude'}</button>`}
+          ${(tipoV === 'heygen' || tipoV === 'generativa') && html`<button class=${'btn' + (p.guion ? '' : ' prim')} disabled=${enCurso(enc)} onClick=${() => pedirVideo('guion')}>${I('chat')}${tipoV === 'heygen' ? (p.guion ? 'Otro guion' : 'Guion con Claude') : (p.guion ? 'Otros prompts' : 'Prompts con Claude')}</button>`}
+          ${tipoV === 'heygen' && html`<button class=${'btn' + (p.guion ? ' prim' : '')} onClick=${() => copiarGuion(true)}>${I('externo')}Guion en HeyGen</button>`}
+          ${tipoV === 'generativa' && html`<button class="btn" onClick=${() => copiarGuion(false)}>${I('cadena')}Copiar prompts</button>`}
+        </div>` : html`<div class="sr-motor">
           ${p.motor === 'Claude' && html`<button class="btn prim" disabled=${enCurso(enc)} onClick=${pedirClaude}>${I('chat')}${versiones.length ? 'Otra versión con Claude' : 'Pedir a Claude'}</button>
             <button class="btn" onClick=${() => copiarPrompt('Claude', true)}>${I('externo')}Prompt en Claude</button>`}
           ${(p.motor === 'ChatGPT' || p.motor === 'Gemini') && html`<button class="btn prim" onClick=${() => copiarPrompt(p.motor, true)}>${I('externo')}Prompt en ${p.motor}</button>`}
           <button class="btn sr-sec" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
-        </div>
-        ${p.motor === 'Claude' && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
-        ${p.motor === 'Claude' && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
+        </div>`}
+        ${usaPuente && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
+        ${usaPuente && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
       </section>
 
       <section class="pt-panel sr-datos">
@@ -287,8 +334,14 @@ export function PiezaVista({ id, ctx }) {
           <label class="ob-campo"><span>Formato</span><select class="control" value=${p.formato} onChange=${(e) => cambiar({ formato: e.target.value })}>${FORMATOS.map((f) => html`<option key=${f.id} value=${f.id}>${f.t}</option>`)}</select></label>
           <label class="ob-campo"><span>Fecha</span><input class="control" type="date" value=${p.fecha || ''} onChange=${(e) => cambiar({ fecha: e.target.value || null })} /></label>
           <label class="ob-campo"><span>Hora</span><input class="control" type="time" value=${p.hora || '10:00'} onChange=${(e) => cambiar({ hora: e.target.value })} /></label>
-          <label class="ob-campo"><span>Lo hace</span><select class="control" value=${p.motor} onChange=${(e) => cambiar({ motor: e.target.value })}>${MOTORES.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}</select></label>
+          ${esVideo ? html`<label class="ob-campo"><span>Video</span><select class="control" value=${tipoV} onChange=${(e) => cambiar({ tipoVideo: e.target.value })}>${TIPOS_VIDEO.map((x) => html`<option key=${x.id} value=${x.id}>${x.t}</option>`)}</select></label>`
+            : html`<label class="ob-campo"><span>Lo hace</span><select class="control" value=${p.motor} onChange=${(e) => cambiar({ motor: e.target.value })}>${MOTORES.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}</select></label>`}
+          ${esVideo && tipoV === 'animacion' && html`<label class="ob-campo"><span>Segundos</span><input class="control" type="number" min="3" max="60" value=${p.duracion || 10} onChange=${(e) => cambiar({ duracion: Math.max(3, Math.min(60, Number(e.target.value) || 10)) })} /></label>`}
         </div>
+        ${esVideo && tipoV === 'grabado' && html`<label class="ob-campo"><span>Video original (enlace de Drive)</span><input class="control" type="url" value=${p.video_drive || ''} placeholder="https://drive.google.com/file/d/…" onChange=${(e) => cambiar({ video_drive: e.target.value.trim() })} />
+          <small class="st-meta">Compártelo como «Cualquiera con el enlace»; el puente lo baja en la Mac.</small></label>`}
+        ${esVideo && (tipoV === 'heygen' || tipoV === 'generativa') && html`<label class="ob-campo"><span>${tipoV === 'heygen' ? 'Guion' : 'Prompts de escenas'}</span>
+          <textarea class="control" rows="8" value=${p.guion || ''} onInput=${(e) => { const t = e.target.value; clearTimeout(e.target._g); e.target._g = setTimeout(() => cambiar({ guion: t }), 600); }}></textarea></label>`}
         <label class="ob-campo"><span>Tema</span><input class="control" value=${p.tema} placeholder="De qué trata" onChange=${(e) => cambiar({ tema: e.target.value })} /></label>
         <label class="ob-campo"><span>Idea</span><textarea class="control" rows="3" value=${p.brief} placeholder="Ángulo, datos, referencia" onChange=${(e) => cambiar({ brief: e.target.value })}></textarea></label>
         <label class="ob-campo"><span>Copy del post${limite ? html` <em class=${'sr-cuenta' + ((p.copy || '').length > limite ? ' pasado' : '')}>${(p.copy || '').length} / ${limite}</em>` : ''}</span>

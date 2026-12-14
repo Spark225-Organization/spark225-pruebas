@@ -251,3 +251,18 @@
 .sr-copy { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: var(--tinta-2); max-height: 220px; overflow-y: auto; }
 .btn.sr-sec { background: none; color: var(--tinta-2); }
 .btn.sr-sec:hover { background: var(--grafito); color: var(--tinta); }
+/* Puente de Claude */
+.sr-puente { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: 500 12px Inter, sans-serif; color: var(--tinta-3); }
+.sr-puente::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #B6BEC7; }
+.sr-puente.on { color: #1C6B45; }
+.sr-puente.on::before { background: #2E9E6B; box-shadow: 0 0 0 3px rgba(46, 158, 107, .18); }
+.sr-puente-fila { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.sr-encargo { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--tinta-2); }
+.sr-puente-fila .sr-encargo { margin: 0; }
+.sr-encargo i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #F5C245; border-top-color: transparent; animation: sr-gira 0.9s linear infinite; }
+.sr-encargo.error { color: #9B2C26; }
+@keyframes sr-gira { to { transform: rotate(360deg); } }
+.sr-ind { margin-top: 10px; }
+.sr-proponer { display: flex; flex-direction: column; gap: 10px; }
+.sr-proponer .pt-h { display: flex; align-items: center; }
+.sr-proponer .sr-acc { margin: 0; }

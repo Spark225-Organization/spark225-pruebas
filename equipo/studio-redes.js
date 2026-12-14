@@ -38,6 +38,19 @@ export function porAprobarDe(db, yo) {
   return (db.studio_piezas || []).filter((p) => p.estado === 'revision' && puedeAprobar(marcaDe(db, p.marca), yo));
 }
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
+// Puente de Claude en la Mac (bloque 2b): deja un latido cada 2 min en studio_encargos/puente-latido.
+export function puenteActivo(db) {
+  const l = (db.studio_encargos || []).find((e) => e.id === 'puente-latido');
+  return !!l && l.estado === 'activo' && Date.now() - new Date(l.cuando).getTime() < 6 * 60000;
+}
+const encargoDe = (db, f) => (db.studio_encargos || []).filter(f).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))[0];
+const enCurso = (e) => e && (e.estado === 'pendiente' || e.estado === 'trabajando');
+function EstadoEncargo({ e, db }) {
+  if (!e) return null;
+  if (enCurso(e)) return html`<p class="sr-encargo"><i></i>${e.estado === 'trabajando' ? 'Claude está trabajando…' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`;
+  if (e.estado === 'error') return html`<p class="sr-encargo error">Claude no pudo: ${e.error}</p>`;
+  return null;
+}
 const ultimaVersion = (p) => (p.versiones || [])[p.versiones.length - 1];
 const nombreDe = (db, id) => db.personas.find((x) => x.id === id)?.corto || 'Alguien';
 
@@ -94,6 +107,7 @@ export function Parrilla({ ctx }) {
   const pref = prefsDe(yo).studioMarca;
   const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
   const [mes, setMes] = useState(hoyISO().slice(0, 7));
+  const [propo, setPropo] = useState(false);
   if (!marcas.length) return html`<${Cabecera} titulo="Redes" sub="Parrilla, piezas y aprobación" />
     <section class="pt-panel"><p class="pt-vacio">Primero da de alta una marca.</p><a class="btn prim" href="#/studio/marca/nueva">Nueva marca</a></section>`;
   const m = marcas.find((x) => x.id === marcaId) || marcas[0];
@@ -107,6 +121,14 @@ export function Parrilla({ ctx }) {
     location.hash = '#/studio/pieza/' + p.id;
   };
   const aprobadas = piezas.filter((p) => p.estado === 'aprobada');
+  const encP = encargoDe(db, (e) => e.tipo === 'parrilla' && e.marca === m.id && e.mes === mes);
+  const proponer = (cuantas, indicaciones) => {
+    const ya = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes)).map((p) => `${p.fecha} ${p.red}: ${p.tema}`);
+    const prompt = `Eres estratega de contenido de Spark225.\n\nKIT DE MARCA\n${kitMarca(m, db)}${ya.length ? '\n\nYA PLANEADO ESTE MES (no repetir temas ni días):\n' + ya.join('\n') : ''}`;
+    guardarStudio('studio_encargos', { tipo: 'parrilla', marca: m.id, mes, cuantas, indicaciones, prompt, estado: 'pendiente' }, yo);
+    setPropo(false);
+    toast(puenteActivo(db) ? 'Pedido a Claude' : 'En fila: el puente está apagado');
+  };
   const exportar = async () => {
     if (!aprobadas.length) return toast('No hay piezas aprobadas este mes');
     toast('Preparando CSV…');
@@ -124,7 +146,10 @@ export function Parrilla({ ctx }) {
   const chip = (p) => html`<a key=${p.id} class="sr-chip" data-e=${p.estado} href=${'#/studio/pieza/' + p.id} title=${(p.tema || 'Sin tema') + ' · ' + estadoTxt(p.estado)}><${ChipRed} red=${p.red} /><span>${p.tema || 'Sin tema'}</span></a>`;
   return html`<${Cabecera} titulo="Redes" sub=${m.nombre}>
       <button class="btn" onClick=${exportar} title="Piezas aprobadas del mes, como borrador para Metricool">${I('descargar')}CSV Metricool${aprobadas.length ? ` (${aprobadas.length})` : ''}</button>
+      <button class="btn" disabled=${enCurso(encP)} onClick=${() => setPropo(!propo)}>${I('chat')}Proponer con Claude</button>
       <button class="btn prim" onClick=${() => nueva(null)}>${I('mas')}Pieza</button><//>
+    ${propo && html`<${Proponer} mes=${MESES[mm - 1]} db=${db} enviar=${proponer} cerrar=${() => setPropo(false)} />`}
+    <${EstadoEncargo} e=${encP} db=${db} />
     <div class="st-barra">
       <select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>
       <div class="sr-mes"><button class="icon-btn" aria-label="Mes anterior" onClick=${() => mover(-1)}>${I('adelante', 'rot-180')}</button><b>${MESES[mm - 1]} ${y}</b><button class="icon-btn" aria-label="Mes siguiente" onClick=${() => mover(1)}>${I('adelante')}</button></div>
@@ -142,6 +167,21 @@ export function Parrilla({ ctx }) {
         : html`<p class="pt-vacio">Sin piezas en ${MESES[mm - 1]}.</p>`}
     </div>
     ${sinFecha.length > 0 && html`<section class="pt-panel"><h2 class="pt-h">Sin fecha <span class="num">${sinFecha.length}</span></h2><div class="sr-sinfecha">${sinFecha.map(chip)}</div></section>`}`;
+}
+
+function Proponer({ mes, db, enviar, cerrar }) {
+  const [n, setN] = useState(8);
+  const [ind, setInd] = useState('');
+  return html`<section class="pt-panel sr-proponer">
+    <h2 class="pt-h">Parrilla de ${mes} con Claude <${Puente} db=${db} /></h2>
+    <div class="segmentado" style="align-self:flex-start" role="group" aria-label="Cuántas piezas">${[4, 8, 12, 16].map((x) => html`<button key=${x} aria-pressed=${n === x} onClick=${() => setN(x)}>${x} piezas</button>`)}</div>
+    <textarea class="control" rows="2" placeholder="Indicaciones (temas, fechas clave, lanzamientos…)" value=${ind} onInput=${(e) => setInd(e.target.value)}></textarea>
+    <div class="sr-acc"><button class="btn prim" onClick=${() => enviar(n, ind.trim())}>${I('enviar')}Pedir propuesta</button><button class="btn sr-sec" onClick=${cerrar}>Cancelar</button></div>
+  </section>`;
+}
+function Puente({ db }) {
+  const on = puenteActivo(db);
+  return html`<span class=${'sr-puente' + (on ? ' on' : '')} title=${on ? 'El puente de Claude está prendido en la Mac' : 'El puente de Claude está apagado: lo pedido se hace al prenderlo'}>${on ? 'Puente activo' : 'Puente apagado'}</span>`;
 }
 
 // ---------- Pieza ----------
@@ -206,6 +246,14 @@ export function PiezaVista({ id, ctx }) {
   const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
   const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = '#/studio/redes'; toast('Pieza borrada'); };
   const aprueba = puedeAprobar(m, yo);
+  const enc = encargoDe(db, (e) => e.tipo === 'pieza' && e.pieza === p.id);
+  const [ind, setInd] = useState('');
+  const pedirClaude = () => {
+    guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
+    if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
+    setInd('');
+    toast(puenteActivo(db) ? 'Pedido a Claude' : 'En fila: el puente está apagado');
+  };
   const pasoI = ESTADOS.findIndex((e) => e.id === p.estado);
 
   return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
@@ -223,11 +271,13 @@ export function PiezaVista({ id, ctx }) {
           <p class="st-meta">${v.motor || ''} · ${nombreDe(db, v.por)} · ${new Date(v.cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</p>`
           : html`<button class="st-soltar grande" onClick=${() => input.current?.click()}>${I('subir')}<span>Sube la imagen, las láminas o el PDF</span></button>`}
         <div class="sr-motor">
-          ${p.motor === 'Claude' && html`<button class="btn" disabled title="Llega con el puente de Claude en tu Mac (bloque 2b)">${I('chat')}Pedir a Claude</button>
+          ${p.motor === 'Claude' && html`<button class="btn prim" disabled=${enCurso(enc)} onClick=${pedirClaude}>${I('chat')}${versiones.length ? 'Otra versión con Claude' : 'Pedir a Claude'}</button>
             <button class="btn" onClick=${() => copiarPrompt('Claude', true)}>${I('externo')}Prompt en Claude</button>`}
           ${(p.motor === 'ChatGPT' || p.motor === 'Gemini') && html`<button class="btn prim" onClick=${() => copiarPrompt(p.motor, true)}>${I('externo')}Prompt en ${p.motor}</button>`}
           <button class="btn sr-sec" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
         </div>
+        ${p.motor === 'Claude' && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
+        ${p.motor === 'Claude' && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
       </section>
 
       <section class="pt-panel sr-datos">

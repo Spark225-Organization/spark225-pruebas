@@ -75,6 +75,9 @@ const P = {
   editar: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   basura: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   salud: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',
+  video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3',
+  descargar: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  paleta: 'M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.3-1.7-.4-1.1.3-2.3 1.5-2.3H17a4 4 0 004-4c0-5.5-4-10-9-10zM7.5 12a1 1 0 100-2 1 1 0 000 2zM10 8a1 1 0 100-2 1 1 0 000 2zM14.5 8a1 1 0 100-2 1 1 0 000 2z',
 };
 export function I(nombre, extra = '') {
   return html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class=${'i ' + extra}><path d=${P[nombre] || ''} /></svg>`;

@@ -7,6 +7,7 @@ const MENU_BASE_ETQ = Object.fromEntries(MENU_BASE.map((m) => [m.id, m.etq]));
 import { hoyISO } from './datos.js?v=202612111700';
 import { Interruptores, MODOS } from './admin.js?v=202612111700';
 import { Composicion } from './bloques.js?v=202612111700';
+import { Espacios, ItemsStudio, enStudio } from './studio.js?v=202612111700';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [
@@ -56,8 +57,20 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
     else if (bloques.length && !bloques[bloques.length - 1].grupo) bloques[bloques.length - 1].items.push(m);
     else bloques.push({ items: [m] });
   });
+  const pie = html`${ctx.modo && html`<a class="ml-it ml-panel" href=${MODOS[ctx.modo].ruta} aria-current=${vista === (ctx.modo === 'administrador' ? 'admin' : 'programador') ? 'page' : null}>${I(MODOS[ctx.modo].ico)}<span>${ctx.modo === 'administrador' ? 'Panel de administrador' : 'Panel de programador'}</span></a>`}
+    <${Interruptores} ctx=${ctx} />
+    <button class="ml-yo" onClick=${abrirPerfil}><${Avatar} p=${yoP} /><span><b>${yoP?.nombre || ''}</b><small>${esAdmin(ctx.yo) ? 'Administrador' : 'Colaborador'}${yoP?.puesto ? ' · ' + yoP.puesto : ''}</small></span></button>`;
+  // Portal Studio (14 dic): el mismo menú cambia de contenido según el espacio; no es un menú nuevo.
+  if (enStudio(ruta)) return html`<nav class="menu-lateral" aria-label="Studio">
+    <a class="ml-logo" href="#/studio" aria-label="Inicio de Studio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>Portal Studio</small></span></a>
+    <${Espacios} studio />
+    <a class="ml-nueva st-nueva" href="#/studio/biblioteca">${I('subir')}<span>Subir recurso</span></a>
+    <${ItemsStudio} ruta=${ruta} />
+    ${pie}
+  </nav>`;
   return html`<nav class="menu-lateral" aria-label="Principal">
     <a class="ml-logo" href="#/" aria-label="Inicio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>${ui.tema.subtitulo}</small></span></a>
+    <${Espacios} />
     <button class="ml-nueva" onClick=${nuevaTarea}>${I('mas')}<span>${tx('menu.nueva')}</span></button>
     ${bloques.map((b) => b.grupo ? (b.id === 'areas' ? html`<p class="ml-etq">${b.etq}</p>
     <div class="ml-grupo">${AREAS_PORTAL.map((a) => html`<a key=${a.id} href=${'#/area/' + a.id} class="ml-it ml-area" aria-current=${area === a.id ? 'page' : null}><span>${a.nombre}</span></a>`)}</div>`
@@ -77,9 +90,7 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
         ? (m.href.startsWith('#/') ? html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${'#' + ruta === m.href ? 'page' : null}>${I('documento')}<span>${m.etq}</span></a>`
           : html`<a key=${m.id} href=${m.href} target="_blank" rel="noopener" class="ml-it">${I('externo')}<span>${m.etq}</span></a>`)
         : it(m.href, m.ico, m.etq, ACTIVO[m.id]?.(vista)))}</div>`)}
-    ${ctx.modo && html`<a class="ml-it ml-panel" href=${MODOS[ctx.modo].ruta} aria-current=${vista === (ctx.modo === 'administrador' ? 'admin' : 'programador') ? 'page' : null}>${I(MODOS[ctx.modo].ico)}<span>${ctx.modo === 'administrador' ? 'Panel de administrador' : 'Panel de programador'}</span></a>`}
-    <${Interruptores} ctx=${ctx} />
-    <button class="ml-yo" onClick=${abrirPerfil}><${Avatar} p=${yoP} /><span><b>${yoP?.nombre || ''}</b><small>${esAdmin(ctx.yo) ? 'Administrador' : 'Colaborador'}${yoP?.puesto ? ' · ' + yoP.puesto : ''}</small></span></button>
+    ${pie}
   </nav>`;
 }
 
@@ -110,7 +121,8 @@ export function TableroArea({ id, ctx }) {
 const SUB = { inicio: 'Tu día', mi: 'Mi trabajo y desempeño', enfoque: 'Prioridades del trimestre', clientes: 'Clientes y sus proyectos', proyectos: 'Trabajo estratégico interno de Spark225', pipeline: 'Clientes potenciales', reportes: 'Reportes por área' };
 export function BaseConocimiento({ ctx }) {
   const fila = (href, t, s, ext) => html`<a class="pt-fila" href=${href} target=${ext ? '_blank' : null} rel=${ext ? 'noopener' : null}><b>${t}</b><small>${s}</small>${I(ext ? 'externo' : 'adelante')}</a>`;
-  return html`<header class="cab-inicio"><div class="cab-dia"><h1>Más</h1></div></header>
+  return html`<div class="solo-celular st-espacios-cel"><${Espacios} /></div>
+    <header class="cab-inicio"><div class="cab-dia"><h1>Más</h1></div></header>
     ${ctx && html`<div class="solo-celular pd-mas"><${Interruptores} ctx=${ctx} /></div>`}
     ${(() => {
       // Celular: lo que no cabe en la barra de abajo, en el orden del modo programador.

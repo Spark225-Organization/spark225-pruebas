@@ -38,6 +38,7 @@ import { Operacion } from './operacion.js?v=202612111700';
 import { ClientesLista, ClienteDetalle, PipelinePreventa } from './clientes-portal.js?v=202612111700';
 import { ProyectosPortal } from './proyectos-carpetas.js?v=202612111700';
 import { AppMedico } from './medico.js?v=202612111700';
+import { Studio, DockStudio, enStudio } from './studio.js?v=202612111700';
 
 function useStore() {
   const [, set] = useState(0);
@@ -198,7 +199,7 @@ function App() {
   const proyectoRuta = ruta.startsWith('/proyecto/') ? decodeURIComponent(ruta.split('/')[2] || '') : null;
   const reporteRuta = ruta.startsWith('/reporte/') ? decodeURIComponent(ruta.split('/')[2] || '') : null;
   const rhRuta = ruta === '/equipo' ? 'personas' : ruta.startsWith('/rh') ? (['documentos', 'personas'].includes(ruta.split('/')[2]) ? ruta.split('/')[2] : 'spark') : null;
-  const vista = clienteRuta ? 'cliente' : proyectoRuta ? 'proyecto' : reporteRuta ? 'reporte' : rhRuta ? 'rh' : ruta.startsWith('/tablero') ? 'tablero' : ruta.startsWith('/area/') ? 'area' : ruta.startsWith('/p/') ? 'pagina' : ruta.startsWith('/persona/') && persona !== yo ? 'persona' : { '/papelera': 'papelera', '/historial': 'historial', '/pipeline': 'pipeline', '/clientes': 'clientes', '/proyectos': 'proyectos', '/tareas': 'tareas', '/riesgos': 'riesgos', '/minutas': 'minutas', '/reportes': 'reportes', '/operacion': 'operacion', '/mi': 'mi', '/base': 'base', '/admin': 'admin', '/programador': 'programador' }[ruta] || 'dia';
+  const vista = enStudio(ruta) ? 'studio' : clienteRuta ? 'cliente' : proyectoRuta ? 'proyecto' : reporteRuta ? 'reporte' : rhRuta ? 'rh' : ruta.startsWith('/tablero') ? 'tablero' : ruta.startsWith('/area/') ? 'area' : ruta.startsWith('/p/') ? 'pagina' : ruta.startsWith('/persona/') && persona !== yo ? 'persona' : { '/papelera': 'papelera', '/historial': 'historial', '/pipeline': 'pipeline', '/clientes': 'clientes', '/proyectos': 'proyectos', '/tareas': 'tareas', '/riesgos': 'riesgos', '/minutas': 'minutas', '/reportes': 'reportes', '/operacion': 'operacion', '/mi': 'mi', '/base': 'base', '/admin': 'admin', '/programador': 'programador' }[ruta] || 'dia';
   const vistaCal = prefsDe(yo).vista;
 
   // Menú rápido «Crear»: lo de la pantalla donde estás va primero.
@@ -311,7 +312,7 @@ function App() {
   const pantallaMant = enNube && html`<${PantallaMantenimiento} ctx=${ctx} salir=${salir} />`;
   if (enNube && mantenimientoActivo() && !tienePoder(yo, 'administrador') && !tienePoder(yo, 'programador')) return pantallaMant;
   return html`
-    <div class=${'app' + (ctx.modo || viendoComo ? ' con-modo' : '')}>
+    <div class=${'app' + (ctx.modo || viendoComo ? ' con-modo' : '') + (vista === 'studio' ? ' en-studio' : '')}>
       <${FranjaModo} ctx=${ctx} />
       <${FranjaVerComo} ctx=${ctx} />
       <${FranjaAnuncio} ctx=${ctx} />
@@ -319,7 +320,7 @@ function App() {
       <header class="top">
         <button class="yo-btn" onClick=${() => setPerfil(true)} aria-label="Tu perfil"><${Avatar} p=${yoP} grande /></button>
         <${NavHistorial} />
-        ${vista === 'dia' && vistaCal === 'dia' ? html`<${Dias} fecha=${fecha} setFecha=${setFecha} db=${db} persona=${persona} yo=${yo} />` : html`<div class="dias titulo-top">${{ equipo: 'Equipo', papelera: 'Papelera', historial: 'Historial' }[vista] || ''}</div>`}
+        ${vista === 'dia' && vistaCal === 'dia' ? html`<${Dias} fecha=${fecha} setFecha=${setFecha} db=${db} persona=${persona} yo=${yo} />` : html`<div class="dias titulo-top">${{ equipo: 'Equipo', papelera: 'Papelera', historial: 'Historial', studio: 'Portal Studio' }[vista] || ''}</div>`}
         <div class="top-der">
           ${enNube && estNube.estado !== 'listo' && html`<button class=${'sync ' + estNube.estado} onClick=${reintentarSubida} title=${estNube.ultimoError || ''}>${estNube.estado === 'error' ? html`${I('alerta')}<span>Sin guardar · reintentar</span>` : html`<i></i><span>Guardando</span>`}</button>`}
           <button class="icon-btn" onClick=${() => setChat({})} aria-label=${`Chat${chatSinLeer ? `, ${chatSinLeer} sin leer` : ''}`} data-tour="chat">${I('chat')}${chatSinLeer ? html`<em class="top-badge num">${chatSinLeer}</em>` : null}</button>
@@ -355,6 +356,7 @@ function App() {
           ${vista === 'tablero' && html`<${Tablero} ctx=${ctx} pestana=${['entregas', 'orden'].includes(ruta.split('/')[2]) ? ruta.split('/')[2] : 'enfoque'} />`}
           ${vista === 'rh' && html`<${RecursosHumanos} ctx=${ctx} pestana=${rhRuta} Personas=${html`<${Equipo} db=${db} yo=${yo} enNube=${enNube} toast=${toast} />`} />`}
           ${vista === 'papelera' && html`<${Papelera} db=${db} yo=${yo} toast=${toast} />`}
+          ${vista === 'studio' && html`<${Studio} ruta=${ruta} ctx=${ctx} />`}
         <//>
       </main>
 
@@ -363,7 +365,7 @@ function App() {
         ${menuCrear && html`<${MenuCrear} elegir=${elegirCrear} cerrar=${() => setMenuCrear(false)} proyecto=${proyectoRuta && db.proyectos.find((p) => p.id === proyectoRuta)} cliente=${clienteRuta && db.clientes.find((c) => c.id === clienteRuta)} />`}
       </div>
       <nav class=${'dock' + (arrastrandoAlgo ? ' modo-soltar' : '')} aria-label="Principal">
-        ${arrastrandoAlgo
+        ${vista === 'studio' && !arrastrandoAlgo ? html`<${DockStudio} ruta=${ruta} />` : arrastrandoAlgo
           ? html`<div class=${'zona-papelera' + (arr?.destino?.tipo === 'papelera' ? ' sobre' : '')} data-drop="papelera">${I('papelera')}<span>Eliminar</span></div>`
           : html`
             ${barra.slice(0, 2).map((m) => html`<${ItemBarra} key=${m.id} m=${m} vista=${vista} ruta=${ruta} alTocar=${m.id === 'inicio' ? () => setFecha(hoyISO()) : null} />`)}

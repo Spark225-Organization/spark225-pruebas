@@ -243,3 +243,24 @@ export async function leerAuditoria({ limite = 100, quien = null, accion = null,
   if (error) throw error;
   return data || [];
 }
+
+// ---------- Portal Studio · archivos (bucket privado «studio» de Supabase Storage) ----------
+// Los datos de cada recurso viven en «docs» (colección studio_recursos); el archivo, aquí.
+export async function subirArchivoStudio(ruta, archivo) {
+  const { error } = await sb.storage.from('studio').upload(ruta, archivo, { upsert: false, contentType: archivo.type || 'application/octet-stream' });
+  if (error) throw error;
+}
+export async function enlaceArchivoStudio(ruta, descargaComo) {
+  const { data, error } = await sb.storage.from('studio').createSignedUrl(ruta, 3600, descargaComo ? { download: descargaComo } : undefined);
+  if (error) throw error;
+  return data.signedUrl;
+}
+export async function bajarArchivoStudio(ruta) {
+  const { data, error } = await sb.storage.from('studio').download(ruta);
+  if (error) throw error;
+  return data;
+}
+export async function borrarArchivoStudio(ruta) {
+  const { error } = await sb.storage.from('studio').remove([ruta]);
+  if (error) throw error;
+}

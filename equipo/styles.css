@@ -455,7 +455,9 @@ textarea.control { height: auto; padding: 10px 12px; resize: vertical; line-heig
 .aviso-it .cuando { display: block; font-size: 11px; color: var(--tinta-3); margin-top: 2px; }
 
 .toasts { position: fixed; z-index: 70; bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
-.toast { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 14px; background: var(--humo); box-shadow: var(--sombra-pop); font-size: 13px; font-weight: 500; animation: subir 200ms var(--ease); }
+.toast { display: flex; align-items: center; gap: 14px; padding: 12px 10px 12px 18px; border-radius: 14px; background: var(--humo); border: 2px solid var(--chispa); box-shadow: var(--sombra-pop); font-size: 14.5px; font-weight: 500; max-width: min(560px, calc(100vw - 32px)); animation: subir 200ms var(--ease); }
+.toast button.toast-cerrar { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--grafito); color: var(--tinta); font-size: 18px; font-weight: 400; line-height: 1; cursor: pointer; }
+.toast button.toast-cerrar:hover { background: var(--chispa); color: #fff; }
 .toast button { border: 0; background: none; color: var(--chispa); font-weight: 600; }
 
 /* ---------- Equipo y papelera ---------- */

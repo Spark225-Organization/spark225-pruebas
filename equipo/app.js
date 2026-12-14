@@ -190,8 +190,7 @@ function App() {
 
   const toast = useCallback((texto, accion) => {
     const id = Math.random();
-    setToasts((t) => [...t.slice(-2), { id, texto, accion }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+    setToasts((t) => [...t.slice(-2), { id, texto, accion }]); // 14 dic: ya no se van solos; se cierran con la ×
   }, []);
 
   const persona = ruta.startsWith('/persona/') && db.personas.some((p) => p.id === ruta.split('/')[2]) ? ruta.split('/')[2] : yo;
@@ -296,7 +295,7 @@ function App() {
   const yoP = db.personas.find((p) => p.id === yo);
   // Cuenta de médico (3 dic): solo su pantalla de pendientes, sin menú ni nada más del Portal.
   if (enNube && yoP?.permiso === 'medico') return html`<${AppMedico} db=${db} yo=${yo} toast=${toast} salir=${salir} />
-    <div class="toasts" role="status" aria-live="polite">${toasts.map((t) => html`<div class="toast" key=${t.id}><span>${t.texto}</span></div>`)}</div>`;
+    <div class="toasts" role="status" aria-live="polite">${toasts.map((t) => html`<div class="toast" key=${t.id}><span>${t.texto}</span><button class="toast-cerrar" aria-label="Cerrar mensaje" onClick=${() => setToasts((l) => l.filter((y) => y.id !== t.id))}>×</button></div>`)}</div>`;
   const prefsYo = prefsDe(yo);
   ponerModoUI(ctx.modo);
   const uiTema = uiActiva(ctx.modo).tema;
@@ -408,7 +407,7 @@ function App() {
         </div>`)}
       </div>
       <div class="toasts" role="status" aria-live="polite">
-        ${toasts.map((t) => html`<div class="toast" key=${t.id}><span>${t.texto}</span>${t.accion && html`<button onClick=${() => { t.accion.f(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>${t.accion.texto}</button>`}</div>`)}
+        ${toasts.map((t) => html`<div class="toast" key=${t.id}><span>${t.texto}</span>${t.accion && html`<button onClick=${() => { t.accion.f(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>${t.accion.texto}</button>`}<button class="toast-cerrar" aria-label="Cerrar mensaje" onClick=${() => setToasts((x) => x.filter((y) => y.id !== t.id))}>×</button></div>`)}
       </div>
     </div>`;
 }

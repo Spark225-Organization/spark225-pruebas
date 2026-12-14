@@ -524,6 +524,30 @@ function rpc(nombre: string, p: Fila): Res {
   const m = p.p_material_id ? material(p.p_material_id) : null;
   if (p.p_material_id && !m) return { data: null, error: { message: "Material no encontrado." } };
   switch (nombre) {
+    // Enlaces de un solo uso (SQL 18). En la demo se guardan en invitaciones con la clave en claro.
+    case "crear_enlace": {
+      if (!tienePoder("administrador")) return { data: null, error: { message: "Solo un administrador con correo @spark225.com crea enlaces." } };
+      const email = String(p.p_email ?? "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { data: null, error: { message: "El correo no es válido." } };
+      const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+      db.invitaciones = (db.invitaciones ?? []).map((x: Fila) => (x.email === email && x.tipo === p.p_tipo && x.estado === "pendiente" ? { ...x, estado: "cancelada" } : x));
+      db.invitaciones.push({
+        id: nuevoId("i"), at: iso(new Date()), email, nombre: p.p_nombre ?? null,
+        rol: p.p_tipo === "alta" ? (p.p_cliente_id ? "cliente" : p.p_rol) : null,
+        cliente_id: p.p_tipo === "alta" ? p.p_cliente_id ?? null : null,
+        tipo_contacto: p.p_tipo === "alta" && p.p_cliente_id ? p.p_tipo_contacto ?? "aprueba" : null,
+        estado: "pendiente", motivo: p.p_motivo ?? null, tipo: p.p_tipo, token_demo: token,
+        expira_at: iso(new Date(Date.now() + 7 * 864e5)),
+      });
+      guardar();
+      return { data: token, error: null };
+    }
+    case "ver_enlace": {
+      const i = (db.invitaciones ?? []).find((x: Fila) => x.token_demo === p.p_token);
+      if (!i) return { data: [], error: null };
+      const situacion = i.estado === "aceptada" ? "usado" : i.estado === "cancelada" ? "cancelado" : new Date(i.expira_at) < new Date() ? "caducado" : "vigente";
+      return { data: [{ tipo: i.tipo, nombre: i.nombre, situacion }], error: null };
+    }
     case "change_material_status":
       if (soyCliente()) return { data: null, error: { message: "Sin permiso en modo cliente." } };
       // Filtro obligatorio (retro de Dirección, 7 dic 2026): nada entra a revisión del

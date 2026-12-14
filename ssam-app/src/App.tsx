@@ -10,6 +10,7 @@ import SelectorDemo from "./pages/SelectorDemo";
 import DemoBanner from "./components/DemoBanner";
 import { DEMO } from "./lib/demo/demoState";
 import ResetPassword from "./pages/ResetPassword";
+import Enlace from "./pages/Enlace";
 import NotFound from "./pages/NotFound";
 import { AppLayout } from "./components/AppLayout";
 import { AuthProvider, useAuth, type RolePermissions } from "./lib/auth";
@@ -123,6 +124,9 @@ const AppRoutes = () => {
   const { user, loading, pendingActivation, suspendido, can } = useAuth();
   const avisos = useAvisos();
   const homePath = can("clientPortal") ? "/portal" : !can("dashboard") && can("misClientes") ? "/mis-clientes" : "/";
+
+  // El enlace de alta o de nueva contraseña se abre sin sesión y antes de cualquier otra pantalla.
+  if (window.location.pathname.replace(/\/+$/, "") === `${import.meta.env.BASE_URL}enlace`) return <Enlace />;
 
   if (loading) {
     return (

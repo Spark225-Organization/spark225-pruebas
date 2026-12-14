@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Shield,
@@ -6,7 +6,6 @@ import {
   Mail,
   ArrowRight,
   CheckCircle2,
-  Wand2,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -16,10 +15,31 @@ import { Label } from "@/components/ui/label";
 import { SparkLogo } from "@/components/SparkLogo";
 import { Marca } from "@/components/Marca";
 import { useAuth } from "@/lib/auth";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/supabase";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
-type Mode = "signin" | "forgot";
+// El botón de Google solo aparece cuando el proveedor está activo en Supabase.
+function useGoogleActivo() {
+  const [activo, setActivo] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => vivo && setActivo(!!j?.external?.google))
+      .catch(() => undefined);
+    return () => { vivo = false; };
+  }, []);
+  return activo;
+}
+
+const LogoGoogle = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
+    <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+    <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z" />
+    <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.8 3.6-4.9 6.7-4.9z" />
+  </svg>
+);
 
 function translateAuthError(message: string): string {
   if (!message) return "Ocurrió un error. Intenta de nuevo.";
@@ -35,13 +55,12 @@ function translateAuthError(message: string): string {
 
 const Login = () => {
   const navigate = useNavigate();
-  const { signInWithPassword, signInWithOtp, resetPassword } = useAuth();
-  const [mode, setMode] = useState<Mode>("signin");
+  const { signInWithPassword, signInWithGoogle } = useAuth();
+  const google = useGoogleActivo();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [magicSent, setMagicSent] = useState(false);
 
   const normalizeEmail = (value: string) => value.trim().toLowerCase();
 
@@ -63,39 +82,11 @@ const Login = () => {
     navigate("/");
   };
 
-  const handleMagic = async () => {
-    const cleanEmail = normalizeEmail(email);
-    if (!cleanEmail) {
-      toast.error("Ingresa tu correo para enviar el enlace mágico.");
-      return;
-    }
+  const handleGoogle = async () => {
     setLoading(true);
-    const { error } = await signInWithOtp(cleanEmail);
+    const { error } = await signInWithGoogle();
     setLoading(false);
-    if (error) {
-      toast.error(translateAuthError(error));
-      return;
-    }
-    setMagicSent(true);
-    toast.success("Te enviamos un enlace mágico a tu correo.");
-  };
-
-  const handleForgot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanEmail = normalizeEmail(email);
-    if (!cleanEmail) {
-      toast.error("Ingresa tu correo.");
-      return;
-    }
-    setLoading(true);
-    const { error } = await resetPassword(cleanEmail);
-    setLoading(false);
-    if (error) {
-      toast.error(translateAuthError(error));
-      return;
-    }
-    toast.success("Te enviamos un enlace para restablecer tu contraseña.");
-    setMode("signin");
+    if (error) toast.error(translateAuthError(error));
   };
 
   return (
@@ -157,179 +148,121 @@ const Login = () => {
                 <Marca tono="oscuro" ancho={120} />
               </div>
 
-              {mode === "signin" ? (
-                <>
-                  <div className="space-y-1">
-                    <h2 className="text-xl font-bold text-[#0E1E2A] sm:text-2xl">
-                      Acceso a la Plataforma
-                    </h2>
-                    <p className="text-xs text-[#4E5964]">
-                      Ingresa con tu correo y contraseña. Las cuentas se crean
-                      solo por invitación.
-                    </p>
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-[#0E1E2A] sm:text-2xl">
+                  Acceso a la Plataforma
+                </h2>
+                <p className="text-xs text-[#4E5964]">
+                  Ingresa con tu correo y contraseña.
+                </p>
+              </div>
+
+              <form onSubmit={handlePassword} className="mt-6 space-y-4">
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="email"
+                    className="text-xs font-semibold text-[#0E1E2A]"
+                  >
+                    Correo Electrónico
+                  </Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E5964]" />
+                    <Input
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nombre@empresa.com"
+                      className="pl-9 h-10 border-[#DBDBDB] bg-white text-xs text-[#1F2124] rounded-[8px] focus-visible:ring-[#E37439]"
+                    />
                   </div>
+                </div>
 
-                  <form onSubmit={handlePassword} className="mt-6 space-y-4">
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="email"
-                        className="text-xs font-semibold text-[#0E1E2A]"
-                      >
-                        Correo Electrónico
-                      </Label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E5964]" />
-                        <Input
-                          id="email"
-                          type="email"
-                          autoComplete="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="nombre@empresa.com"
-                          className="pl-9 h-10 border-[#DBDBDB] bg-white text-xs text-[#1F2124] rounded-[8px] focus-visible:ring-[#E37439]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <Label
-                          htmlFor="password"
-                          className="text-xs font-semibold text-[#0E1E2A]"
-                        >
-                          Contraseña
-                        </Label>
-                        <button
-                          type="button"
-                          onClick={() => setMode("forgot")}
-                          className="text-[11px] font-semibold text-[#E37439] hover:underline"
-                        >
-                          Olvidé mi contraseña
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E5964]" />
-                        <Input
-                          id="password"
-                          type={showPassword ? "text" : "password"}
-                          autoComplete="current-password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="pl-9 pr-10 h-10 border-[#DBDBDB] bg-white text-xs rounded-[8px] focus-visible:ring-[#E37439]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((v) => !v)}
-                          aria-label={
-                            showPassword
-                              ? "Ocultar contraseña"
-                              : "Mostrar contraseña"
-                          }
-                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#4E5964] hover:text-[#0E1E2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <Button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full h-11 gap-2 rounded-[8px] bg-[#E37439] text-white font-semibold hover:bg-[#C45B24] transition-colors shadow-soft"
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="password"
+                    className="text-xs font-semibold text-[#0E1E2A]"
+                  >
+                    Contraseña
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E5964]" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="pl-9 pr-10 h-10 border-[#DBDBDB] bg-white text-xs rounded-[8px] focus-visible:ring-[#E37439]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={
+                        showPassword
+                          ? "Ocultar contraseña"
+                          : "Mostrar contraseña"
+                      }
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#4E5964] hover:text-[#0E1E2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]"
                     >
-                      {loading ? "Autenticando..." : "Ingresar"}
-                      {!loading && <ArrowRight className="h-4 w-4" />}
-                    </Button>
-                  </form>
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
 
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-11 gap-2 rounded-[8px] bg-[#E37439] text-white font-semibold hover:bg-[#C45B24] transition-colors shadow-soft"
+                >
+                  {loading ? "Autenticando..." : "Ingresar"}
+                  {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+              </form>
+
+              {google && (
+                <>
                   <div className="relative my-5">
                     <div className="absolute inset-0 flex items-center">
                       <span className="w-full border-t border-[#DBDBDB]" />
                     </div>
                     <div className="relative flex justify-center">
                       <span className="bg-white px-3 text-[10px] font-semibold uppercase tracking-wider text-[#4E5964]">
-                        o
+                        Equipo Spark225
                       </span>
                     </div>
                   </div>
-
-                  {magicSent ? (
-                    <div
-                      className={cn(
-                        "flex items-center gap-2 rounded-[8px] border border-[#2E9E5B]/30 bg-[#2E9E5B]/10 px-3 py-2.5 text-xs text-[#2E9E5B]",
-                      )}
-                    >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      Revisa tu correo y sigue el enlace para entrar.
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      onClick={handleMagic}
-                      disabled={loading}
-                      variant="outline"
-                      className="w-full h-11 gap-2 rounded-[8px] border-[#DBDBDB] text-[#0E1E2A] hover:bg-[#F8F9FA]"
-                    >
-                      <Wand2 className="h-4 w-4 text-[#E37439]" />
-                      Entrar con enlace mágico
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className="space-y-1">
-                    <h2 className="text-xl font-bold text-[#0E1E2A] sm:text-2xl">
-                      Restablecer contraseña
-                    </h2>
-                    <p className="text-xs text-[#4E5964]">
-                      Te enviaremos un enlace a tu correo para definir una nueva
-                      contraseña.
-                    </p>
-                  </div>
-                  <form onSubmit={handleForgot} className="mt-6 space-y-4">
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="forgot-email"
-                        className="text-xs font-semibold text-[#0E1E2A]"
-                      >
-                        Correo Electrónico
-                      </Label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4E5964]" />
-                        <Input
-                          id="forgot-email"
-                          type="email"
-                          autoComplete="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="nombre@empresa.com"
-                          className="pl-9 h-10 border-[#DBDBDB] bg-white text-xs text-[#1F2124] rounded-[8px] focus-visible:ring-[#E37439]"
-                        />
-                      </div>
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full h-11 gap-2 rounded-[8px] bg-[#E37439] text-white font-semibold hover:bg-[#C45B24] transition-colors shadow-soft"
-                    >
-                      {loading ? "Enviando..." : "Enviar enlace"}
-                      {!loading && <ArrowRight className="h-4 w-4" />}
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => setMode("signin")}
-                      className="w-full text-center text-[11px] font-semibold text-[#4E5964] hover:text-[#0E1E2A]"
-                    >
-                      Volver a iniciar sesión
-                    </button>
-                  </form>
+                  <Button
+                    type="button"
+                    onClick={handleGoogle}
+                    disabled={loading}
+                    variant="outline"
+                    className="w-full h-11 gap-2 rounded-[8px] border-[#DBDBDB] text-[#0E1E2A] hover:bg-[#F8F9FA]"
+                  >
+                    <LogoGoogle />
+                    Entrar con Google
+                  </Button>
+                  <p className="mt-2 text-center text-[11px] text-[#4E5964]">
+                    Solo cuentas @spark225.com
+                  </p>
                 </>
               )}
+
+              <div className="mt-6 rounded-[8px] bg-[#F8F9FA] px-4 py-3 text-xs leading-relaxed text-[#4E5964]">
+                <p className="font-semibold text-[#0E1E2A]">
+                  ¿No tienes cuenta u olvidaste tu contraseña?
+                </p>
+                <p className="mt-0.5">
+                  Contacta a soporte de Spark225: te enviaremos un enlace
+                  personal para crear tu cuenta o definir una contraseña nueva.
+                </p>
+              </div>
             </div>
 
             <div className="mt-8 border-t border-[#DBDBDB] pt-4 text-center">

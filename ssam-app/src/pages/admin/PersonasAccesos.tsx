@@ -4,17 +4,18 @@
 // y suspender. Toda acción pide motivo y queda en la bitácora; la base la hace cumplir.
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Search, UserPlus, ShieldCheck, Wand2, X, Eye, Ban, RotateCcw, ArrowRightLeft, Check, Clock, Mail } from "lucide-react";
+import { Search, UserPlus, ShieldCheck, Wand2, X, Eye, Ban, RotateCcw, ArrowRightLeft, Check, Clock, Mail, KeyRound, Copy, Link2 } from "lucide-react";
 import { useAuth, ROLE_LABELS, type Role } from "@/lib/auth";
 import { usePoderes } from "@/lib/poderes";
 import { usePulso } from "@/lib/pulso";
 import {
-  cargarPersonas, cambiarPerfil, reasignar, invitar, cancelarInvitacion, grupoDe, rolDe, esContacto, valorRol, activo,
+  cargarPersonas, cambiarPerfil, reasignar, crearEnlace, cancelarInvitacion, grupoDe, rolDe, esContacto, valorRol, activo,
   ROLES_INTERNOS, TIPO_CONTACTO, type Perfil, type Invitacion, type MaterialMin, type Grupo,
 } from "@/lib/personas";
 import { DialogoMotivo, Campo, campoClase } from "@/components/poderes/Dialogo";
 import { iniciarVerComo, verComoDisponible } from "@/components/poderes/VerComo";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ type Accion =
   | { tipo: "aprobar"; p: Perfil }
   | { tipo: "rechazar"; p: Perfil }
   | { tipo: "invitar" }
+  | { tipo: "contrasena"; p: Perfil }
   | { tipo: "cancelar"; inv: Invitacion }
   | { tipo: "aplicarInv"; p: Perfil; inv: Invitacion };
 
@@ -51,6 +53,8 @@ export default function PersonasAccesos() {
   const [q, setQ] = useState("");
   const [selId, setSelId] = useState<string | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
+  // Enlace recién creado: se muestra una sola vez para copiarlo.
+  const [enlace, setEnlace] = useState<{ url: string; para: string; tipo: "alta" | "nueva_contrasena" } | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -101,7 +105,7 @@ export default function PersonasAccesos() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar persona" className="h-9 w-44 rounded-lg border border-border bg-background pl-8 pr-2 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
         </label>
         <button type="button" onClick={() => setAccion({ tipo: "invitar" })} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E37439] px-3 text-sm font-semibold text-white hover:bg-[#C45B24]">
-          <UserPlus className="h-4 w-4" /> Invitar
+          <UserPlus className="h-4 w-4" /> Crear enlace de alta
         </button>
       </div>
 
@@ -149,15 +153,21 @@ export default function PersonasAccesos() {
           )}
           {d.invitaciones.length > 0 && (
             <div>
-              <h3 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wider text-[#4E5964] dark:text-white/60">Invitaciones sin aceptar</h3>
+              <h3 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wider text-[#4E5964] dark:text-white/60">Enlaces sin usar</h3>
               <ul className="divide-y divide-border rounded-xl border border-dashed border-border">
                 {d.invitaciones.map((inv) => (
                   <li key={inv.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    {inv.tipo === "nueva_contrasena" ? <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" /> : <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{inv.nombre || inv.email}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {inv.email} · {inv.cliente_id ? `${lab.get(inv.cliente_id) ?? "Cliente"} · ${TIPO_CONTACTO[(inv.tipo_contacto as "aprueba" | "solo_ve") ?? "aprueba"]}` : ROLE_LABELS[(rolDe({ rol: inv.rol } as Perfil) ?? "veeva") as Role]}
+                        {inv.email} ·{" "}
+                        {inv.tipo === "nueva_contrasena"
+                          ? "Nueva contraseña"
+                          : inv.cliente_id
+                            ? `${lab.get(inv.cliente_id) ?? "Cliente"} · ${TIPO_CONTACTO[(inv.tipo_contacto as "aprueba" | "solo_ve") ?? "aprueba"]}`
+                            : ROLE_LABELS[(rolDe({ rol: inv.rol } as Perfil) ?? "veeva") as Role]}
+                        {inv.expira_at && ` · caduca el ${new Date(inv.expira_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`}
                       </p>
                     </div>
                     <button type="button" onClick={() => setAccion({ tipo: "cancelar", inv })} className="rounded-lg px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted">Cancelar</button>
@@ -240,18 +250,36 @@ export default function PersonasAccesos() {
       )}
       {accion?.tipo === "invitar" && (
         <DialogoAcceso
-          titulo="Invitar"
+          titulo="Crear enlace de alta"
           clientes={d.clientes}
           conCorreo
           onCerrar={() => setAccion(null)}
-          onGuardar={(x, motivo) =>
-            invitar(
-              { email: x.email!, nombre: x.nombre || null, rol: x.cliente_id ? valorRol("client", d.perfiles) : valorRol(x.rol!, d.perfiles), cliente_id: x.cliente_id ?? null, tipo_contacto: x.tipo_contacto ?? null, motivo },
+          onGuardar={async (x, motivo) => {
+            const r = await crearEnlace(
+              "alta",
+              { email: x.email!, nombre: x.nombre || null, rol: x.cliente_id ? "cliente" : valorRol(x.rol!, d.perfiles), cliente_id: x.cliente_id ?? null, tipo_contacto: x.tipo_contacto ?? null, motivo },
               reg,
-            ).then(hecho("Invitación guardada"))
-          }
+            );
+            if (r.url) setEnlace({ url: r.url, para: x.email!.trim().toLowerCase(), tipo: "alta" });
+            return r.url ? null : r.error;
+          }}
         />
       )}
+      {accion?.tipo === "contrasena" && (
+        <DialogoMotivo
+          titulo={`Enlace de nueva contraseña para ${nombreSinLab(accion.p.nombre) || accion.p.email}`}
+          detalle="Sirve una sola vez, caduca en 7 días y solo funciona con su correo. Su contraseña actual sigue sirviendo hasta que use el enlace."
+          boton="Crear enlace"
+          motivoOpcional
+          onCerrar={() => setAccion(null)}
+          onConfirmar={async (motivo) => {
+            const r = await crearEnlace("nueva_contrasena", { email: accion.p.email ?? "", nombre: accion.p.nombre, motivo: motivo || null }, reg);
+            if (r.url) setEnlace({ url: r.url, para: (accion.p.email ?? "").toLowerCase(), tipo: "nueva_contrasena" });
+            return r.url ? null : r.error;
+          }}
+        />
+      )}
+      {enlace && <DialogoEnlace {...enlace} onCerrar={() => setEnlace(null)} />}
       {accion?.tipo === "aplicarInv" && (
         <DialogoMotivo
           titulo={`Aplicar la invitación de ${accion.p.email}`}
@@ -375,6 +403,11 @@ function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: str
               <span className="text-xs tabular-nums text-muted-foreground">{trabajo.length} activos</span>
             </button>
           )}
+          <button type="button" className={fila} onClick={() => onAccion({ tipo: "contrasena", p })} disabled={!!p.suspendido || !p.email}>
+            <KeyRound className="h-4 w-4 text-[#4E5964] dark:text-white/70" />
+            <span className="flex-1">Enlace de nueva contraseña</span>
+            <span className="text-xs text-muted-foreground">un solo uso</span>
+          </button>
           <button
             type="button"
             className={fila}
@@ -515,8 +548,8 @@ function DialogoAcceso({ titulo, clientes, conCorreo, onCerrar, onGuardar }: { t
   return (
     <DialogoMotivo
       titulo={titulo}
-      detalle={conCorreo ? "Al entrar por primera vez con ese correo, recibe este acceso." : undefined}
-      boton={conCorreo ? "Guardar invitación" : "Dar acceso"}
+      detalle={conCorreo ? "Se crea un enlace personal: sirve una sola vez, caduca en 7 días y solo funciona con este correo. Al usarlo, la persona elige su contraseña y entra con este acceso." : undefined}
+      boton={conCorreo ? "Crear enlace" : "Dar acceso"}
       motivoOpcional={conCorreo}
       listo={listo}
       onCerrar={onCerrar}
@@ -553,5 +586,43 @@ function DialogoAcceso({ titulo, clientes, conCorreo, onCerrar, onGuardar }: { t
         </Campo>
       )}
     </DialogoMotivo>
+  );
+}
+
+/** Muestra el enlace recién creado. No se vuelve a mostrar: la base solo guarda su huella. */
+function DialogoEnlace({ url, para, tipo, onCerrar }: { url: string; para: string; tipo: "alta" | "nueva_contrasena"; onCerrar: () => void }) {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiado(true);
+      toast.success("Enlace copiado");
+    } catch {
+      toast.error("No se pudo copiar; selecciónalo y cópialo a mano.");
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onCerrar()}>
+      <DialogContent className="ssam-ficha max-w-md gap-0 rounded-2xl border-border bg-card p-0 text-foreground">
+        <div className="px-6 pb-2 pt-5 pr-12">
+          <DialogTitle className="text-lg font-bold leading-tight">Enlace listo</DialogTitle>
+          <DialogDescription className="mt-1 text-sm text-muted-foreground">
+            {tipo === "alta" ? "Para crear la cuenta de" : "Para la contraseña nueva de"} <span className="font-semibold text-foreground">{para}</span>. Mándaselo por correo o WhatsApp. Por seguridad no se vuelve a mostrar: si se pierde, crea otro.
+          </DialogDescription>
+        </div>
+        <div className="space-y-3 px-6 py-3">
+          <div className="flex gap-2">
+            <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Enlace" className={cn(campoClase, "min-w-0 flex-1 font-mono text-xs")} />
+            <button type="button" onClick={copiar} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#E37439] px-3 text-sm font-semibold text-white hover:bg-[#C45B24]">
+              {copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copiado ? "Copiado" : "Copiar"}
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">Sirve una sola vez, caduca en 7 días y solo funciona con ese correo.</p>
+        </div>
+        <div className="flex justify-end border-t border-border px-6 py-3">
+          <button type="button" onClick={onCerrar} className="rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-muted">Listo</button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

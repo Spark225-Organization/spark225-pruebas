@@ -280,6 +280,8 @@ interface AuthContextType {
     password: string,
   ) => Promise<{ error: string | null }>;
   signInWithOtp: (email: string) => Promise<{ error: string | null }>;
+  /** Entrar con Google: solo cuentas @spark225.com (14 dic 2026). */
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -302,6 +304,7 @@ const TIPO_LLEGADA = (() => {
   }
 })();
 const URL_APP = `${window.location.origin}${import.meta.env.BASE_URL}`;
+export const DOMINIO_SPARK = "spark225.com";
 
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -318,6 +321,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return null;
       }
       const su = session.user;
+      // Google solo para el equipo: si alguien entra con una cuenta de Google que no es
+      // @spark225.com, se cierra la sesión de inmediato.
+      if (su.app_metadata?.provider === "google" && !(su.email ?? "").toLowerCase().endsWith(`@${DOMINIO_SPARK}`)) {
+        await supabase.auth.signOut();
+        setUser(null);
+        setPendingActivation(false);
+        return null;
+      }
       const { data: profile } = (await supabase
         .from("profiles")
         .select("*")
@@ -402,6 +413,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return { error: error?.message ?? null };
   };
 
+  const signInWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: URL_APP, queryParams: { hd: DOMINIO_SPARK, prompt: "select_account" } },
+    });
+    return { error: error?.message ?? null };
+  };
+
   const resetPassword = async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${URL_APP}reset-password`,
@@ -435,6 +454,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         suspendido,
         signInWithPassword,
         signInWithOtp,
+        signInWithGoogle,
         resetPassword,
         updatePassword,
         signOut,

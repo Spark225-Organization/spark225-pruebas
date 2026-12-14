@@ -129,6 +129,7 @@ export const ACCIONES: Record<string, string> = {
   reasignar: "Reasignó",
   invitar: "Invitó a",
   cancelar_invitacion: "Canceló la invitación de",
+  enlace_contrasena: "Creó un enlace de nueva contraseña para",
   ver_como: "Vio como",
   salir_ver_como: "Dejó de ver como",
   revision_accesos: "Revisó los accesos",

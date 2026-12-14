@@ -29,7 +29,11 @@ export type Invitacion = {
   at?: string;
   created_at?: string;
   motivo?: string | null;
+  /** SQL 18: alta (crear cuenta) o nueva_contrasena. */
+  tipo?: TipoEnlace | null;
+  expira_at?: string | null;
 };
+export type TipoEnlace = "alta" | "nueva_contrasena";
 export type MaterialMin = { id: string; folio: number | null; titulo: string; status: string; cliente_id: string | null; responsable_principal_id: string | null };
 
 export type Grupo = "internos" | "clientes" | "pendientes" | "suspendidos";
@@ -67,7 +71,8 @@ export async function cargarPersonas() {
     clientes: (c.data ?? []) as { id: string; nombre: string }[],
     materiales: (m.data ?? []) as MaterialMin[],
     // Si la tabla aún no existe (SQL 10 sin correr), simplemente no hay invitaciones.
-    invitaciones: ((i.error ? [] : i.data ?? []) as Invitacion[]).filter((x) => x.estado === "pendiente"),
+    // Las caducadas ya no sirven: no se muestran.
+    invitaciones: ((i.error ? [] : i.data ?? []) as Invitacion[]).filter((x) => x.estado === "pendiente" && (!x.expira_at || new Date(x.expira_at).getTime() > Date.now())),
     error: p.error?.message ?? null,
   };
 }
@@ -123,4 +128,35 @@ export async function cancelarInvitacion(inv: Invitacion, motivo: string, regist
   const e = await registrar({ accion: "cancelar_invitacion", objeto: inv.email, objeto_id: inv.id, antes: { estado: "pendiente" }, despues: { estado: "cancelada" }, motivo });
   listo();
   return e;
+}
+
+/** Dirección del enlace de un solo uso. La clave va después de «#»: no viaja al servidor de la página. */
+export const urlEnlace = (token: string) => `${window.location.origin}${import.meta.env.BASE_URL}enlace#k=${token}`;
+
+/**
+ * Crea un enlace de un solo uso (SQL 18): «alta» crea la cuenta con este rol o laboratorio;
+ * «nueva_contrasena» deja a esa cuenta definir una contraseña nueva. Solo sirve con ese correo
+ * y caduca a los 7 días. La base solo deja crearlos a un administrador con correo @spark225.com.
+ */
+export async function crearEnlace(
+  tipo: TipoEnlace,
+  datos: { email: string; nombre?: string | null; rol?: string | null; cliente_id?: string | null; tipo_contacto?: string | null; motivo?: string | null },
+  registrar: Registrar,
+): Promise<{ error: string | null; url?: string }> {
+  const email = datos.email.trim().toLowerCase();
+  const { data, error } = await (supabase as any).rpc("crear_enlace", {
+    p_tipo: tipo,
+    p_email: email,
+    p_nombre: datos.nombre ?? null,
+    p_rol: datos.rol ?? null,
+    p_cliente_id: datos.cliente_id ?? null,
+    p_tipo_contacto: datos.tipo_contacto ?? null,
+    p_motivo: datos.motivo ?? null,
+  });
+  if (error) return { error: error.message as string };
+  if (!data) return { error: "La base no devolvió el enlace." };
+  const despues = { email, tipo, rol: datos.rol ?? null, cliente_id: datos.cliente_id ?? null, tipo_contacto: datos.tipo_contacto ?? null };
+  const e = await registrar({ accion: tipo === "alta" ? "invitar" : "enlace_contrasena", objeto: email, cliente_id: datos.cliente_id ?? null, despues, motivo: datos.motivo ?? null });
+  listo();
+  return { error: e, url: urlEnlace(String(data)) };
 }

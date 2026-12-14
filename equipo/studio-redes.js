@@ -6,6 +6,7 @@ import { I, Avatar } from './ui.js?v=202612111700';
 import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612111700';
 import { enlaceArchivoStudio } from './nube.js?v=202612111700';
 import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612111700';
+import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612111700';
 
 export const FORMATOS = [
   { id: 'post45', t: 'Post 4:5', w: 1080, h: 1350 },
@@ -19,6 +20,7 @@ export const FORMATOS = [
   { id: 'video45', t: 'Video 4:5', w: 1080, h: 1350, video: true },
   { id: 'video11', t: 'Video 1:1', w: 1080, h: 1080, video: true },
   { id: 'video169', t: 'Video 16:9', w: 1920, h: 1080, video: true },
+  ...FORMATOS_SEO,
 ];
 // Bloque 3 · Video: cómo se produce un video.
 export const TIPOS_VIDEO = [
@@ -125,9 +127,9 @@ function ChipRed({ red }) { return html`<span class="sr-red" data-red=${red}>${R
 function ChipEstado({ e }) { return html`<span class="sr-estado" data-e=${e}>${estadoTxt(e)}</span>`; }
 
 // ---------- Parrilla ----------
-export function Parrilla({ ctx, video }) {
-  const titulo = video ? 'Video' : 'Redes';
-  const deVideo = (p) => !video || !!formato(p.formato).video;
+export function Parrilla({ ctx, video, seo }) {
+  const titulo = video ? 'Video' : seo ? 'SEO y anuncios' : 'Redes';
+  const deVideo = (p) => (video ? !!formato(p.formato).video : seo ? esSeo(p.formato) : true);
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db);
   const pref = prefsDe(yo).studioMarca;
@@ -143,10 +145,10 @@ export function Parrilla({ ctx, video }) {
   const [y, mm] = mes.split('-').map(Number);
   const mover = (d) => { const f = new Date(y, mm - 1 + d, 1); setMes(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`); };
   const nueva = (fecha) => {
-    const p = guardarStudio('studio_piezas', { marca: m.id, red: (video && m.perfiles?.find((x) => ['Instagram', 'TikTok', 'YouTube'].includes(x.red))?.red) || m.perfiles?.[0]?.red || 'LinkedIn', fecha: fecha || null, hora: '10:00', formato: video ? 'reel' : 'post45', tipoVideo: video ? 'grabado' : undefined, tema: '', brief: '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
+    const p = guardarStudio('studio_piezas', { marca: m.id, red: (video && m.perfiles?.find((x) => ['Instagram', 'TikTok', 'YouTube'].includes(x.red))?.red) || m.perfiles?.[0]?.red || 'LinkedIn', fecha: fecha || null, hora: '10:00', formato: video ? 'reel' : seo ? 'blog' : 'post45', tipoVideo: video ? 'grabado' : undefined, tema: '', brief: '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
     location.hash = '#/studio/pieza/' + p.id;
   };
-  const aprobadas = piezas.filter((p) => p.estado === 'aprobada');
+  const aprobadas = piezas.filter((p) => p.estado === 'aprobada' && !esSeo(p.formato));
   const encP = encargoDe(db, (e) => e.tipo === 'parrilla' && e.marca === m.id && e.mes === mes);
   const proponer = (cuantas, indicaciones) => {
     const ya = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes)).map((p) => `${p.fecha} ${p.red}: ${p.tema}`);
@@ -251,8 +253,11 @@ export function PiezaVista({ id, ctx }) {
     if (p.estado === 'idea') cambiar({ estado: 'produccion' });
   };
   const aRevision = () => {
-    if (!versiones.length && p.formato !== 'texto') return toast('Sube al menos una versión');
-    if (!p.copy?.trim()) return toast('Falta el copy del post');
+    if (esSeo(p.formato)) { if (!tieneContenido(p)) return toast('Todavía no hay contenido'); }
+    else {
+      if (!versiones.length && p.formato !== 'texto') return toast('Sube al menos una versión');
+      if (!p.copy?.trim()) return toast('Falta el copy del post');
+    }
     cambiar({ estado: 'revision', ...comentar('Mandó a revisión', { sistema: true }) });
     avisarAprobador(`${yoN} mandó a revisión «${p.tema || 'pieza'}» de ${m.nombre}.`);
     toast('En revisión');
@@ -274,6 +279,17 @@ export function PiezaVista({ id, ctx }) {
   const aprueba = puedeAprobar(m, yo);
   const enc = encargoDe(db, (e) => e.pieza === p.id && e.tipo !== 'parrilla');
   const esVideo = !!formato(p.formato).video;
+  const seo = esSeo(p.formato);
+  const [artes, setArtes] = useState(false);
+  const pedirSeo = () => {
+    if ((p.formato === 'blog' || p.formato === 'google') && !p.keyword?.trim()) return toast('Escribe la palabra clave');
+    guardarStudio('studio_encargos', { tipo: 'seo', pieza: p.id, marca: m.id, prompt: promptSeo(p, m, db), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
+    if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
+    setInd('');
+    toast(puenteActivo(db) ? 'Pedido a Claude' : 'En fila: el puente está apagado');
+  };
+  const ligadas = (p.artes || []).map((aid) => (db.studio_piezas || []).find((x) => x.id === aid)).filter(Boolean);
+  const origen = p.origen && (db.studio_piezas || []).find((x) => x.id === p.origen);
   const tipoV = p.tipoVideo || 'grabado';
   const pedirVideo = (tipo) => {
     if (tipo === 'video_editar' && !p.video_drive) return toast('Pega el enlace de Drive del video');
@@ -287,7 +303,7 @@ export function PiezaVista({ id, ctx }) {
     try { await navigator.clipboard.writeText(p.guion); toast(abrir ? 'Guion copiado: pégalo en HeyGen' : 'Copiado'); } catch (_) { toast('No se pudo copiar'); }
     if (abrir) window.open(ABRIR.HeyGen, '_blank', 'noopener');
   };
-  const usaPuente = esVideo || p.motor === 'Claude';
+  const usaPuente = seo || esVideo || p.motor === 'Claude';
   const [ind, setInd] = useState('');
   const pedirClaude = () => {
     guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
@@ -301,7 +317,18 @@ export function PiezaVista({ id, ctx }) {
       <a class="btn" href="#/studio/redes">${I('calendario')}Parrilla</a><//>
     <ol class="sr-pasos">${ESTADOS.map((e, i) => html`<li key=${e.id} class=${i < pasoI ? 'hecho' : i === pasoI ? 'actual' : ''} data-e=${e.id}>${e.t}</li>`)}</ol>
     <div class="sr-pieza">
-      <section class="pt-panel sr-vista">
+      ${seo ? html`<section class="pt-panel sr-vista so-vista">
+        <h2 class="pt-h">${{ blog: 'Artículo', meta: 'Variantes del anuncio', google: 'Anuncio de búsqueda', landing: 'Landing page' }[p.formato]}</h2>
+        <${ContenidoSeo} p=${p} cambiar=${cambiar} toast=${toast} />
+        <div class="sr-motor">
+          <button class="btn prim" disabled=${enCurso(enc)} onClick=${pedirSeo}>${I('chat')}${tieneContenido(p) ? 'Otra versión con Claude' : { blog: 'Investigar y escribir', meta: 'Variantes con Claude', google: 'Anuncio con Claude', landing: 'Landing con Claude' }[p.formato]}</button>
+          ${tieneContenido(p) && html`<button class="btn" onClick=${() => setArtes(!artes)}>${I('diseno')}Pedir artes</button>`}
+        </div>
+        ${artes && html`<${PedirArtes} p=${p} m=${m} db=${db} yo=${yo} toast=${toast} cerrar=${() => setArtes(false)} />`}
+        ${ligadas.length > 0 && html`<div class="so-ligadas"><b>Artes</b>${ligadas.map((x) => html`<a key=${x.id} class="sr-fila" href=${'#/studio/pieza/' + x.id}><${ChipRed} red=${x.red} /><span>${x.tema}</span><${ChipEstado} e=${x.estado} /></a>`)}</div>`}
+        ${!enCurso(enc) && html`<input class="control sr-ind" placeholder="Indicaciones para Claude (opcional)" value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
+        <div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>
+      </section>` : html`<section class="pt-panel sr-vista">
         <h2 class="pt-h">${versiones.length ? `Versión ${vi + 1} de ${versiones.length}` : 'Versiones'}
           ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)}>${i + 1}</button>`)}</span>`}
           <button class="st-h-acc" onClick=${() => input.current?.click()}>${I('subir')}Subir versión</button></h2>
@@ -325,7 +352,8 @@ export function PiezaVista({ id, ctx }) {
         </div>`}
         ${usaPuente && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
         ${usaPuente && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
-      </section>
+        ${origen && html`<p class="st-meta">Arte de <a href=${'#/studio/pieza/' + origen.id}>${origen.tema || 'otra pieza'}</a></p>`}
+      </section>`}
 
       <section class="pt-panel sr-datos">
         <h2 class="pt-h">Pieza</h2>
@@ -334,7 +362,7 @@ export function PiezaVista({ id, ctx }) {
           <label class="ob-campo"><span>Formato</span><select class="control" value=${p.formato} onChange=${(e) => cambiar({ formato: e.target.value })}>${FORMATOS.map((f) => html`<option key=${f.id} value=${f.id}>${f.t}</option>`)}</select></label>
           <label class="ob-campo"><span>Fecha</span><input class="control" type="date" value=${p.fecha || ''} onChange=${(e) => cambiar({ fecha: e.target.value || null })} /></label>
           <label class="ob-campo"><span>Hora</span><input class="control" type="time" value=${p.hora || '10:00'} onChange=${(e) => cambiar({ hora: e.target.value })} /></label>
-          ${esVideo ? html`<label class="ob-campo"><span>Video</span><select class="control" value=${tipoV} onChange=${(e) => cambiar({ tipoVideo: e.target.value })}>${TIPOS_VIDEO.map((x) => html`<option key=${x.id} value=${x.id}>${x.t}</option>`)}</select></label>`
+          ${seo ? null : esVideo ? html`<label class="ob-campo"><span>Video</span><select class="control" value=${tipoV} onChange=${(e) => cambiar({ tipoVideo: e.target.value })}>${TIPOS_VIDEO.map((x) => html`<option key=${x.id} value=${x.id}>${x.t}</option>`)}</select></label>`
             : html`<label class="ob-campo"><span>Lo hace</span><select class="control" value=${p.motor} onChange=${(e) => cambiar({ motor: e.target.value })}>${MOTORES.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}</select></label>`}
           ${esVideo && tipoV === 'animacion' && html`<label class="ob-campo"><span>Segundos</span><input class="control" type="number" min="3" max="60" value=${p.duracion || 10} onChange=${(e) => cambiar({ duracion: Math.max(3, Math.min(60, Number(e.target.value) || 10)) })} /></label>`}
         </div>
@@ -344,7 +372,8 @@ export function PiezaVista({ id, ctx }) {
           <textarea class="control" rows="8" value=${p.guion || ''} onInput=${(e) => { const t = e.target.value; clearTimeout(e.target._g); e.target._g = setTimeout(() => cambiar({ guion: t }), 600); }}></textarea></label>`}
         <label class="ob-campo"><span>Tema</span><input class="control" value=${p.tema} placeholder="De qué trata" onChange=${(e) => cambiar({ tema: e.target.value })} /></label>
         <label class="ob-campo"><span>Idea</span><textarea class="control" rows="3" value=${p.brief} placeholder="Ángulo, datos, referencia" onChange=${(e) => cambiar({ brief: e.target.value })}></textarea></label>
-        <label class="ob-campo"><span>Copy del post${limite ? html` <em class=${'sr-cuenta' + ((p.copy || '').length > limite ? ' pasado' : '')}>${(p.copy || '').length} / ${limite}</em>` : ''}</span>
+        ${seo && html`<${CamposSeo} p=${p} cambiar=${cambiar} />`}
+        <label class="ob-campo"><span>${seo ? 'Texto para compartir' : 'Copy del post'}${limite ? html` <em class=${'sr-cuenta' + ((p.copy || '').length > limite ? ' pasado' : '')}>${(p.copy || '').length} / ${limite}</em>` : ''}</span>
           <textarea class="control" rows="7" value=${p.copy} onInput=${(e) => { const t = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => cambiar({ copy: t }), 600); }}></textarea></label>
         <p class="st-pie"><button class="btn peligro" onClick=${borrar}>${I('papelera')}Borrar pieza</button></p>
       </section>

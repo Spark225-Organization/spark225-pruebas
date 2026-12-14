@@ -266,3 +266,37 @@
 .sr-proponer { display: flex; flex-direction: column; gap: 10px; }
 .sr-proponer .pt-h { display: flex; align-items: center; }
 .sr-proponer .sr-acc { margin: 0; }
+/* ---------- Bloque 4 · SEO y anuncios ---------- */
+.so-vista { display: flex; flex-direction: column; gap: 12px; }
+.so-vista .sr-motor { margin-top: 4px; }
+.so-semrush { border: 1px solid var(--trazo); border-radius: 12px; padding: 12px 14px; background: var(--humo); display: flex; flex-direction: column; gap: 8px; }
+.so-sem-cab { margin: 0; display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.so-sem-cab b { font: 700 11px Inter, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #E47739; }
+.so-kpis { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.so-kpis span { display: flex; flex-direction: column; }
+.so-kpis small, .so-sem-l small { font-size: 11px; color: var(--tinta-3); }
+.so-kpis b { font: 600 18px Sora, sans-serif; }
+.so-sem-l { margin: 0; font-size: 12.5px; color: var(--tinta-2); display: flex; flex-direction: column; gap: 2px; }
+.so-cuerpo { font: 13.5px/1.55 ui-monospace, Menlo, monospace; }
+.so-faq { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.so-faq p { margin: 0; }
+.so-variantes { display: flex; flex-direction: column; gap: 12px; }
+.so-var { border: 1px solid var(--trazo); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.so-var .st-campos { margin: 0; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.so-var-cab { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.so-var-cab span { color: var(--tinta-3); }
+.so-var-cab .icon-btn { margin-left: auto; width: 26px; height: 26px; }
+.so-lista { display: flex; flex-direction: column; gap: 6px; }
+.so-lista > b { font-size: 13px; }
+.so-fila-txt { display: flex; align-items: center; gap: 8px; }
+.so-fila-txt .control { flex: 1; height: 34px; }
+.so-fila-txt .sr-cuenta { min-width: 52px; text-align: right; }
+.so-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.so-tabla th { text-align: left; font-weight: 600; color: var(--tinta-3); padding: 6px 8px; border-bottom: 1px solid var(--trazo); }
+.so-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--trazo); }
+.so-landing { width: 100%; height: 520px; border: 1px solid var(--trazo); border-radius: 12px; background: #fff; }
+.so-artes-elige { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--trazo); border-radius: 12px; }
+.so-artes-elige .sr-acc { margin: 4px 0 0; }
+.so-ligadas { display: flex; flex-direction: column; border: 1px solid var(--trazo); border-radius: 12px; overflow: hidden; }
+.so-ligadas > b { padding: 8px 12px; font-size: 12px; color: var(--tinta-3); background: var(--humo); }
+.so-ligadas .sr-fila { grid-template-columns: auto 1fr auto; }

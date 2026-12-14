@@ -83,7 +83,7 @@ export const PAGINAS_COMPONIBLES: Record<string, { nombre: string; audiencia: "e
     nombre: "Inicio del cliente",
     audiencia: "clientes",
     secciones: [
-      // Retro de Carlos (8 dic 2026): un solo tablero; materiales y productos viven en sus pestañas.
+      // Retro de Dirección (8 dic 2026): un solo tablero; materiales y productos viven en sus pestañas.
       { id: "tablero", nombre: "Sus materiales de un vistazo" },
       { id: "mensajes", nombre: "Mensajes de Spark225" },
       { id: "solicitudes", nombre: "Solicitudes en cola y evaluación" },

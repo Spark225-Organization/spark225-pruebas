@@ -4,7 +4,7 @@ import type { Material, MaterialMetric, MaterialForecast, Indication } from "@/l
 import { reglas } from "@/lib/configBase";
 
 /** Momento del material visto por el cliente, en orden cronológico estricto
- *  (acordado con Carlos el 25 nov 2026): por revisar → en desarrollo →
+ *  (acordado con Dirección el 25 nov 2026): por revisar → en desarrollo →
  *  aprobados → por producirse → entregados. */
 export type Momento =
   | "revisar"      // espera su aprobación (médica o gráfica)
@@ -42,7 +42,7 @@ export function seccionCliente(m: Material): SeccionCliente {
 }
 
 /** Una sola definición para TODOS los conteos del portal del cliente (retro de
- *  Carlos, 8 dic 2026): cada material cae en un solo momento, y tarjetas,
+ *  Dirección, 8 dic 2026): cada material cae en un solo momento, y tarjetas,
  *  contadores, menú y filtros cuentan desde aquí, así que siempre cuadran.
  *  «planeacion» es un subconjunto de «desarrollo» (aún no inicia). */
 export type ResumenCliente = { porMomento: Record<Momento, Material[]>; planeacion: Material[]; total: number };
@@ -145,7 +145,7 @@ export function indicadores(ms: Material[], metricas: Record<string, MaterialMet
   };
 }
 
-/** Categorías de rechazo (junta con Carlos, 25 nov 2026). El id es el valor
+/** Categorías de rechazo (junta con Dirección, 25 nov 2026). El id es el valor
  *  del catálogo motivo_devolucion de la base; «solicitud_fuera_plan» se agrega
  *  con clientes-sql/05-junta-25nov.sql. Una sola categoría por rechazo, para
  *  que las estadísticas sumen el 100 %. */

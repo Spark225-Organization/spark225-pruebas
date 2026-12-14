@@ -85,7 +85,7 @@ export const LISTAS: { tipo: string; nombre: string; quien: string }[] = [
   { tipo: "pre_envio_grafico", nombre: "Antes de enviar el diseño", quien: "Diseño" },
   { tipo: "paquete_final", nombre: "Paquete final", quien: "Diseño" },
 ];
-// El checklist del cliente vive en su propia tabla (checklist_cliente, SQL 13): la de Carlos
+// El checklist del cliente vive en su propia tabla (checklist_cliente, SQL 13): la de Dirección
 // (checklist_templates) solo acepta pre_envio_medico, pre_envio_grafico y paquete_final.
 const tablaDe = (tipo: string) => (tipo === "aprobacion_cliente" ? "checklist_cliente" : "checklist_templates");
 export async function cargarChecklists() {

@@ -1,5 +1,5 @@
 // Portal del cliente. Misma estructura limpia que la vista de administrador
-// (junta con Carlos, 25 nov 2026): encabezado con conteos y cambio de vista,
+// (junta con Dirección, 25 nov 2026): encabezado con conteos y cambio de vista,
 // lo que espera su revisión, indicadores por etapa en orden cronológico
 // (por revisar → en desarrollo → aprobados → por producirse → entregados),
 // tabla de materiales con búsqueda y filtros, y abajo sus productos con sus
@@ -488,7 +488,7 @@ const ClientPortal = () => {
     );
   }
 
-  // Inicio = un solo tablero de un vistazo (retro de Carlos, 8 dic 2026): cada
+  // Inicio = un solo tablero de un vistazo (retro de Dirección, 8 dic 2026): cada
   // material aparece una sola vez, en su etapa; el detalle vive en las pestañas
   // (Vigentes, En planeación, Entregados, Reportes).
   return (
@@ -780,7 +780,7 @@ function Tablero({ materiales, abrir }: { materiales: Material[]; abrir: (id: st
 
 export default ClientPortal;
 
-// Tablero del inicio del cliente (retro de Carlos, 8 dic 2026): las cinco etapas
+// Tablero del inicio del cliente (retro de Dirección, 8 dic 2026): las cinco etapas
 // en una sola fila, cada material una sola vez y todos los números salen de
 // resumenCliente(), la misma función que usan el menú, los filtros y Reportes.
 // Sustituye a los tres bloques, los contadores por etapa, las tarjetas «por

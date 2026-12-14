@@ -128,7 +128,7 @@ export function Campana() {
         aria-expanded={abierto}
         className={cn(
           "relative flex h-9 items-center justify-center rounded-xl transition-colors",
-          // Cliente: campana más visible (retro de Carlos, 8 dic 2026), con borde, texto y color si hay avisos.
+          // Cliente: campana más visible (retro de Dirección, 8 dic 2026), con borde, texto y color si hay avisos.
           esCliente ? "gap-1.5 border px-3 text-sm font-semibold" : "w-9",
           esCliente && nuevos > 0 ? "border-[#E37439] bg-[#FFF2EA] text-[#C45B24] hover:bg-[#FFE6D6]" : esCliente ? "border-[#E3E6EA] bg-white text-[#0E1E2A] hover:bg-[#F3F4F6]" : abierto ? "bg-[#F3F4F6] text-[#0E1E2A]" : "text-[#4E5964] hover:bg-[#F3F4F6] hover:text-[#0E1E2A]",
         )}

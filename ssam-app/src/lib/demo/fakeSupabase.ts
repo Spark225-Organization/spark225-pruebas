@@ -526,7 +526,7 @@ function rpc(nombre: string, p: Fila): Res {
   switch (nombre) {
     case "change_material_status":
       if (soyCliente()) return { data: null, error: { message: "Sin permiso en modo cliente." } };
-      // Filtro obligatorio (retro de Carlos, 7 dic 2026): nada entra a revisión del
+      // Filtro obligatorio (retro de Dirección, 7 dic 2026): nada entra a revisión del
       // cliente sin el checklist final de envío completo y reciente. En la base
       // real, esta misma regla debe ir en change_material_status (SQL pendiente).
       if (/^aprobacion_cliente_/.test(p.p_new_status)) {

@@ -39,7 +39,7 @@ export function MisSolicitudes({ abrir }: { abrir: (materialId: string) => void 
 
   return (
     <section aria-label="Solicitudes en cola" className="rounded-2xl border border-[#E3E6EA] bg-white">
-      {/* Retro de Carlos (8 dic 2026): una solicitud no es un material. Hasta que
+      {/* Retro de Dirección (8 dic 2026): una solicitud no es un material. Hasta que
           Spark225 la acepta no entra a desarrollo ni aparece en Materiales. */}
       <div className="px-5 pb-1 pt-4">
         <h2 className="text-sm font-bold text-[#0E1E2A]">Solicitudes en cola</h2>

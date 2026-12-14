@@ -1,4 +1,4 @@
-// Rechazos del cliente por categoría (junta con Carlos, 25 nov 2026).
+// Rechazos del cliente por categoría (junta con Dirección, 25 nov 2026).
 // Lee las decisiones de rechazo de la tabla approvals (cada una guarda una
 // sola categoría en «motivo») y las cuenta por categoría y por etapa, para
 // ver de dónde vienen los rechazos: fuera de plan, referencias, diseño,

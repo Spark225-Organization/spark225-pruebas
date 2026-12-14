@@ -179,7 +179,7 @@ export function crearBase(): Base {
   const paquete: Fila[] = [];
   const candados: Fila[] = [];
 
-  // Conversaciones de ejemplo distintas por material (retro de Carlos, 8 dic 2026:
+  // Conversaciones de ejemplo distintas por material (retro de Dirección, 8 dic 2026:
   // antes los cuatro mensajes del cliente decían lo mismo). Pregunta del cliente
   // y respuesta de Spark225, en pares.
   const CONVERSACIONES: [string, string][] = [

@@ -178,7 +178,7 @@ export function PedirArtes({ p, m, db, yo, toast, cerrar }) {
     }
     if (!ids.length) return toast('Elige al menos un arte');
     guardarStudio('studio_piezas', { ...p, artes: [...(p.artes || []), ...ids] }, yo);
-    toast(ids.length === 1 ? 'Arte creado en Redes' : `${ids.length} artes creados en Redes y Video`);
+    toast(ids.length === 1 ? 'Arte creado en Redes' : `${ids.length} artes creados: aparecen en la parrilla`);
     cerrar();
   };
   return html`<div class="so-artes-elige">

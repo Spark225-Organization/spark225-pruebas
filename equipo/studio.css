@@ -249,3 +249,5 @@
 .sr-tarj-cab .st-logo { width: 26px; height: 26px; border-radius: 7px; font-size: 12px; }
 .sr-tarj-txt h3 { margin: 0; font: 600 17px Sora, sans-serif; }
 .sr-copy { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: var(--tinta-2); max-height: 220px; overflow-y: auto; }
+.btn.sr-sec { background: none; color: var(--tinta-2); }
+.btn.sr-sec:hover { background: var(--grafito); color: var(--tinta); }

@@ -112,7 +112,7 @@ export function Parrilla({ ctx }) {
     toast('Preparando CSV…');
     const csv = await csvMetricool(aprobadas, db);
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `metricool-${m.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${mes}.csv`; a.click();
+    a.download = `metricool-${m.nombre.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${mes}.csv`; a.click();
   };
   // Semanas del mes (lunes a domingo).
   const primero = new Date(y, mm - 1, 1); const inicio = new Date(primero); inicio.setDate(1 - ((primero.getDay() + 6) % 7));
@@ -226,7 +226,7 @@ export function PiezaVista({ id, ctx }) {
           ${p.motor === 'Claude' && html`<button class="btn" disabled title="Llega con el puente de Claude en tu Mac (bloque 2b)">${I('chat')}Pedir a Claude</button>
             <button class="btn" onClick=${() => copiarPrompt('Claude', true)}>${I('externo')}Prompt en Claude</button>`}
           ${(p.motor === 'ChatGPT' || p.motor === 'Gemini') && html`<button class="btn prim" onClick=${() => copiarPrompt(p.motor, true)}>${I('externo')}Prompt en ${p.motor}</button>`}
-          <button class="btn fantasma" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
+          <button class="btn sr-sec" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
         </div>
       </section>
 
@@ -255,8 +255,8 @@ export function PiezaVista({ id, ctx }) {
           ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" onClick=${pedirCambios}>Pedir cambios</button>`}
           ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
           ${p.estado === 'aprobada' && html`<button class="btn prim" onClick=${() => cambiar({ estado: 'programada', ...comentar('La marcó programada en Metricool', { sistema: true }) })}>${I('calendario')}Ya está en Metricool</button>
-            <button class="btn fantasma" onClick=${() => cambiar({ estado: 'revision' })}>Regresar a revisión</button>`}
-          ${p.estado === 'programada' && html`<button class="btn fantasma" onClick=${() => cambiar({ estado: 'aprobada' })}>Quitar de programada</button>`}
+            <button class="btn sr-sec" onClick=${() => cambiar({ estado: 'revision' })}>Regresar a revisión</button>`}
+          ${p.estado === 'programada' && html`<button class="btn sr-sec" onClick=${() => cambiar({ estado: 'aprobada' })}>Quitar de programada</button>`}
         </div>
         <div class="sr-coments">
           ${(p.comentarios || []).map((c, i) => html`<div key=${i} class=${'sr-com' + (c.sistema ? ' sis' : '') + (c.cambios ? ' cambios' : '')}>
@@ -304,7 +304,7 @@ export function PorAprobar({ ctx }) {
           <p class="sr-copy">${p.copy}</p>
           ${m?.medico && html`<label class="st-check"><input type="checkbox" checked=${!!p.medicoOk} onChange=${(e) => guardarStudio('studio_piezas', { ...p, medicoOk: e.target.checked }, yo)} /><span>Visto bueno del médico</span></label>`}
           <textarea class="control" rows="2" placeholder="Comentario o qué cambiar" value=${notas[p.id] || ''} onInput=${(e) => setNotas((x) => ({ ...x, [p.id]: e.target.value }))}></textarea>
-          <div class="sr-acc"><button class="btn prim" onClick=${() => accion(p, true)}>${I('check')}Aprobar</button><button class="btn" onClick=${() => accion(p, false)}>Pedir cambios</button><a class="btn fantasma" href=${'#/studio/pieza/' + p.id}>Abrir</a></div>
+          <div class="sr-acc"><button class="btn prim" onClick=${() => accion(p, true)}>${I('check')}Aprobar</button><button class="btn" onClick=${() => accion(p, false)}>Pedir cambios</button><a class="btn sr-sec" href=${'#/studio/pieza/' + p.id}>Abrir</a></div>
         </div>
       </article>`;
     })}</div>` : html`<section class="pt-panel"><p class="pt-vacio">No tienes piezas por aprobar.</p></section>`}`;

@@ -38,7 +38,7 @@ function migrar(e) {
 function reparar(e) {
   const base = semilla();
   ['personas', 'clientes', 'proyectos', 'actividades', 'avisos', 'correos', 'minutas', 'eventos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = base[k]; });
-  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'medicos', 'studio_marcas', 'studio_recursos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
+  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'medicos', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
   ['personal', 'layouts', 'prefs'].forEach((k) => { if (!e[k] || typeof e[k] !== 'object') e[k] = {}; });
   if (!e.chat || !Array.isArray(e.chat.mensajes)) e.chat = base.chat;
   if (!e.personas.length) e.personas = base.personas;
@@ -600,8 +600,8 @@ export function acuerdoATarea(mid, kid, uId) {
 import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612111700';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
-const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos']);
-const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos'];
+const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos']);
+const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos'];
 const SIN_BORRADO = new Set(['avisos', 'eventos']); // se recortan en memoria; no se borran en la nube
 export const nube = { activa: false, yo: null, estado: 'listo', pendientes: 0, ultimoError: '' };
 const oyentesNube = new Set();
@@ -656,6 +656,7 @@ export async function conectarNube(perfil) {
     correos: [], areas: por('areas'), documentos: por('documentos'), hitos: por('hitos'), riesgos: por('riesgos'), reportes: por('reportes'), objetivos: por('objetivos'), equipo: por('equipo'),
     // Portal Studio (14 dic): marcas con su branding y perfiles, y la Biblioteca de recursos (los archivos van en Storage).
     studio_marcas: por('studio_marcas'), studio_recursos: por('studio_recursos').sort((a, b) => (b.creado || '').localeCompare(a.creado || '')),
+    studio_piezas: por('studio_piezas'), studio_encargos: por('studio_encargos'),
     // Focus Map: solo lectura, para los reportes (se edita en su propia app).
     // (sus documentos guardan el id fuera de «datos», igual que la app original)
     focusmap: { trimestres: conId('fm_trimestres'), prioridades: conId('fm_prioridades'), reportes: conId('fm_reportes'), ajustes: conId('fm_ajustes')[0] || null },
@@ -1781,3 +1782,18 @@ export function agregarRecurso(r, uId) {
 }
 export function cambiarRecurso(id, cambios) { estado.studio_recursos = (estado.studio_recursos || []).map((r) => (r.id === id ? { ...r, ...cambios } : r)); guardar(); }
 export function quitarRecurso(id) { estado.studio_recursos = (estado.studio_recursos || []).filter((r) => r.id !== id); guardar(); }
+// Bloque 2 (Redes): piezas de la parrilla y encargos para el puente de Claude.
+export function guardarStudio(col, d, uId) {
+  const lista = estado[col] || [];
+  const nuevo = { ...d, id: d.id || uid(col === 'studio_piezas' ? 'pz' : 'en'), creado: d.creado || ahora(), actualizado: ahora(), por: d.por || uId };
+  const i = lista.findIndex((x) => x.id === nuevo.id);
+  estado[col] = i >= 0 ? lista.map((x, j) => (j === i ? nuevo : x)) : [...lista, nuevo];
+  guardar();
+  return nuevo;
+}
+export function quitarStudio(col, id) { estado[col] = (estado[col] || []).filter((x) => x.id !== id); guardar(); }
+export function avisoStudio(para, texto, ruta) {
+  if (!para) return;
+  estado.avisos = [{ id: uid('n'), para, cuando: ahora(), leido: false, tipo: 'studio', texto, ruta }, ...estado.avisos].slice(0, 60);
+  guardar();
+}

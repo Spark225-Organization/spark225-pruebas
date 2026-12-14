@@ -647,6 +647,7 @@ function Avisos({ avisos, yo, db, abrir, cerrar, toast, abrirMinuta, conexiones 
           if (n.accion === 'conexiones') { conexiones(); cerrar(); }
           else if (a && !a.archivada) { abrir(a.id); cerrar(); }
           else if (minutaDeAviso(n, db)) { abrirMinuta(minutaDeAviso(n, db)); cerrar(); }
+          else if (n.ruta) { location.hash = n.ruta; cerrar(); }
           else if (n.url) { window.open(n.url, '_blank', 'noopener'); cerrar(); }
         }}>
           <span class="cuerpo">${n.texto}<span class="cuando">${haceCuanto(n.cuando)}</span></span></button>`;

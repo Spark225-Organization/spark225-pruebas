@@ -4,21 +4,23 @@
 // Nada de datos reales aquí: el branding de cada cliente vive en la base (studio_marcas), no en el código.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I } from './ui.js?v=202612111700';
-import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurso, nuevoIdStudio, nube, prefsDe, guardarPrefs, esAdmin } from './store.js?v=202612111700';
+import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurso, nuevoIdStudio, nube, prefsDe, guardarPrefs, esAdmin, store, personasUnicas } from './store.js?v=202612111700';
 import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
+import { Parrilla, PiezaVista, PorAprobar, porAprobarDe } from './studio-redes.js?v=202612111700';
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
 export const MENU_STUDIO = [
   { id: 'inicio', etq: 'Inicio', href: '#/studio', ico: 'inicio' },
   { id: 'marcas', etq: 'Marcas', href: '#/studio/marcas', ico: 'paleta' },
   { id: 'biblioteca', etq: 'Biblioteca', href: '#/studio/biblioteca', ico: 'archivo' },
-  { id: 'redes', etq: 'Redes', href: '#/studio/redes', ico: 'diseno', proximo: true },
+  { id: 'redes', etq: 'Redes', href: '#/studio/redes', ico: 'diseno' },
+  { id: 'aprobar', etq: 'Por aprobar', href: '#/studio/aprobar', ico: 'check' },
   { id: 'video', etq: 'Video', href: '#/studio/video', ico: 'video', proximo: true },
   { id: 'seo', etq: 'SEO y anuncios', href: '#/studio/seo', ico: 'documento', proximo: true },
   { id: 'investigacion', etq: 'Investigación', href: '#/studio/investigacion', ico: 'brujula', proximo: true },
 ];
 export const enStudio = (ruta) => ruta === '/studio' || ruta.startsWith('/studio/');
-const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return s === 'marca' ? 'marcas' : s; };
+const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return s === 'marca' ? 'marcas' : s === 'pieza' ? 'redes' : s; };
 
 // Selector de espacio: Portal | Studio. Va arriba del menú (escritorio) y arriba de cada pantalla de Studio (celular).
 export function Espacios({ studio }) {
@@ -27,12 +29,13 @@ export function Espacios({ studio }) {
     <a role="tab" href="#/studio" aria-selected=${studio ? 'true' : 'false'}>Studio</a>
   </div>`;
 }
-export function ItemsStudio({ ruta }) {
+export function ItemsStudio({ ruta, ctx }) {
   const s = seccion(ruta);
-  const it = (m) => html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${s === m.id ? 'page' : null}>${I(m.ico)}<span>${m.etq}</span>${m.proximo && html`<em class="st-prox">Próximo</em>`}</a>`;
-  return html`<div class="ml-grupo">${MENU_STUDIO.filter((m) => !m.proximo).map(it)}</div>
+  const pend = ctx ? porAprobarDe(ctx.db, ctx.yo).length : 0;
+  const it = (m) => html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${s === m.id ? 'page' : null}>${I(m.ico)}<span>${m.etq}</span>${m.proximo && html`<em class="st-prox">Próximo</em>`}${m.id === 'aprobar' && pend > 0 && html`<em class="st-cuenta">${pend}</em>`}</a>`;
+  return html`<div class="ml-grupo">${MENU_STUDIO.filter((m) => ['inicio', 'marcas', 'biblioteca'].includes(m.id)).map(it)}</div>
     <p class="ml-etq">Crear</p>
-    <div class="ml-grupo">${MENU_STUDIO.filter((m) => m.proximo).map(it)}</div>`;
+    <div class="ml-grupo">${MENU_STUDIO.filter((m) => !['inicio', 'marcas', 'biblioteca'].includes(m.id)).map(it)}</div>`;
 }
 // Celular: la barra de abajo muestra lo de Studio.
 export function DockStudio({ ruta }) {
@@ -51,7 +54,7 @@ async function idb(modo, fn) {
   const db = await abrirIDB();
   return new Promise((ok, mal) => { const t = db.transaction('archivos', modo); const r = fn(t.objectStore('archivos')); t.oncomplete = () => ok(r?.result); t.onerror = () => mal(t.error); });
 }
-const archivos = {
+export const archivos = {
   subir: (ruta, f) => (nube.activa ? subirArchivoStudio(ruta, f) : idb('readwrite', (s) => s.put(f, ruta))),
   blob: (ruta) => (nube.activa ? bajarArchivoStudio(ruta) : idb('readonly', (s) => s.get(ruta))),
   borrar: (ruta) => (nube.activa ? borrarArchivoStudio(ruta) : idb('readwrite', (s) => s.delete(ruta))),
@@ -61,11 +64,11 @@ const archivos = {
     const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
   },
 };
-const LIMITE = 50 * 1024 * 1024;
-const slug = (t) => (t || 'archivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9.]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 60) || 'archivo';
+export const LIMITE = 50 * 1024 * 1024;
+export const slug = (t) => (t || 'archivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9.]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 60) || 'archivo';
 const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const tamTxt = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
-const tipoDe = (f) => (f.type.startsWith('image/') ? 'imagen' : f.type.startsWith('video/') ? 'video' : f.type === 'application/pdf' ? 'documento' : 'otro');
+export const tipoDe = (f) => (f.type.startsWith('image/') ? 'imagen' : f.type.startsWith('video/') ? 'video' : f.type === 'application/pdf' ? 'documento' : 'otro');
 
 // Imagen reducida (logos y miniaturas) para no cargar archivos pesados en la base.
 function reducir(fuente, max, formato = 'image/webp', calidad = 0.85) {
@@ -82,7 +85,7 @@ function reducir(fuente, max, formato = 'image/webp', calidad = 0.85) {
   });
 }
 const leerDataURL = (f) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(f); });
-async function miniaturaDe(f) {
+export async function miniaturaDe(f) {
   if (f.type.startsWith('image/')) { const u = URL.createObjectURL(f); const m = await reducir(u, 360, 'image/jpeg', 0.72); URL.revokeObjectURL(u); return m; }
   if (!f.type.startsWith('video/')) return null;
   return new Promise((ok) => {
@@ -117,6 +120,25 @@ function coloresDeLogo(src) {
   });
 }
 
+// Sube archivos a la Biblioteca y regresa los ids de los recursos creados (los usa también la pieza de Redes).
+export async function subirRecursos(files, marca, yo, toast, extra = {}, alTerminarUno = () => {}) {
+  const ids = [];
+  for (const f of files) {
+    try {
+      if (f.size > LIMITE) { toast(`«${f.name}» pesa más de 50 MB: súbelo a Drive y agrega el enlace`); continue; }
+      const id = nuevoIdStudio('rc');
+      const ruta = `${marca || 'general'}/${id}-${slug(f.name)}`;
+      const miniatura = await miniaturaDe(f);
+      await archivos.subir(ruta, f);
+      agregarRecurso({ id, marca, nombre: f.name.replace(/\.[^.]+$/, ''), tipo: tipoDe(f), herramienta: '', nota: '', archivo: { ruta, mime: f.type, tam: f.size, nombre: f.name }, miniatura, ...extra }, yo);
+      ids.push(id);
+    } catch (err) {
+      toast(/bucket|not found/i.test(String(err?.message || err)) ? 'La Biblioteca aún no está activa en la base' : `No se pudo subir «${f.name}»`);
+    } finally { alTerminarUno(); }
+  }
+  return ids;
+}
+
 // ---------- Kit de marca para IA: el texto que acompaña cada prompt (Claude, ChatGPT, Gemini, HeyGen) ----------
 export function kitMarca(m, db) {
   if (!m) return '';
@@ -134,14 +156,14 @@ export function kitMarca(m, db) {
 }
 
 // ---------- Utilidades de pantalla ----------
-const marcasDe = (db) => (db.studio_marcas || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+export const marcasDe = (db) => (db.studio_marcas || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 const recursosDe = (db) => db.studio_recursos || [];
-function Logo({ m, grande }) {
+export function Logo({ m, grande }) {
   const src = m?.logos?.[0]?.src;
   const color = m?.colores?.[0]?.hex || '#4E5964';
   return html`<span class=${'st-logo' + (grande ? ' grande' : '')} style=${src ? '' : `background:${color}`}>${src ? html`<img src=${src} alt="" />` : (m?.nombre || '?').slice(0, 1).toUpperCase()}</span>`;
 }
-function Cabecera({ titulo, sub, children }) {
+export function Cabecera({ titulo, sub, children }) {
   return html`<div class="solo-celular st-espacios-cel"><${Espacios} studio /></div>
     <header class="cab-inicio st-cab"><div class="cab-dia"><h1>${titulo}</h1>${sub && html`<span class="sub">${sub}</span>`}</div>${children && html`<div class="st-cab-acc">${children}</div>`}</header>`;
 }
@@ -154,12 +176,14 @@ export function Studio({ ruta, ctx }) {
   if (sec === 'marcas') return html`<${Marcas} ctx=${ctx} />`;
   if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
+  if (sec === 'redes') return html`<${Parrilla} ctx=${ctx} />`;
+  if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
+  if (sec === 'aprobar') return html`<${PorAprobar} ctx=${ctx} />`;
   if (PROXIMOS[sec]) return html`<${Proximo} p=${PROXIMOS[sec]} />`;
   return html`<${InicioStudio} ctx=${ctx} />`;
 }
 
 const PROXIMOS = {
-  redes: { t: 'Redes', ico: 'diseno', bloque: 2, hace: 'Imágenes, carruseles, gráficos e infografías', con: ['Claude', 'ChatGPT', 'Gemini'] },
   video: { t: 'Video', ico: 'video', bloque: 3, hace: 'Clips con IA, avatar y edición', con: ['HeyGen', 'Veo · Gemini', 'Sora · ChatGPT', 'Editor Spark'] },
   seo: { t: 'SEO y anuncios', ico: 'documento', bloque: 4, hace: 'Blogs, artículos SEO y anuncios', con: ['Claude', 'ChatGPT', 'Semrush'] },
   investigacion: { t: 'Investigación', ico: 'brujula', bloque: 5, hace: 'Mercado, competencia, rendimiento y reportes', con: ['Semrush', 'Metricool', 'Claude'] },
@@ -189,7 +213,7 @@ function InicioStudio({ ctx }) {
         : html`<p class="pt-vacio">Aún no hay recursos.</p>`}
     </section>
     <h2 class="pt-h pt-h-suelto">Crear</h2>
-    <div class="st-bloques">${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
+    <div class="st-bloques"><a class="st-bloque-card activo" href="#/studio/redes">${I('diseno')}<b>Redes</b><small>Parrilla, piezas y aprobación</small></a>${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
 }
 
 // ---------- Marcas ----------
@@ -235,7 +259,7 @@ function NuevaMarca({ ctx }) {
     </section>`;
 }
 
-const REDES = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Blog', 'Newsletter', 'Sitio web', 'WhatsApp', 'Otra'];
+export const REDES = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Blog', 'Newsletter', 'Sitio web', 'WhatsApp', 'Otra'];
 
 function EditorMarca({ id, ctx }) {
   const { db, yo, toast } = ctx;
@@ -295,6 +319,8 @@ function EditorMarca({ id, ctx }) {
           <label class="ob-campo"><span>Nombre</span><input class="control" value=${m.nombre} onChange=${(e) => e.target.value.trim() && cambiar({ nombre: e.target.value.trim() })} /></label>
           <label class="ob-campo"><span>Cliente</span><select class="control" value=${m.cliente || ''} onChange=${(e) => cambiar({ cliente: e.target.value || null })}>
             <option value="">— Sin cliente —</option>${db.clientes.filter((c) => c.id !== 'personal').slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((c) => html`<option key=${c.id} value=${c.id}>${c.nombre}</option>`)}</select></label>
+          <label class="ob-campo"><span>Aprueba</span><select class="control" value=${m.aprueba || ''} onChange=${(e) => cambiar({ aprueba: e.target.value || null })}>
+            <option value="">— Un administrador —</option>${personasUnicas(yo).map((p) => html`<option key=${p.id} value=${p.id}>${p.nombre}</option>`)}</select></label>
           <label class="ob-campo"><span>Carpeta de Drive</span><input class="control" type="url" placeholder="https://drive.google.com/…" value=${m.drive || ''} onChange=${(e) => cambiar({ drive: e.target.value.trim() })} /></label>
         </div>
         <label class="st-check"><input type="checkbox" checked=${!!m.medico} onChange=${(e) => cambiar({ medico: e.target.checked })} /><span>Contenido médico · visto bueno del médico (COFEPRIS)</span></label>
@@ -401,21 +427,8 @@ function Biblioteca({ ctx }) {
     if (!files.length) return;
     const destino = marca === 'todas' ? null : marca;
     setSubiendo((n) => n + files.length);
-    let ok = 0;
-    for (const f of files) {
-      try {
-        if (f.size > LIMITE) { toast(`«${f.name}» pesa más de 50 MB: súbelo a Drive y agrega el enlace`); continue; }
-        const id = nuevoIdStudio('rc');
-        const ruta = `${destino || 'general'}/${id}-${slug(f.name)}`;
-        const miniatura = await miniaturaDe(f);
-        await archivos.subir(ruta, f);
-        agregarRecurso({ id, marca: destino, nombre: f.name.replace(/\.[^.]+$/, ''), tipo: tipoDe(f), herramienta: '', nota: '', archivo: { ruta, mime: f.type, tam: f.size, nombre: f.name }, miniatura }, yo);
-        ok++;
-      } catch (err) {
-        toast(/bucket|not found/i.test(String(err?.message || err)) ? 'La Biblioteca aún no está activa en la base' : `No se pudo subir «${f.name}»`);
-      } finally { setSubiendo((n) => n - 1); }
-    }
-    if (ok) toast(ok === 1 ? 'Recurso subido' : `${ok} recursos subidos`);
+    const ids = await subirRecursos(files, destino, yo, toast, {}, () => setSubiendo((n) => n - 1));
+    if (ids.length) toast(ids.length === 1 ? 'Recurso subido' : `${ids.length} recursos subidos`);
   };
   const descargarZip = async () => {
     const elegidos = lista.filter((r) => sel.has(r.id) && r.archivo);
@@ -480,7 +493,7 @@ function HojaEnlace({ ctx, marca, cerrar }) {
     </div></div>`;
 }
 
-function HojaRecurso({ id, ctx, cerrar }) {
+export function HojaRecurso({ id, ctx, cerrar }) {
   const { db, yo, toast } = ctx;
   const r = recursosDe(db).find((x) => x.id === id);
   const [url, setUrl] = useState(null);

@@ -65,7 +65,7 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
     <a class="ml-logo" href="#/studio" aria-label="Inicio de Studio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>Portal Studio</small></span></a>
     <${Espacios} studio />
     <a class="ml-nueva st-nueva" href="#/studio/biblioteca">${I('subir')}<span>Subir recurso</span></a>
-    <${ItemsStudio} ruta=${ruta} />
+    <${ItemsStudio} ruta=${ruta} ctx=${ctx} />
     ${pie}
   </nav>`;
   return html`<nav class="menu-lateral" aria-label="Principal">

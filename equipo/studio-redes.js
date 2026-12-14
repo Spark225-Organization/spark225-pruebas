@@ -1,0 +1,311 @@
+// Portal Studio · bloque 2 · Redes (14 dic 2026): parrilla mensual por marca, piezas con versiones,
+// prompts para ChatGPT y Gemini, aprobación del dueño de la marca y CSV para Metricool (borrador; nada se publica solo).
+// El puente de Claude (bloque 2b) toma después los encargos de «Pedir a Claude».
+import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
+import { I, Avatar } from './ui.js?v=202612111700';
+import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612111700';
+import { enlaceArchivoStudio } from './nube.js?v=202612111700';
+import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612111700';
+
+export const FORMATOS = [
+  { id: 'post45', t: 'Post 4:5', w: 1080, h: 1350 },
+  { id: 'post11', t: 'Post 1:1', w: 1080, h: 1080 },
+  { id: 'carrusel', t: 'Carrusel 4:5', w: 1080, h: 1350, laminas: true },
+  { id: 'story', t: 'Story o reel 9:16', w: 1080, h: 1920 },
+  { id: 'horizontal', t: 'Horizontal 1.91:1', w: 1200, h: 627 },
+  { id: 'infografia', t: 'Infografía 4:5', w: 1080, h: 1350 },
+  { id: 'texto', t: 'Solo texto', w: 0, h: 0 },
+];
+export const ESTADOS = [
+  { id: 'idea', t: 'Idea' }, { id: 'produccion', t: 'En producción' }, { id: 'revision', t: 'En revisión' },
+  { id: 'cambios', t: 'Cambios' }, { id: 'aprobada', t: 'Aprobada' }, { id: 'programada', t: 'Programada' },
+];
+const MOTORES = ['Claude', 'ChatGPT', 'Gemini', 'Diseño propio'];
+const RED_CORTO = { LinkedIn: 'in', Instagram: 'IG', Facebook: 'FB', TikTok: 'TT', YouTube: 'YT', X: 'X', Blog: 'Blog', Newsletter: 'NL', 'Sitio web': 'Web', WhatsApp: 'WA' };
+const LIMITE_COPY = { LinkedIn: 3000, Instagram: 2200, TikTok: 2200, X: 280, Facebook: 5000 };
+const ABRIR = { ChatGPT: 'https://chatgpt.com/', Gemini: 'https://gemini.google.com/app', Claude: 'https://claude.ai/new' };
+const estadoTxt = (id) => ESTADOS.find((e) => e.id === id)?.t || id;
+const formato = (id) => FORMATOS.find((f) => f.id === id) || FORMATOS[0];
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.split('-').map(Number); return `${d} ${MESES[m - 1].slice(0, 3)}`; };
+
+// ---------- Reglas ----------
+const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
+export function puedeAprobar(m, yo) { return m?.aprueba ? mismaPersona(m.aprueba, yo) : esAdmin(yo); }
+export function porAprobarDe(db, yo) {
+  return (db.studio_piezas || []).filter((p) => p.estado === 'revision' && puedeAprobar(marcaDe(db, p.marca), yo));
+}
+const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
+const ultimaVersion = (p) => (p.versiones || [])[p.versiones.length - 1];
+const nombreDe = (db, id) => db.personas.find((x) => x.id === id)?.corto || 'Alguien';
+
+export function promptPieza(p, m, db, motor) {
+  const f = formato(p.formato);
+  const l = [motor === 'Claude'
+    ? `Diseña una pieza gráfica para ${p.red} de la marca «${m.nombre}».`
+    : `Crea una imagen para ${p.red} de la marca «${m.nombre}».`];
+  if (f.w) l.push(`Formato: ${f.t}, ${f.w} × ${f.h} px.`);
+  if (f.laminas) l.push('Carrusel de 5 a 8 láminas: portada con gancho, desarrollo con una idea por lámina y cierre con llamada a la acción.');
+  if (p.tema) l.push(`Tema: ${p.tema}`);
+  if (p.brief) l.push(`Idea: ${p.brief}`);
+  if (p.copy) l.push(`Texto del post (contexto; no lo copies completo en la imagen): ${p.copy}`);
+  if (motor === 'Claude') l.push('Usa exactamente los colores, tipografías y el tono de la marca. Texto corto y legible en celular.');
+  else l.push('Sin logotipos ni texto pequeño; deja espacio libre arriba o abajo para el logo y el titular, que se agregan después. Estilo limpio y profesional.');
+  if (m.medico) l.push('Contenido de salud: sin promesas de curación, sin antes y después, sin datos de pacientes (COFEPRIS).');
+  l.push('', 'KIT DE MARCA', kitMarca(m, db));
+  return l.join('\n');
+}
+
+// ---------- CSV para Metricool (carga masiva). Draft = TRUE: entra como borrador y se programa a mano. ----------
+// Columnas según el anexo «Available Fields in the Template» de la ayuda de Metricool (dic 2026).
+// Supuesto por verificar: que la plantilla descargada tenga estas mismas columnas y en este orden.
+const COL_REDES = ['Facebook', 'Twitter/X', 'LinkedIn', 'GBP', 'Instagram', 'Pinterest', 'TikTok', 'YouTube', 'Threads', 'Bluesky'];
+const RED_A_COL = { Facebook: 'Facebook', X: 'Twitter/X', LinkedIn: 'LinkedIn', Instagram: 'Instagram', TikTok: 'TikTok', YouTube: 'YouTube' };
+async function csvMetricool(piezas, db) {
+  const cab = ['Text', 'Date', 'Time', 'Draft', ...COL_REDES, ...Array.from({ length: 10 }, (_, i) => `Picture Url ${i + 1}`), 'Document title', 'Brand name'];
+  const esc = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const filas = [cab];
+  for (const p of piezas) {
+    const v = ultimaVersion(p);
+    const recs = (v?.recursos || []).map((id) => recursoDe(db, id)).filter((r) => r?.archivo);
+    const pdf = recs.find((r) => (r.archivo.mime || '').includes('pdf'));
+    const usar = pdf && p.red === 'LinkedIn' ? [pdf] : recs.filter((r) => !(r.archivo.mime || '').includes('pdf')).slice(0, 10);
+    // Enlaces privados firmados por 7 días: Metricool los descarga al importar.
+    const urls = nube.activa ? await Promise.all(usar.map((r) => enlaceArchivoStudio(r.archivo.ruta, null, 7 * 86400).catch(() => ''))) : [];
+    filas.push([
+      p.copy || '', p.fecha || '', (p.hora || '10:00') + ':00', 'TRUE',
+      ...COL_REDES.map((c) => (RED_A_COL[p.red] === c ? 'TRUE' : 'FALSE')),
+      ...Array.from({ length: 10 }, (_, i) => urls[i] || ''),
+      pdf && p.red === 'LinkedIn' ? (p.tema || '').slice(0, 58) : '', '',
+    ]);
+  }
+  return '﻿' + filas.map((f) => f.map(esc).join(',')).join('\r\n');
+}
+
+function ChipRed({ red }) { return html`<span class="sr-red" data-red=${red}>${RED_CORTO[red] || red}</span>`; }
+function ChipEstado({ e }) { return html`<span class="sr-estado" data-e=${e}>${estadoTxt(e)}</span>`; }
+
+// ---------- Parrilla ----------
+export function Parrilla({ ctx }) {
+  const { db, yo, toast } = ctx;
+  const marcas = marcasDe(db);
+  const pref = prefsDe(yo).studioMarca;
+  const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
+  const [mes, setMes] = useState(hoyISO().slice(0, 7));
+  if (!marcas.length) return html`<${Cabecera} titulo="Redes" sub="Parrilla, piezas y aprobación" />
+    <section class="pt-panel"><p class="pt-vacio">Primero da de alta una marca.</p><a class="btn prim" href="#/studio/marca/nueva">Nueva marca</a></section>`;
+  const m = marcas.find((x) => x.id === marcaId) || marcas[0];
+  const setMarca = (v) => { setMarcaL(v); guardarPrefs(yo, { studioMarca: v }); };
+  const piezas = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes)).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+  const sinFecha = (db.studio_piezas || []).filter((p) => p.marca === m.id && !p.fecha);
+  const [y, mm] = mes.split('-').map(Number);
+  const mover = (d) => { const f = new Date(y, mm - 1 + d, 1); setMes(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`); };
+  const nueva = (fecha) => {
+    const p = guardarStudio('studio_piezas', { marca: m.id, red: m.perfiles?.[0]?.red || 'LinkedIn', fecha: fecha || null, hora: '10:00', formato: 'post45', tema: '', brief: '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
+    location.hash = '#/studio/pieza/' + p.id;
+  };
+  const aprobadas = piezas.filter((p) => p.estado === 'aprobada');
+  const exportar = async () => {
+    if (!aprobadas.length) return toast('No hay piezas aprobadas este mes');
+    toast('Preparando CSV…');
+    const csv = await csvMetricool(aprobadas, db);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `metricool-${m.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${mes}.csv`; a.click();
+  };
+  // Semanas del mes (lunes a domingo).
+  const primero = new Date(y, mm - 1, 1); const inicio = new Date(primero); inicio.setDate(1 - ((primero.getDay() + 6) % 7));
+  const fin = new Date(y, mm, 0); const dias = [];
+  for (let d = new Date(inicio); (d <= fin || dias.length % 7) && dias.length < 42; d.setDate(d.getDate() + 1)) dias.push(new Date(d));
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoy = hoyISO();
+  const cuenta = ESTADOS.map((e) => [e, piezas.filter((p) => p.estado === e.id).length]).filter(([, n]) => n);
+  const chip = (p) => html`<a key=${p.id} class="sr-chip" data-e=${p.estado} href=${'#/studio/pieza/' + p.id} title=${(p.tema || 'Sin tema') + ' · ' + estadoTxt(p.estado)}><${ChipRed} red=${p.red} /><span>${p.tema || 'Sin tema'}</span></a>`;
+  return html`<${Cabecera} titulo="Redes" sub=${m.nombre}>
+      <button class="btn" onClick=${exportar} title="Piezas aprobadas del mes, como borrador para Metricool">${I('descargar')}CSV Metricool${aprobadas.length ? ` (${aprobadas.length})` : ''}</button>
+      <button class="btn prim" onClick=${() => nueva(null)}>${I('mas')}Pieza</button><//>
+    <div class="st-barra">
+      <select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>
+      <div class="sr-mes"><button class="icon-btn" aria-label="Mes anterior" onClick=${() => mover(-1)}>${I('adelante', 'rot-180')}</button><b>${MESES[mm - 1]} ${y}</b><button class="icon-btn" aria-label="Mes siguiente" onClick=${() => mover(1)}>${I('adelante')}</button></div>
+      <span class="sr-cuentas">${cuenta.map(([e, n]) => html`<span key=${e.id} class="sr-estado" data-e=${e.id}>${n} ${e.t.toLowerCase()}</span>`)}</span>
+    </div>
+    <div class="sr-cal">
+      ${DIAS.map((d) => html`<span key=${d} class="sr-dia-n">${d}</span>`)}
+      ${dias.map((d) => { const f = iso(d); const fuera = d.getMonth() !== mm - 1; const del = fuera ? [] : piezas.filter((p) => p.fecha === f);
+        return html`<div key=${f} class=${'sr-dia' + (fuera ? ' fuera' : '') + (f === hoy ? ' hoy' : '')}>
+          <span class="sr-num">${d.getDate()}</span>${!fuera && html`<button class="sr-mas" aria-label=${'Pieza el ' + fechaCorta(f)} onClick=${() => nueva(f)}>${I('mas')}</button>`}
+          ${del.map(chip)}</div>`; })}
+    </div>
+    <div class="sr-lista">
+      ${piezas.length ? piezas.map((p) => html`<a key=${p.id} class="sr-fila" href=${'#/studio/pieza/' + p.id}><b>${fechaCorta(p.fecha)}</b><${ChipRed} red=${p.red} /><span>${p.tema || 'Sin tema'}</span><${ChipEstado} e=${p.estado} /></a>`)
+        : html`<p class="pt-vacio">Sin piezas en ${MESES[mm - 1]}.</p>`}
+    </div>
+    ${sinFecha.length > 0 && html`<section class="pt-panel"><h2 class="pt-h">Sin fecha <span class="num">${sinFecha.length}</span></h2><div class="sr-sinfecha">${sinFecha.map(chip)}</div></section>`}`;
+}
+
+// ---------- Pieza ----------
+export function PiezaVista({ id, ctx }) {
+  const { db, yo, toast } = ctx;
+  const p = (db.studio_piezas || []).find((x) => x.id === id);
+  const input = useRef(null);
+  const [subiendo, setSubiendo] = useState(0);
+  const [coment, setComent] = useState('');
+  const [verRec, setVerRec] = useState(null);
+  const [verVersion, setVerVersion] = useState(null);
+  if (!p) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">Esta pieza ya no existe.</p><a class="btn" href="#/studio/redes">Ver parrilla</a></section>`;
+  const m = marcaDe(db, p.marca);
+  if (!m) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">La marca de esta pieza ya no existe.</p></section>`;
+  const cambiar = (c) => guardarStudio('studio_piezas', { ...p, ...c }, yo);
+  const comentar = (texto, extra = {}) => ({ comentarios: [...(p.comentarios || []), { quien: yo, cuando: new Date().toISOString(), texto, ...extra }] });
+  const yoN = nombreDe(db, yo);
+  const ruta = '#/studio/pieza/' + p.id;
+  const aprobador = m.aprueba;
+  const avisarAprobador = (texto) => { if (aprobador && !mismaPersona(aprobador, yo)) avisoStudio(aprobador, texto, ruta); };
+  const avisarAutor = (texto) => { if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, texto, ruta); };
+  const versiones = p.versiones || [];
+  const vi = verVersion ?? versiones.length - 1;
+  const v = versiones[vi];
+  const recs = (v?.recursos || []).map((rid) => recursoDe(db, rid)).filter(Boolean);
+  const redes = [...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])];
+  const limite = LIMITE_COPY[p.red];
+  const subir = async (files) => {
+    if (!files.length) return;
+    setSubiendo(files.length);
+    const ids = await subirRecursos(files, m.id, yo, toast, { herramienta: p.motor === 'Diseño propio' ? 'Diseño propio' : p.motor, nota: p.tema || '' }, () => setSubiendo((n) => n - 1));
+    if (!ids.length) return;
+    cambiar({ versiones: [...versiones, { id: 'v' + (versiones.length + 1), recursos: ids, cuando: new Date().toISOString(), por: yo, motor: p.motor }], estado: ['idea', 'cambios'].includes(p.estado) ? 'produccion' : p.estado });
+    setVerVersion(null);
+    toast(`Versión ${versiones.length + 1} lista`);
+  };
+  const copiarPrompt = async (motor, abrir) => {
+    const t = promptPieza(p, m, db, motor);
+    try { await navigator.clipboard.writeText(t); toast('Prompt copiado' + (abrir ? ': pégalo en ' + motor : '')); } catch (_) { toast('No se pudo copiar'); }
+    if (abrir) window.open(ABRIR[motor], '_blank', 'noopener');
+    if (p.estado === 'idea') cambiar({ estado: 'produccion' });
+  };
+  const aRevision = () => {
+    if (!versiones.length && p.formato !== 'texto') return toast('Sube al menos una versión');
+    if (!p.copy?.trim()) return toast('Falta el copy del post');
+    cambiar({ estado: 'revision', ...comentar('Mandó a revisión', { sistema: true }) });
+    avisarAprobador(`${yoN} mandó a revisión «${p.tema || 'pieza'}» de ${m.nombre}.`);
+    toast('En revisión');
+  };
+  const aprobar = () => {
+    if (m.medico && !p.medicoOk) return toast('Falta el visto bueno del médico');
+    cambiar({ estado: 'aprobada', aprobo: yo, aprobada: new Date().toISOString(), ...comentar('Aprobó', { sistema: true }) });
+    avisarAutor(`${yoN} aprobó «${p.tema || 'pieza'}».`);
+    toast('Aprobada · lista para Metricool');
+  };
+  const pedirCambios = () => {
+    if (!coment.trim()) return toast('Escribe qué cambiar');
+    cambiar({ estado: 'cambios', ...comentar(coment.trim(), { cambios: true }) });
+    avisarAutor(`${yoN} pidió cambios en «${p.tema || 'pieza'}»: ${coment.trim().slice(0, 80)}`);
+    setComent(''); toast('Cambios pedidos');
+  };
+  const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
+  const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = '#/studio/redes'; toast('Pieza borrada'); };
+  const aprueba = puedeAprobar(m, yo);
+  const pasoI = ESTADOS.findIndex((e) => e.id === p.estado);
+
+  return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
+      <a class="btn" href="#/studio/redes">${I('calendario')}Parrilla</a><//>
+    <ol class="sr-pasos">${ESTADOS.map((e, i) => html`<li key=${e.id} class=${i < pasoI ? 'hecho' : i === pasoI ? 'actual' : ''} data-e=${e.id}>${e.t}</li>`)}</ol>
+    <div class="sr-pieza">
+      <section class="pt-panel sr-vista">
+        <h2 class="pt-h">${versiones.length ? `Versión ${vi + 1} de ${versiones.length}` : 'Versiones'}
+          ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)}>${i + 1}</button>`)}</span>`}
+          <button class="st-h-acc" onClick=${() => input.current?.click()}>${I('subir')}Subir versión</button></h2>
+        <input ref=${input} type="file" multiple hidden accept="image/*,video/*,application/pdf" onChange=${(e) => { subir([...e.target.files]); e.target.value = ''; }} />
+        ${subiendo > 0 && html`<p class="st-subiendo"><i></i>Subiendo ${subiendo}…</p>`}
+        ${recs.length ? html`<div class=${'sr-laminas' + (recs.length === 1 ? ' una' : '')}>${recs.map((r, i) => html`<button key=${r.id} class="sr-lamina" onClick=${() => setVerRec(r.id)} aria-label=${'Ver ' + r.nombre}>
+            ${r.miniatura ? html`<img src=${r.miniatura} alt="" />` : I((r.archivo?.mime || '').includes('pdf') ? 'documento' : 'archivo')}${recs.length > 1 && html`<em>${i + 1}</em>`}</button>`)}</div>
+          <p class="st-meta">${v.motor || ''} · ${nombreDe(db, v.por)} · ${new Date(v.cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</p>`
+          : html`<button class="st-soltar grande" onClick=${() => input.current?.click()}>${I('subir')}<span>Sube la imagen, las láminas o el PDF</span></button>`}
+        <div class="sr-motor">
+          ${p.motor === 'Claude' && html`<button class="btn" disabled title="Llega con el puente de Claude en tu Mac (bloque 2b)">${I('chat')}Pedir a Claude</button>
+            <button class="btn" onClick=${() => copiarPrompt('Claude', true)}>${I('externo')}Prompt en Claude</button>`}
+          ${(p.motor === 'ChatGPT' || p.motor === 'Gemini') && html`<button class="btn prim" onClick=${() => copiarPrompt(p.motor, true)}>${I('externo')}Prompt en ${p.motor}</button>`}
+          <button class="btn fantasma" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
+        </div>
+      </section>
+
+      <section class="pt-panel sr-datos">
+        <h2 class="pt-h">Pieza</h2>
+        <div class="st-campos">
+          <label class="ob-campo"><span>Red</span><select class="control" value=${p.red} onChange=${(e) => cambiar({ red: e.target.value })}>${redes.map((r) => html`<option key=${r} value=${r}>${r}</option>`)}</select></label>
+          <label class="ob-campo"><span>Formato</span><select class="control" value=${p.formato} onChange=${(e) => cambiar({ formato: e.target.value })}>${FORMATOS.map((f) => html`<option key=${f.id} value=${f.id}>${f.t}</option>`)}</select></label>
+          <label class="ob-campo"><span>Fecha</span><input class="control" type="date" value=${p.fecha || ''} onChange=${(e) => cambiar({ fecha: e.target.value || null })} /></label>
+          <label class="ob-campo"><span>Hora</span><input class="control" type="time" value=${p.hora || '10:00'} onChange=${(e) => cambiar({ hora: e.target.value })} /></label>
+          <label class="ob-campo"><span>Lo hace</span><select class="control" value=${p.motor} onChange=${(e) => cambiar({ motor: e.target.value })}>${MOTORES.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}</select></label>
+        </div>
+        <label class="ob-campo"><span>Tema</span><input class="control" value=${p.tema} placeholder="De qué trata" onChange=${(e) => cambiar({ tema: e.target.value })} /></label>
+        <label class="ob-campo"><span>Idea</span><textarea class="control" rows="3" value=${p.brief} placeholder="Ángulo, datos, referencia" onChange=${(e) => cambiar({ brief: e.target.value })}></textarea></label>
+        <label class="ob-campo"><span>Copy del post${limite ? html` <em class=${'sr-cuenta' + ((p.copy || '').length > limite ? ' pasado' : '')}>${(p.copy || '').length} / ${limite}</em>` : ''}</span>
+          <textarea class="control" rows="7" value=${p.copy} onInput=${(e) => { const t = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => cambiar({ copy: t }), 600); }}></textarea></label>
+        <p class="st-pie"><button class="btn peligro" onClick=${borrar}>${I('papelera')}Borrar pieza</button></p>
+      </section>
+
+      <section class="pt-panel sr-aprob">
+        <h2 class="pt-h">Aprobación <${ChipEstado} e=${p.estado} /></h2>
+        <p class="st-meta">Aprueba: ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}${m.medico ? ' · con visto bueno del médico' : ''}</p>
+        ${m.medico && html`<label class="st-check"><input type="checkbox" checked=${!!p.medicoOk} onChange=${(e) => cambiar({ medicoOk: e.target.checked, ...comentar(e.target.checked ? 'Marcó el visto bueno del médico' : 'Quitó el visto bueno del médico', { sistema: true }) })} /><span>Visto bueno del médico</span></label>`}
+        <div class="sr-acc">
+          ${['idea', 'produccion', 'cambios'].includes(p.estado) && html`<button class="btn prim" onClick=${aRevision}>${I('enviar')}Mandar a revisión</button>`}
+          ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" onClick=${pedirCambios}>Pedir cambios</button>`}
+          ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
+          ${p.estado === 'aprobada' && html`<button class="btn prim" onClick=${() => cambiar({ estado: 'programada', ...comentar('La marcó programada en Metricool', { sistema: true }) })}>${I('calendario')}Ya está en Metricool</button>
+            <button class="btn fantasma" onClick=${() => cambiar({ estado: 'revision' })}>Regresar a revisión</button>`}
+          ${p.estado === 'programada' && html`<button class="btn fantasma" onClick=${() => cambiar({ estado: 'aprobada' })}>Quitar de programada</button>`}
+        </div>
+        <div class="sr-coments">
+          ${(p.comentarios || []).map((c, i) => html`<div key=${i} class=${'sr-com' + (c.sistema ? ' sis' : '') + (c.cambios ? ' cambios' : '')}>
+            ${!c.sistema && html`<${Avatar} p=${db.personas.find((x) => x.id === c.quien)} />`}
+            <span><b>${nombreDe(db, c.quien)}</b> ${c.texto}<small>${new Date(c.cuando).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span></div>`)}
+        </div>
+        <div class="sr-comentar"><textarea class="control" rows="2" placeholder=${p.estado === 'revision' && aprueba ? 'Qué cambiar (para «Pedir cambios») o un comentario' : 'Comentario'} value=${coment} onInput=${(e) => setComent(e.target.value)}></textarea>
+          <button class="btn" onClick=${enviarComentario} disabled=${!coment.trim()}>Comentar</button></div>
+      </section>
+    </div>
+    ${verRec && html`<${HojaRecurso} id=${verRec} ctx=${ctx} cerrar=${() => setVerRec(null)} />`}`;
+}
+
+// ---------- Por aprobar (la bandeja del dueño de la marca) ----------
+export function PorAprobar({ ctx }) {
+  const { db, yo, toast } = ctx;
+  const lista = porAprobarDe(db, yo).sort((a, b) => (a.fecha || '9').localeCompare(b.fecha || '9'));
+  const [notas, setNotas] = useState({});
+  const accion = (p, aprobar) => {
+    const m = marcaDe(db, p.marca);
+    const n = (notas[p.id] || '').trim();
+    const com = (texto, extra) => [...(p.comentarios || []), { quien: yo, cuando: new Date().toISOString(), texto, ...extra }];
+    if (aprobar) {
+      if (m?.medico && !p.medicoOk) return toast('Falta el visto bueno del médico');
+      guardarStudio('studio_piezas', { ...p, estado: 'aprobada', aprobo: yo, aprobada: new Date().toISOString(), comentarios: com(n ? 'Aprobó: ' + n : 'Aprobó', n ? {} : { sistema: true }) }, yo);
+      if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, `${nombreDe(db, yo)} aprobó «${p.tema || 'pieza'}».`, '#/studio/pieza/' + p.id);
+      toast('Aprobada');
+    } else {
+      if (!n) return toast('Escribe qué cambiar');
+      guardarStudio('studio_piezas', { ...p, estado: 'cambios', comentarios: com(n, { cambios: true }) }, yo);
+      if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, `${nombreDe(db, yo)} pidió cambios en «${p.tema || 'pieza'}»: ${n.slice(0, 80)}`, '#/studio/pieza/' + p.id);
+      toast('Cambios pedidos');
+    }
+    setNotas((x) => ({ ...x, [p.id]: '' }));
+  };
+  return html`<${Cabecera} titulo="Por aprobar" sub=${lista.length ? `${lista.length} ${lista.length === 1 ? 'pieza' : 'piezas'}` : 'Nada pendiente'} />
+    ${lista.length ? html`<div class="sr-bandeja">${lista.map((p) => {
+      const m = marcaDe(db, p.marca); const v = ultimaVersion(p);
+      const recs = (v?.recursos || []).map((rid) => recursoDe(db, rid)).filter(Boolean);
+      return html`<article key=${p.id} class="pt-panel sr-tarj">
+        <a class="sr-tarj-img" href=${'#/studio/pieza/' + p.id}>${recs[0]?.miniatura ? html`<img src=${recs[0].miniatura} alt="" />` : I('archivo')}${recs.length > 1 && html`<em>${recs.length} láminas</em>`}</a>
+        <div class="sr-tarj-txt">
+          <p class="sr-tarj-cab"><${Logo} m=${m} /><b>${m?.nombre}</b><${ChipRed} red=${p.red} /><span>${fechaCorta(p.fecha)}${p.hora ? ' · ' + p.hora : ''}</span></p>
+          <h3>${p.tema || 'Sin tema'}</h3>
+          <p class="sr-copy">${p.copy}</p>
+          ${m?.medico && html`<label class="st-check"><input type="checkbox" checked=${!!p.medicoOk} onChange=${(e) => guardarStudio('studio_piezas', { ...p, medicoOk: e.target.checked }, yo)} /><span>Visto bueno del médico</span></label>`}
+          <textarea class="control" rows="2" placeholder="Comentario o qué cambiar" value=${notas[p.id] || ''} onInput=${(e) => setNotas((x) => ({ ...x, [p.id]: e.target.value }))}></textarea>
+          <div class="sr-acc"><button class="btn prim" onClick=${() => accion(p, true)}>${I('check')}Aprobar</button><button class="btn" onClick=${() => accion(p, false)}>Pedir cambios</button><a class="btn fantasma" href=${'#/studio/pieza/' + p.id}>Abrir</a></div>
+        </div>
+      </article>`;
+    })}</div>` : html`<section class="pt-panel"><p class="pt-vacio">No tienes piezas por aprobar.</p></section>`}`;
+}

@@ -34,12 +34,25 @@ jobs:
           bun install --frozen-lockfile
           bun run build
 
+      # Copia con login y base reales, para probar el acceso antes de encenderlo
+      # en materiales.spark225.com. La demo de /ssam/ no cambia.
+      - name: Compilar SSAM con login real
+        working-directory: ssam-app
+        env:
+          SSAM_BASE: /ssam-real/
+        run: |
+          rm -rf dist-demo && mv dist dist-demo
+          bun run build
+          mv dist dist-real && mv dist-demo dist
+
       - name: Armar el sitio
         run: |
           mkdir -p _site
           rsync -a --exclude '.git' --exclude '.github' --exclude 'ssam-app' --exclude '_respaldo-login' --exclude '_site' --exclude 'README.md' ./ _site/
           mkdir -p _site/ssam
           cp -R ssam-app/dist/. _site/ssam/
+          mkdir -p _site/ssam-real
+          cp -R ssam-app/dist-real/. _site/ssam-real/
 
       - uses: actions/configure-pages@v5
 

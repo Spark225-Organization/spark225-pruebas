@@ -38,11 +38,15 @@ export async function cargarMateriales() {
     supabase.from("materials").select("id, folio, titulo, status, cliente_id, responsable_principal_id, fecha_comprometida, fecha_requerida_cliente, updated_at"),
     supabase.from("clients").select("id, nombre"),
     supabase.from("profiles").select("*"),
-    supabase.from("status_history").select("material_id, status, inicio, fin"),
+    // La base real guarda performed_at por cambio; la demo, inicio/fin. La etapa
+    // actual empieza en el cambio más reciente de cada material.
+    supabase.from("status_history").select("*"),
   ]);
   const abiertas = new Map<string, string>();
-  ((h.data ?? []) as { material_id: string; inicio: string; fin: string | null }[]).forEach((x) => {
-    if (!x.fin && (!abiertas.has(x.material_id) || x.inicio > abiertas.get(x.material_id)!)) abiertas.set(x.material_id, x.inicio);
+  ((h.data ?? []) as { material_id: string; inicio?: string; fin?: string | null; performed_at?: string }[]).forEach((x) => {
+    const desde = x.inicio ?? x.performed_at;
+    if (!desde || x.fin) return;
+    if (!abiertas.has(x.material_id) || desde > abiertas.get(x.material_id)!) abiertas.set(x.material_id, desde);
   });
   const materiales = ((m.data ?? []) as MaterialAdmin[]).map((x) => {
     const desde = abiertas.get(x.id) ?? x.updated_at;

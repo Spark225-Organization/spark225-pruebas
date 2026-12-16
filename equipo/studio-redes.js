@@ -129,7 +129,7 @@ function ChipEstado({ e }) { return html`<span class="sr-estado" data-e=${e}>${e
 // ---------- Parrilla ----------
 export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
   const titulo = video ? 'Video' : seo ? 'SEO y anuncios' : 'Redes';
-  const deVideo = (p) => (video ? !!formato(p.formato).video : seo ? esSeo(p.formato) : true);
+  const deVideo = (p) => (video ? !!formato(p.formato).video : seo ? esSeo(p.formato) : !esSeo(p.formato) && !formato(p.formato).video); // cada área ve solo lo suyo
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db);
   const pref = prefsDe(yo).studioMarca;

@@ -611,3 +611,18 @@
 .cx-switch:disabled { opacity: .55; cursor: default; }
 .cx-nota { margin: 4px 0 0; }
 @media (max-width: 640px) { .cx-herr { flex-wrap: wrap; } .cx-cmd { flex-direction: column; align-items: stretch; } }
+
+/* ---------- Sitio y reportes (fase 4) ---------- */
+.fi-sitio { display: grid; gap: 12px; margin-bottom: 16px; }
+.fi-sitio .fi-fila { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.fi-sitio .fi-fila .ob-campo { flex: 1; min-width: 180px; margin: 0; }
+.fi-sitio .ws-url { flex: 2 !important; }
+.fi-h2 { font: 600 16px Sora, sans-serif; margin: 0; }
+.ws-rev { border: 1px solid var(--trazo); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.ws-rev p { margin: 0; }
+.ws-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.ws-checks li::before { content: '●'; margin-right: 8px; font-size: 10px; vertical-align: 2px; }
+.ws-checks li.ok::before { color: #22a55b; } .ws-checks li.mal::before { color: #d9534f; } .ws-checks li.gris::before { color: #a3a9b0; }
+.ws-guia summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.ws-guia ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
+.ws-wp { border: 1px dashed #E47739; border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }

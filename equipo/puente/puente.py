@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.2'
+VERSION = '2.3'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -911,6 +911,7 @@ tr {{ break-inside: avoid; }}
 {f'<h2>Hallazgos y siguientes pasos</h2>{hall}' if hall else ''}
 {f'<h2>Fuentes</h2><ol class="fuentes">{fuentes}</ol>' if fuentes else ''}
 {medico}
+{''.join(f'<p class="pie"><a href="{esc(l["url"])}">{esc(l.get("t") or "Tablero en Looker Studio")}</a></p>' for l in ((m.get('web') or {}).get('looker') or []) if l.get('url')) if est.get('tipo') == 'mensual' else ''}
 <p class="pie">Preparado por Spark225 con datos de {esc('PubMed' if est.get('tipo') == 'medica' else ', '.join(sorted({c.capitalize() for c in HERRAMIENTAS.get(est.get('tipo'), [])})))} · {time.strftime('%d/%m/%Y')}. Las cifras citan su fuente; lo que no tiene dato dice «sin datos».</p>
 </body></html>"""
 
@@ -1267,7 +1268,138 @@ Responde SOLO JSON: {{"respuesta": "…", "acciones": [ ... ]}}"""
     return 'respondido'
 
 
-TRABAJOS = {'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
+# ---------- 2.3 · Fase 4: borradores en Metricool y WordPress (nada se publica solo) ----------
+RED_METRICOOL = {'LinkedIn': 'linkedin', 'Instagram': 'instagram', 'Facebook': 'facebook', 'TikTok': 'tiktok', 'X': 'twitter', 'YouTube': 'youtube', 'Threads': 'threads'}
+MC = 'mcp__claude_ai_Metricool_Social_Media_Management__'
+
+
+def trabajo_metricool(b, e):
+    exigir('metricool')
+    p = b.doc('studio_piezas', e['pieza'])
+    m = b.doc('studio_marcas', e['marca'])
+    if not p or not m:
+        raise RuntimeError('La pieza o la marca ya no existe')
+    if p.get('estado') not in ('aprobada', 'programada'):
+        raise RuntimeError('Solo se mandan piezas aprobadas')
+    red = RED_METRICOOL.get(p.get('red'))
+    if not red:
+        raise RuntimeError(f'Metricool no publica en {p.get("red")}: súbela a mano')
+    fecha = f"{p.get('fecha')}T{(p.get('hora') or '10:00')[:5]}:00"
+    if not p.get('fecha') or fecha < time.strftime('%Y-%m-%dT%H:%M:%S'):
+        raise RuntimeError('La fecha de la pieza ya pasó: cámbiala y vuelve a mandarla')
+    medios = e.get('medios') or []
+    f = p.get('formato')
+    datos = {'linkedin': {'linkedinData': {'type': 'post', **({'documentTitle': (p.get('tema') or '')[:58]} if any('.pdf' in u.split('?')[0] for u in medios) else {})}},
+             'instagram': {'instagramData': {'type': 'STORY' if f == 'story' else 'REEL' if f == 'reel' else 'POST'}},
+             'facebook': {'facebookData': {'type': 'STORY' if f == 'story' else 'REEL' if f == 'reel' else 'POST'}},
+             'tiktok': {'tiktokData': {}}, 'twitter': {'twitterData': {'tags': []}}, 'threads': {'threadsData': {}},
+             'youtube': {'youtubeData': {'title': (p.get('tema') or '')[:100], 'type': 'short' if f == 'reel' else 'video', 'privacy': 'public', 'madeForKids': False}}}[red]
+    info = {'text': p.get('copy') or '', 'providers': [{'network': red}], 'publicationDate': {'dateTime': fecha, 'timezone': 'America/Mexico_City'},
+            'draft': True, 'autoPublish': False, 'media': medios, 'descendants': [], **datos}
+    marca_mc = (m.get('web') or {}).get('metricool') or m.get('nombre')
+    paso(b, e, 'Claude crea el borrador en Metricool…')
+    prompt = f"""Crea UN borrador en Metricool. No publiques ni programes nada más.
+1. Con getBrandSettings encuentra la marca de Metricool que corresponde a «{marca_mc}» (si es un número, es el blogId). Si no hay una que coincida con claridad, NO crees nada y responde {{"error": "No encontré la marca «{marca_mc}» en Metricool"}}.
+2. Llama UNA vez a createScheduledPost con ese blogId, date="{fecha}-06:00" e info EXACTAMENTE igual a este JSON (no cambies draft ni autoPublish, no edites el texto):
+{json.dumps(info, ensure_ascii=False)}
+3. Responde SOLO con JSON: {{"url": "plannerUrl que regresó la herramienta", "marca": "nombre de la marca en Metricool"}} o {{"error": "mensaje"}} si la herramienta falló."""
+    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--allowedTools', MC + 'getBrandSettings,' + MC + 'createScheduledPost',
+                        '--disallowedTools', 'Bash', 'Edit', 'Write', 'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'NotebookEdit', 'Task', MC + 'updateScheduledPost', MC + 'createScheduledPostForReview'],
+                       input=prompt, capture_output=True, text=True, timeout=600, cwd=tempfile.gettempdir(), env=env_conectores())
+    if r.returncode != 0:
+        raise RuntimeError('Claude no respondió: ' + (r.stderr or r.stdout)[-300:])
+    res = json_de(json.loads(r.stdout).get('result', ''))
+    if res.get('error') or not res.get('url'):
+        raise RuntimeError(res.get('error') or 'Metricool no regresó el enlace del borrador')
+    p = b.doc('studio_piezas', e['pieza']) or p
+    p['metricool'] = {'url': res['url'], 'marca': res.get('marca'), 'cuando': ahora(), 'borrador': True}
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'Quedó como borrador en Metricool: revísalo y prográmalo ahí', 'sistema': True}]
+    b.guardar('studio_piezas', p)
+    return 'borrador en Metricool'
+
+
+def wp_dominio(d):
+    return re.sub(r'^www\.', '', re.sub(r'^https?://', '', (d or '').strip().lower()).split('/')[0])
+
+
+def md_html(md):
+    """Markdown sencillo → HTML para WordPress (títulos, listas, negritas, cursivas y enlaces)."""
+    def linea(t):
+        t = html_mod.escape(t, quote=False)
+        t = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', t)
+        t = re.sub(r'(?<![*\w])\*(?!\s)(.+?)\*', r'<em>\1</em>', t)
+        return re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', r'<a href="\2">\1</a>', t)
+    out, lista = [], None
+    for bloque in re.split(r'\n\s*\n', md.strip()):
+        filas = bloque.strip().split('\n')
+        if all(re.match(r'^\s*([-*]|\d+\.)\s+', f) for f in filas):
+            tag = 'ol' if re.match(r'^\s*\d+\.', filas[0]) else 'ul'
+            out.append(f'<{tag}>' + ''.join('<li>' + linea(re.sub(r'^\s*([-*]|\d+\.)\s+', '', f)) + '</li>' for f in filas) + f'</{tag}>')
+        elif re.match(r'^#{1,6}\s', filas[0]) and len(filas) == 1:
+            n = min(len(filas[0]) - len(filas[0].lstrip('#')), 6)
+            out.append(f'<h{n}>{linea(filas[0][n:].strip())}</h{n}>')
+        else:
+            out.append('<p>' + '<br>'.join(linea(f) for f in filas) + '</p>')
+    return '\n'.join(out)
+
+
+def wp_clave(dominio):
+    r = subprocess.run(['security', 'find-generic-password', '-s', 'portal-studio-wp', '-a', dominio, '-w'], capture_output=True, text=True)
+    return json.loads(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def trabajo_wordpress(b, e):
+    p = b.doc('studio_piezas', e['pieza'])
+    if not p:
+        raise RuntimeError('La pieza ya no existe')
+    if p.get('estado') not in ('aprobada', 'programada'):
+        raise RuntimeError('Solo se suben artículos aprobados')
+    d = wp_dominio(e.get('dominio'))
+    clave = wp_clave(d)
+    if not clave:
+        raise RuntimeError(f'Esta Mac no tiene la clave de WordPress de {d}: guárdala con «puente.py wordpress {d}»')
+    s = p.get('seo') or {}
+    cuerpo = (s.get('cuerpo') or '') + (('\n\n## Preguntas frecuentes\n\n' + '\n\n'.join(f"**{f.get('p')}**\n\n{f.get('r')}" for f in s['faq'])) if s.get('faq') else '')
+    post = {'title': s.get('titulo') or p.get('tema') or 'Sin título', 'content': md_html(cuerpo), 'excerpt': s.get('meta') or '', 'status': 'draft'}
+    if s.get('slug'):
+        post['slug'] = s['slug'].strip('/').split('/')[-1]
+    auth = base64.b64encode(f"{clave['usuario']}:{clave['clave']}".encode()).decode()
+    base = clave.get('url') or f'https://{d}'
+    wp_id = (p.get('wordpress') or {}).get('id')
+    req = urllib.request.Request(f"{base}/wp-json/wp/v2/posts" + (f'/{wp_id}' if wp_id else ''), data=json.dumps(post).encode(), method='POST',
+                                 headers={'Authorization': 'Basic ' + auth, 'Content-Type': 'application/json', 'User-Agent': 'PuenteStudio'})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as x:
+        raise RuntimeError(f'WordPress respondió {x.code}: {x.read().decode()[:200]}')
+    p = b.doc('studio_piezas', e['pieza']) or p
+    p['wordpress'] = {'id': res.get('id'), 'editar': f"{base}/wp-admin/post.php?post={res.get('id')}&action=edit", 'cuando': ahora(), 'estado': res.get('status')}
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'Quedó como borrador en WordPress: revísalo y publícalo ahí', 'sistema': True}]
+    b.guardar('studio_piezas', p)
+    return 'borrador en WordPress'
+
+
+def guardar_wordpress(dominio):
+    d = wp_dominio(dominio or input('Dominio del sitio (ej. clinica.com): '))
+    print(f'Clave de WordPress para {d}. En WordPress › Usuarios › Perfil › «Contraseñas de aplicación», crea una llamada «Spark Studio».')
+    usuario = input('Usuario de WordPress: ').strip()
+    clave = getpass.getpass('Contraseña de aplicación (no se muestra): ').strip()
+    url = input(f'Dirección del sitio [https://{d}]: ').strip().rstrip('/') or f'https://{d}'
+    auth = base64.b64encode(f'{usuario}:{clave}'.encode()).decode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url + '/wp-json/wp/v2/users/me', headers={'Authorization': 'Basic ' + auth, 'User-Agent': 'PuenteStudio'}), timeout=30) as r:
+            yo = json.loads(r.read())
+    except Exception as x:
+        raise SystemExit(f'WordPress no aceptó la clave ({x}). No se guardó nada.')
+    subprocess.run(['security', 'add-generic-password', '-U', '-s', 'portal-studio-wp', '-a', d, '-w', json.dumps({'usuario': usuario, 'clave': clave, 'url': url})], check=True, capture_output=True)
+    c = config()
+    c['wp'] = {**(c.get('wp') or {}), d: url}
+    json.dump(c, open(CONFIG, 'w'))
+    print(f'Listo: clave guardada en el Llavero para {d} (usuario {yo.get("name")}). Studio ya puede subir blogs como borrador.')
+
+
+TRABAJOS = {'metricool': trabajo_metricool, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
 
 
 CONECTORES = {'lista': [], 'cuando': 0}
@@ -1293,14 +1425,15 @@ def leer_conectores():
 def latido(b, estado='activo'):
     c = config()
     b.guardar('studio_encargos', {'id': ID_LATIDO, 'tipo': 'latido', 'cuando': ahora(), 'estado': estado, 'maquina': MAQUINA, 'version': VERSION,
-                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores()})
+                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores(), 'wp': sorted((c.get('wp') or {}).keys())})
 
 
 # 2.0 · Studio muestra en qué paso va cada encargo (tarjeta de progreso).
 PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las láminas con la marca…', 'copy': 'Claude escribe el copy…', 'parrilla': 'Claude arma la parrilla del mes…',
                 'ideas': 'Claude piensa ideas con la ficha del cliente…', 'seo': 'Claude investiga en Semrush y escribe…', 'seo_plan': 'Claude busca palabras en Semrush…',
                 'video_editar': 'Claude revisa y edita el video…', 'video_animar': 'Claude anima con la marca…', 'guion': 'Claude escribe el guion…',
-                'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…'}
+                'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…',
+                'metricool': 'Creando el borrador en Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…'}
 
 
 def paso(b, e, texto):
@@ -1340,7 +1473,10 @@ def revisar(b):
     otros = [l for l in b.docs('studio_encargos', **{'datos->>tipo': 'eq.latido'}) if l.get('id') != ID_LATIDO and l.get('estado') == 'activo' and segundos_desde(l.get('cuando')) < 360]
     for e in sorted(pend, key=lambda x: x.get('creado') or ''):
         if e.get('tipo') not in TRABAJOS or not me_toca(e, para, otros):
-            continue
+            if not (e.get('tipo') == 'wordpress' and wp_dominio(e.get('dominio')) in (config().get('wp') or {})):
+                continue
+        if e.get('tipo') == 'wordpress' and wp_dominio(e.get('dominio')) not in (config().get('wp') or {}) and any(wp_dominio(e.get('dominio')) in (l.get('wp') or []) for l in otros):
+            continue  # la clave de ese sitio está en otra Mac: que lo suba ella
         e = b.doc('studio_encargos', e['id']) or {}  # la lista pudo envejecer mientras hacía otro trabajo largo
         if e.get('estado') != 'pendiente':
             continue
@@ -1387,6 +1523,8 @@ def configurar():
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == 'token':
         return guardar_token()
+    if len(sys.argv) > 1 and sys.argv[1] == 'wordpress':
+        return guardar_wordpress(sys.argv[2] if len(sys.argv) > 2 else '')
     if len(sys.argv) > 1 and sys.argv[1] == 'configurar':
         return configurar()
     b = Base()

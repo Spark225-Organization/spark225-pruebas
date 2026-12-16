@@ -34,7 +34,7 @@ export function kitFicha(m) {
 // Pestañas de la ficha. Las de los bloques C y E se muestran como próximas.
 export const PESTANAS = [
   { id: 'resumen', t: 'Resumen' }, { id: 'identidad', t: 'Identidad' }, { id: 'feeling', t: 'Feeling de marca' }, { id: 'plan', t: 'Plan de marca' },
-  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario' }, { id: 'seo', t: 'SEO' },
+  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario' }, { id: 'seo', t: 'SEO' }, { id: 'sitio', t: 'Sitio y reportes' },
 ];
 
 const campo = (obj, k, etq, ph, cambiar, filas = 3) => html`<label class="ob-campo"><span>${etq}</span>
@@ -435,6 +435,7 @@ export function ResumenCliente({ m, db, area, formatos }) {
     ${av.length > 0 && html`<section class="pt-panel"><h2 class="pt-h">Avance por cuota</h2>
       ${av.map((x, i) => html`<div key=${i} class="fr-cuota"><span>${x.plan} ${fT(x.c.formato).toLowerCase()}${x.c.red !== 'Cualquiera' ? ' · ' + x.c.red : ''}</span>
         <span class="fi-barra"><i class="cre" style=${`width:${x.plan ? Math.min(100, Math.round((x.creadas / x.plan) * 100)) : 0}%`}></i><i class="lis" style=${`width:${x.plan ? Math.min(100, Math.round((x.listas / x.plan) * 100)) : 0}%`}></i></span><em>${x.listas}/${x.plan}</em></div>`)}</section>`}
+    ${(m.web?.looker || []).some((l) => l.url) && html`<section class="pt-panel"><h2 class="pt-h">Tableros</h2><div class="fr-claves">${m.web.looker.filter((l) => l.url).map((l) => html`<a key=${l.url} class="btn sr-sec" href=${l.url} target="_blank" rel="noopener">${I('grafica')}${l.t || 'Looker Studio'}</a>`)}</div></section>`}
     <section class="pt-panel"><h2 class="pt-h">Próximos 14 días <span class="num">${siguen.length}</span></h2>
       ${siguen.length ? siguen.slice(0, 8).map(fila) : html`<p class="pt-vacio">Nada programado. <a href=${ir('trimestre')}>Repartir el trimestre</a></p>`}
       ${fechas.length > 0 && html`<div class="fr-claves">${fechas.map((x) => html`<span key=${x.fecha + x.t} class="fi-clave">${dia(x.fecha)} · ${x.t}</span>`)}</div>`}</section>

@@ -105,6 +105,14 @@ export function promptVideo(p, m, db, tipo) {
 // Supuesto por verificar: que la plantilla descargada tenga estas mismas columnas y en este orden.
 const COL_REDES = ['Facebook', 'Twitter/X', 'LinkedIn', 'GBP', 'Instagram', 'Pinterest', 'TikTok', 'YouTube', 'Threads', 'Bluesky'];
 const RED_A_COL = { Facebook: 'Facebook', X: 'Twitter/X', LinkedIn: 'LinkedIn', Instagram: 'Instagram', TikTok: 'TikTok', YouTube: 'YouTube' };
+// Enlaces privados firmados por 7 días de la última versión: Metricool los descarga (CSV o borrador directo).
+async function mediosDe(p, db) {
+  const v = ultimaVersion(p);
+  const recs = (v?.recursos || []).map((id) => recursoDe(db, id)).filter((r) => r?.archivo);
+  const pdf = recs.find((r) => (r.archivo.mime || '').includes('pdf'));
+  const usar = pdf && p.red === 'LinkedIn' ? [pdf] : recs.filter((r) => !(r.archivo.mime || '').includes('pdf')).slice(0, 10);
+  return nube.activa ? (await Promise.all(usar.map((r) => enlaceArchivoStudio(r.archivo.ruta, null, 7 * 86400).catch(() => '')))).filter(Boolean) : [];
+}
 async function csvMetricool(piezas, db) {
   const cab = ['Text', 'Date', 'Time', 'Draft', ...COL_REDES, ...Array.from({ length: 10 }, (_, i) => `Picture Url ${i + 1}`), 'Document title', 'Brand name'];
   const esc = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -288,6 +296,22 @@ export function PiezaVista({ id, ctx }) {
   const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
   const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = `#/studio/${areaPieza}/${p.marca}/calendario`; toast('Pieza borrada'); };
   const aprueba = puedeAprobar(m, yo);
+  // Fase 4: el aprobador manda la pieza aprobada a Metricool o el blog a WordPress, siempre como BORRADOR (nada se publica solo).
+  const encMc = encargoDe(db, (e) => e.pieza === p.id && e.tipo === 'metricool');
+  const encWp = encargoDe(db, (e) => e.pieza === p.id && e.tipo === 'wordpress');
+  const faltaMedico = m.medico && !p.medicoOk;
+  const aMetricool = async () => {
+    if (faltaMedico) return toast('Falta el visto bueno del médico');
+    if (!p.fecha) return toast('Ponle fecha a la pieza primero');
+    const medios = await mediosDe(p, db);
+    guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: m.id, medios, estado: 'pendiente' }, yo);
+    toast(puenteActivo(db) ? 'Mandando a Metricool como borrador…' : 'En fila: el puente está apagado');
+  };
+  const aWordpress = () => {
+    if (faltaMedico) return toast('Falta el visto bueno del médico');
+    guardarStudio('studio_encargos', { tipo: 'wordpress', pieza: p.id, marca: m.id, dominio: m.investigacion?.dominio || '', estado: 'pendiente' }, yo);
+    toast(puenteActivo(db) ? 'Subiendo a WordPress como borrador…' : 'En fila: el puente está apagado');
+  };
   const enc = encargoDe(db, (e) => e.pieza === p.id && e.tipo !== 'parrilla');
   const esVideo = !!formato(p.formato).video;
   const seo = esSeo(p.formato);
@@ -398,10 +422,15 @@ export function PiezaVista({ id, ctx }) {
           ${['idea', 'produccion', 'cambios'].includes(p.estado) && html`<button class="btn prim" onClick=${aRevision}>${I('enviar')}Mandar a revisión</button>`}
           ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" onClick=${pedirCambios}>Pedir cambios</button>`}
           ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
+          ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a Metricool (borrador)'}</button>`}
+          ${p.estado === 'aprobada' && aprueba && p.formato === 'blog' && m.web?.plataforma === 'wordpress' && !enCurso(encWp) && html`<button class="btn" onClick=${aWordpress} title="Se sube como borrador; se publica desde WordPress.">${I('subir')}${p.wordpress ? 'Subir otra vez a WordPress' : 'Subir a WordPress (borrador)'}</button>`}
+          ${p.metricool?.url && html`<a class="btn sr-sec" href=${p.metricool.url} target="_blank" rel="noopener">${I('externo')}Ver en Metricool</a>`}
+          ${p.wordpress?.editar && html`<a class="btn sr-sec" href=${p.wordpress.editar} target="_blank" rel="noopener">${I('externo')}Abrir borrador en WordPress</a>`}
           ${p.estado === 'aprobada' && html`<button class="btn prim" onClick=${() => cambiar({ estado: 'programada', ...comentar('La marcó programada en Metricool', { sistema: true }) })}>${I('calendario')}Ya está en Metricool</button>
             <button class="btn sr-sec" onClick=${() => cambiar({ estado: 'revision' })}>Regresar a revisión</button>`}
           ${p.estado === 'programada' && html`<button class="btn sr-sec" onClick=${() => cambiar({ estado: 'aprobada' })}>Quitar de programada</button>`}
         </div>
+        <${EstadoEncargo} e=${encMc} db=${db} /><${EstadoEncargo} e=${encWp} db=${db} />
         <div class="sr-coments">
           ${(p.comentarios || []).map((c, i) => html`<div key=${i} class=${'sr-com' + (c.sistema ? ' sis' : '') + (c.cambios ? ' cambios' : '')}>
             ${!c.sistema && html`<${Avatar} p=${db.personas.find((x) => x.id === c.quien)} />`}

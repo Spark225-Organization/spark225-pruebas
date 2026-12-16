@@ -15,6 +15,7 @@ import { ClienteHub, CrearPieza } from './studio-crear.js?v=202612111700';
 import { ProgresoEncargos } from './studio-encargos.js?v=202612111700';
 import { ChatStudio } from './studio-chat.js?v=202612111700';
 import { Conexiones } from './studio-conexiones.js?v=202612111700';
+import { SitioCliente } from './studio-sitio.js?v=202612111700';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
@@ -356,6 +357,7 @@ function EditorMarca({ id, pest, ctx }) {
     ${pest === 'resumen' && html`<${ResumenCliente} m=${m} db=${db} formatos=${FORMATOS} area=${(f) => areaDePieza({ formato: f })} />`}
     ${pest === 'calendario' && html`<${CalendarioCliente} m=${m} db=${db} formatos=${FORMATOS} area=${(f) => areaDePieza({ formato: f })} />`}
     ${pest === 'seo' && html`<${SeoCliente} m=${m} yo=${yo} db=${db} toast=${toast} activo=${puenteActivo(db)} />`}
+    ${pest === 'sitio' && html`<${SitioCliente} m=${m} yo=${yo} db=${db} toast=${toast} />`}
     ${pest === 'identidad' && html`<div class="st-editor">
       <section class="pt-panel">
         <h2 class="pt-h">Identidad</h2>

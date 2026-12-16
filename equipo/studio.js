@@ -8,7 +8,7 @@ import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurs
 import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
 import { Parrilla, PiezaVista, PorAprobar, porAprobarDe, FORMATOS } from './studio-redes.js?v=202612111700';
 import { esSeo } from './studio-seo.js?v=202612111700';
-import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta, PlanTrimestral, CalendarioCliente, SeoCliente } from './studio-ficha.js?v=202612111700';
+import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta, PlanTrimestral, CalendarioCliente, SeoCliente, ResumenCliente } from './studio-ficha.js?v=202612111700';
 import { puenteActivo } from './studio-redes.js?v=202612111700';
 import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
 
@@ -180,7 +180,7 @@ export function Studio({ ruta, ctx }) {
   const sec = partes[2] || 'inicio';
   const id = decodeURIComponent(partes[3] || '');
   if (sec === 'marcas') return html`<${Marcas} ctx=${ctx} />`;
-  if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} pest=${partes[4] || 'identidad'} ctx=${ctx} />`;
+  if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} pest=${partes[4] || 'resumen'} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
   // Bloque A (16 dic): cada área primero pide el cliente (#/studio/redes) y luego trabaja solo con él (#/studio/redes/<marca>).
   if (AREAS[sec] && !id) return html`<${Centro} key=${sec} area=${sec} ctx=${ctx} />`;
@@ -291,7 +291,7 @@ function NuevaMarca({ ctx }) {
     const n = (nombre || cli?.nombre || '').trim();
     if (!n) return toast('Elige el cliente o escribe el nombre de la marca');
     const m = guardarMarca({ nombre: n, cliente: cli?.id || null, logos: [], colores: cli?.color ? [{ nombre: 'Principal', hex: cli.color.toUpperCase() }] : [], tipos: {}, perfiles: [], medico: false }, yo);
-    location.hash = '#/studio/marca/' + m.id;
+    location.hash = '#/studio/marca/' + m.id + '/identidad';
   };
   return html`<${Cabecera} titulo="Nueva marca" />
     <section class="pt-panel st-form">
@@ -364,7 +364,7 @@ function EditorMarca({ id, pest, ctx }) {
       <button class="btn prim" onClick=${copiarKit}>${I('cadena')}Copiar kit para IA</button><//>
     <div class="segmentado fi-pest" role="tablist" aria-label="Ficha del cliente">${PESTANAS.map((t) => t.proximo
       ? html`<button key=${t.id} disabled title="Próximo bloque">${t.t}</button>`
-      : html`<button key=${t.id} role="tab" aria-pressed=${pest === t.id} onClick=${() => { location.hash = `#/studio/marca/${m.id}${t.id === 'identidad' ? '' : '/' + t.id}`; }}>${t.t}</button>`)}</div>
+      : html`<button key=${t.id} role="tab" aria-pressed=${pest === t.id} onClick=${() => { location.hash = `#/studio/marca/${m.id}${t.id === 'resumen' ? '' : '/' + t.id}`; }}>${t.t}</button>`)}</div>
     ${llenar && html`<${LlenarClaude} m=${m} yo=${yo} toast=${toast} activo=${puenteActivo(db)} cerrar=${() => setLlenar(false)} />`}
     ${fichaEnCurso && html`<p class="sr-encargo"><i></i>${encFicha.estado === 'trabajando' ? 'Claude está armando la ficha… (2 a 5 minutos)' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`}
     ${encFicha?.estado === 'error' && html`<p class="sr-encargo error">Claude no pudo: ${encFicha.error}</p>`}
@@ -372,6 +372,7 @@ function EditorMarca({ id, pest, ctx }) {
     ${pest === 'feeling' && html`<${FeelingMarca} m=${m} yo=${yo} />`}
     ${pest === 'plan' && html`<${PlanMarca} m=${m} yo=${yo} />`}
     ${pest === 'trimestre' && html`<${PlanTrimestral} m=${m} yo=${yo} db=${db} formatos=${FORMATOS} redes=${[...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])]} area=${(f) => areaDePieza({ formato: f })} activo=${puenteActivo(db)} toast=${toast} />`}
+    ${pest === 'resumen' && html`<${ResumenCliente} m=${m} db=${db} formatos=${FORMATOS} area=${(f) => areaDePieza({ formato: f })} />`}
     ${pest === 'calendario' && html`<${CalendarioCliente} m=${m} db=${db} formatos=${FORMATOS} area=${(f) => areaDePieza({ formato: f })} />`}
     ${pest === 'seo' && html`<${SeoCliente} m=${m} yo=${yo} db=${db} toast=${toast} activo=${puenteActivo(db)} />`}
     ${pest === 'identidad' && html`<div class="st-editor">

@@ -33,7 +33,7 @@ export function kitFicha(m) {
 
 // Pestañas de la ficha. Las de los bloques C y E se muestran como próximas.
 export const PESTANAS = [
-  { id: 'identidad', t: 'Identidad' }, { id: 'feeling', t: 'Feeling de marca' }, { id: 'plan', t: 'Plan de marca' },
+  { id: 'resumen', t: 'Resumen' }, { id: 'identidad', t: 'Identidad' }, { id: 'feeling', t: 'Feeling de marca' }, { id: 'plan', t: 'Plan de marca' },
   { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario' }, { id: 'seo', t: 'SEO' },
 ];
 
@@ -372,5 +372,81 @@ export function SeoCliente({ m, yo, db, toast, activo }) {
     <section class="pt-panel"><h2 class="pt-h">Artículos y landings <span class="num">${blogs.length}</span></h2>
       ${blogs.length ? blogs.map((p) => html`<a key=${p.id} class="sr-fila" href=${'#/studio/pieza/' + p.id}><b>${p.fecha || 'Sin fecha'}</b><span>${p.tema || 'Sin tema'}</span><span class="in-chip">${p.keyword || p.formato}</span></a>`)
         : html`<p class="pt-vacio">Sin artículos todavía.</p>`}</section>
+  </div>`;
+}
+
+// ---------- Bloque F · Tablero del cliente (pestaña Resumen) ----------
+// Una vista para saber cómo va el cliente: trimestre, qué sigue, qué espera revisión, qué falta en la ficha, SEO y estudios.
+const ESTADO_T = { idea: 'Idea', produccion: 'En producción', revision: 'En revisión', cambios: 'Cambios', aprobada: 'Aprobada', programada: 'Programada' };
+export function completitudFicha(m) {
+  const f = m.feeling || {}; const p = m.plan || {};
+  const pil = (p.pilares || []).filter((x) => x.nombre);
+  const suma = pil.reduce((s, x) => s + (Number(x.pct) || 0), 0);
+  const tri = (m.trimestres || {})[triDe()];
+  return [
+    ['Logo', (m.logos || []).length > 0, 'identidad'],
+    ['Colores', (m.colores || []).length > 0, 'identidad'],
+    ['Perfiles de redes', (m.perfiles || []).length > 0, 'identidad'],
+    ['Tono de voz', !!m.tono, 'feeling'],
+    ['Personalidad y arquetipo', !!(f.personalidad && f.arquetipo), 'feeling'],
+    ['Palabras sí / no', !!(f.si && f.no), 'feeling'],
+    ['Propuesta de valor', !!p.propuesta, 'plan'],
+    ['Públicos', !!m.publicos, 'plan'],
+    ['Pilares al 100 %', pil.length > 0 && suma === 100, 'plan'],
+    ['Sitio web', !!m.investigacion?.dominio, 'plan'],
+    ['Plan del trimestre', !!tri?.cuotas?.length, 'trimestre'],
+    ['Palabras SEO', !!(m.seo?.keywords || []).length, 'seo'],
+  ];
+}
+
+export function ResumenCliente({ m, db, area, formatos }) {
+  const t = triDe();
+  const av = avanceTri(db, m, t);
+  const plan = av.reduce((s, x) => s + x.plan, 0);
+  const cre = av.reduce((s, x) => s + Math.min(x.creadas, x.plan), 0);
+  const lis = av.reduce((s, x) => s + Math.min(x.listas, x.plan), 0);
+  const piezas = (db.studio_piezas || []).filter((p) => p.marca === m.id);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const en14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+  const siguen = piezas.filter((p) => p.fecha && p.fecha >= hoy && p.fecha <= en14).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
+  const revisar = piezas.filter((p) => p.estado === 'revision' || p.estado === 'cambios');
+  const atrasadas = piezas.filter((p) => p.fecha && p.fecha < hoy && !['aprobada', 'programada'].includes(p.estado));
+  const sinFecha = piezas.filter((p) => !p.fecha).length;
+  const ficha = completitudFicha(m);
+  const listos = ficha.filter((x) => x[1]).length;
+  const kws = m.seo?.keywords || [];
+  const kwCon = kws.filter((k) => k.pieza && piezas.some((p) => p.id === k.pieza)).length;
+  const estudios = (db.studio_estudios || []).filter((e) => e.marca === m.id).sort((a, b) => (b.creado || '').localeCompare(a.creado || '')).slice(0, 3);
+  const tri = (m.trimestres || {})[t] || {};
+  const fechas = (tri.fechas || []).filter((x) => x.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3);
+  const fT = (id) => formatos.find((f) => f.id === id)?.t || id;
+  const dia = (f) => new Date(f + 'T12:00').toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+  const ir = (p) => '#/studio/marca/' + m.id + '/' + p;
+  const fila = (p) => html`<a key=${p.id} class="fr-fila" href=${'#/studio/pieza/' + p.id}><span class=${'fr-pt fi-a-' + area(p.formato)}></span><b>${p.fecha ? dia(p.fecha) : 'Sin fecha'}</b><span class="fr-tema">${p.tema || 'Sin tema'}</span><small>${p.red} · ${fT(p.formato)}</small><em data-e=${p.estado}>${ESTADO_T[p.estado] || p.estado}</em></a>`;
+  return html`<div class="fr-tablero">
+    <div class="fr-kpis">
+      <a class="fr-kpi" href=${ir('trimestre')}><small>${triTxt(t)}</small><b>${plan ? Math.round((lis / plan) * 100) + ' %' : '—'}</b>
+        ${plan ? html`<span class="fi-barra"><i class="cre" style=${`width:${Math.round((cre / plan) * 100)}%`}></i><i class="lis" style=${`width:${Math.round((lis / plan) * 100)}%`}></i></span><em>${lis} de ${plan} aprobadas · ${cre} creadas</em>` : html`<em>Sin plan del trimestre</em>`}</a>
+      <a class="fr-kpi" href=${'#/studio/redes/' + m.id}><small>Por revisar</small><b class=${revisar.length ? 'fr-ojo' : ''}>${revisar.length}</b><em>${revisar.filter((p) => p.estado === 'cambios').length} con cambios pedidos</em></a>
+      <a class="fr-kpi" href=${ir('calendario')}><small>Atrasadas</small><b class=${atrasadas.length ? 'fr-mal' : ''}>${atrasadas.length}</b><em>fecha pasada sin aprobar${sinFecha ? ` · ${sinFecha} sin fecha` : ''}</em></a>
+      <a class="fr-kpi" href=${ir(ficha.find((x) => !x[1])?.[2] || 'identidad')}><small>Ficha completa</small><b>${listos}/${ficha.length}</b>
+        <span class="fi-barra"><i class="lis" style=${`width:${Math.round((listos / ficha.length) * 100)}%`}></i></span><em>${listos === ficha.length ? 'todo listo' : 'falta ' + ficha.filter((x) => !x[1]).slice(0, 2).map((x) => x[0].toLowerCase()).join(', ')}</em></a>
+    </div>
+    ${av.length > 0 && html`<section class="pt-panel"><h2 class="pt-h">Avance por cuota</h2>
+      ${av.map((x, i) => html`<div key=${i} class="fr-cuota"><span>${x.plan} ${fT(x.c.formato).toLowerCase()}${x.c.red !== 'Cualquiera' ? ' · ' + x.c.red : ''}</span>
+        <span class="fi-barra"><i class="cre" style=${`width:${x.plan ? Math.min(100, Math.round((x.creadas / x.plan) * 100)) : 0}%`}></i><i class="lis" style=${`width:${x.plan ? Math.min(100, Math.round((x.listas / x.plan) * 100)) : 0}%`}></i></span><em>${x.listas}/${x.plan}</em></div>`)}</section>`}
+    <section class="pt-panel"><h2 class="pt-h">Próximos 14 días <span class="num">${siguen.length}</span></h2>
+      ${siguen.length ? siguen.slice(0, 8).map(fila) : html`<p class="pt-vacio">Nada programado. <a href=${ir('trimestre')}>Repartir el trimestre</a></p>`}
+      ${fechas.length > 0 && html`<div class="fr-claves">${fechas.map((x) => html`<span key=${x.fecha + x.t} class="fi-clave">${dia(x.fecha)} · ${x.t}</span>`)}</div>`}</section>
+    ${(revisar.length > 0 || atrasadas.length > 0) && html`<section class="pt-panel"><h2 class="pt-h">Necesita atención</h2>
+      ${[...revisar, ...atrasadas.filter((p) => !revisar.includes(p))].slice(0, 8).map(fila)}</section>`}
+    <section class="pt-panel"><h2 class="pt-h">SEO <a class="st-h-acc" href=${ir('seo')}>Ver</a></h2>
+      ${kws.length ? html`<div class="fr-seo"><div><b>${kws.length}</b><small>palabras objetivo</small></div><div><b>${kwCon}</b><small>con artículo</small></div><div><b>${kws.length - kwCon}</b><small>sin contenido</small></div></div>
+        ${kws.filter((k) => !k.pieza).sort((a, b) => (b.vol || 0) - (a.vol || 0)).slice(0, 3).map((k) => html`<p key=${k.kw} class="st-meta">Oportunidad: <b>${k.kw}</b>${k.vol ? ` · ${k.vol} búsquedas` : ''}</p>`)}`
+        : html`<p class="pt-vacio">Sin palabras objetivo. <a href=${ir('seo')}>Buscarlas con Semrush</a></p>`}</section>
+    <section class="pt-panel"><h2 class="pt-h">Investigación <a class="st-h-acc" href=${'#/studio/investigacion/' + m.id}>Ver</a></h2>
+      ${estudios.length ? estudios.map((e) => html`<a key=${e.id} class="fr-fila" href=${'#/studio/estudio/' + e.id}><b>${new Date(e.creado).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</b><span class="fr-tema">${e.titulo}</span><em data-e=${e.estado}>${e.estado === 'en_curso' ? 'En curso' : e.estado === 'revisado' ? 'Revisado' : e.estado === 'error' ? 'Error' : 'Borrador'}</em></a>`)
+        : html`<p class="pt-vacio">Sin estudios. <a href=${'#/studio/investigacion/' + m.id}>Pedir uno</a></p>`}</section>
+    ${(tri.metas || []).length > 0 && html`<section class="pt-panel"><h2 class="pt-h">Metas del trimestre</h2>${tri.metas.map((x, i) => html`<p key=${i} class="fr-meta"><span>${x.t}</span><b>${x.meta}</b></p>`)}</section>`}
   </div>`;
 }

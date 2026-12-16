@@ -356,3 +356,16 @@
 .st-cli-num span { display: flex; flex-direction: column; font-size: 11.5px; color: var(--tinta-3); }
 .st-cli-num b { font: 600 18px Sora, sans-serif; color: var(--tinta-3); }
 .st-cli-num .hay b { color: var(--tinta); }
+
+/* ---------- Bloque B · ficha del cliente ---------- */
+.fi-pest { margin-bottom: 16px; flex-wrap: wrap; }
+.fi-pest button:disabled { opacity: .45; cursor: default; }
+.fi-pilares { display: flex; flex-direction: column; gap: 8px; }
+.fi-pilar { display: grid; grid-template-columns: 1fr 2fr 80px 32px; gap: 8px; align-items: center; }
+.fi-pilar-cab span { font-size: 11.5px; color: var(--tinta-3); }
+.num.fi-mal { background: #FBE1D0; color: #9A4310; }
+.fi-propuesta { border-color: color-mix(in srgb, var(--chispa) 50%, transparent); }
+.fi-propuesta .pt-h .i { color: var(--chispa); }
+.fi-propuesta p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.fi-prop-lista { margin: 0 0 10px; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
+@media (max-width: 700px) { .fi-pilar { grid-template-columns: 1fr 70px 32px; } .fi-pilar input:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }

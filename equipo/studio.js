@@ -8,6 +8,8 @@ import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurs
 import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
 import { Parrilla, PiezaVista, PorAprobar, porAprobarDe, FORMATOS } from './studio-redes.js?v=202612111700';
 import { esSeo } from './studio-seo.js?v=202612111700';
+import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta } from './studio-ficha.js?v=202612111700';
+import { puenteActivo } from './studio-redes.js?v=202612111700';
 import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
@@ -154,6 +156,8 @@ export function kitMarca(m, db) {
   if (m.reglas) l.push('REGLAS: ' + m.reglas);
   if (m.medico) l.push('CONTENIDO MÉDICO: cumplir COFEPRIS; nada se publica sin el visto bueno del médico.');
   if ((m.logos || []).length) l.push('LOGOS: se adjuntan aparte; no redibujarlos ni cambiarles el color.');
+  const ficha = kitFicha(m); // bloque B: feeling y plan de marca
+  if (ficha) l.push(ficha);
   return l.join('\n');
 }
 
@@ -176,7 +180,7 @@ export function Studio({ ruta, ctx }) {
   const sec = partes[2] || 'inicio';
   const id = decodeURIComponent(partes[3] || '');
   if (sec === 'marcas') return html`<${Marcas} ctx=${ctx} />`;
-  if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} ctx=${ctx} />`;
+  if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} pest=${partes[4] || 'identidad'} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
   // Bloque A (16 dic): cada área primero pide el cliente (#/studio/redes) y luego trabaja solo con él (#/studio/redes/<marca>).
   if (AREAS[sec] && !id) return html`<${Centro} key=${sec} area=${sec} ctx=${ctx} />`;
@@ -303,11 +307,12 @@ function NuevaMarca({ ctx }) {
 
 export const REDES = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Blog', 'Newsletter', 'Sitio web', 'WhatsApp', 'Otra'];
 
-function EditorMarca({ id, ctx }) {
+function EditorMarca({ id, pest, ctx }) {
   const { db, yo, toast } = ctx;
   const m = (db.studio_marcas || []).find((x) => x.id === id);
   const subir = useRef(null);
   const [kitVisto, setKitVisto] = useState(false);
+  const [llenar, setLlenar] = useState(false);
   useEffect(() => { if (m) guardarPrefs(yo, { studioMarca: m.id }); }, [id]);
   if (!m) return html`<${Cabecera} titulo="Marca" /><section class="pt-panel"><p class="pt-vacio">Esta marca ya no existe.</p><a class="btn" href="#/studio/marcas">Ver marcas</a></section>`;
   const cambiar = (c) => guardarMarca({ ...m, ...c }, yo);
@@ -346,6 +351,8 @@ function EditorMarca({ id, ctx }) {
   const copiarKit = async () => {
     try { await navigator.clipboard.writeText(kitMarca(m, db)); toast('Kit copiado'); } catch (_) { setKitVisto(true); toast('Selecciona y copia el texto'); }
   };
+  const encFicha = (db.studio_encargos || []).filter((e) => e.tipo === 'ficha' && e.marca === m.id).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))[0];
+  const fichaEnCurso = encFicha && (encFicha.estado === 'pendiente' || encFicha.estado === 'trabajando');
   const puedeBorrar = esAdmin(yo) || m.por === yo;
   const borrar = () => {
     if (!confirm(`¿Borrar la marca «${m.nombre}»? Sus recursos se quedan en la Biblioteca.`)) return;
@@ -353,8 +360,18 @@ function EditorMarca({ id, ctx }) {
   };
   return html`<${Cabecera} titulo=${m.nombre} sub=${db.clientes.find((c) => c.id === m.cliente)?.nombre || 'Marca'}>
       <a class="btn" href="#/studio/biblioteca" onClick=${() => guardarPrefs(yo, { studioMarca: m.id })}>${I('archivo')}Biblioteca</a>
+      <button class="btn" disabled=${fichaEnCurso} onClick=${() => setLlenar(!llenar)}>${I('chat')}Llenar con Claude</button>
       <button class="btn prim" onClick=${copiarKit}>${I('cadena')}Copiar kit para IA</button><//>
-    <div class="st-editor">
+    <div class="segmentado fi-pest" role="tablist" aria-label="Ficha del cliente">${PESTANAS.map((t) => t.proximo
+      ? html`<button key=${t.id} disabled title="Próximo bloque">${t.t}</button>`
+      : html`<button key=${t.id} role="tab" aria-pressed=${pest === t.id} onClick=${() => { location.hash = `#/studio/marca/${m.id}${t.id === 'identidad' ? '' : '/' + t.id}`; }}>${t.t}</button>`)}</div>
+    ${llenar && html`<${LlenarClaude} m=${m} yo=${yo} toast=${toast} activo=${puenteActivo(db)} cerrar=${() => setLlenar(false)} />`}
+    ${fichaEnCurso && html`<p class="sr-encargo"><i></i>${encFicha.estado === 'trabajando' ? 'Claude está armando la ficha… (2 a 5 minutos)' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`}
+    ${encFicha?.estado === 'error' && html`<p class="sr-encargo error">Claude no pudo: ${encFicha.error}</p>`}
+    <${Propuesta} m=${m} yo=${yo} toast=${toast} />
+    ${pest === 'feeling' && html`<${FeelingMarca} m=${m} yo=${yo} />`}
+    ${pest === 'plan' && html`<${PlanMarca} m=${m} yo=${yo} />`}
+    ${pest === 'identidad' && html`<div class="st-editor">
       <section class="pt-panel">
         <h2 class="pt-h">Identidad</h2>
         <div class="st-campos">
@@ -403,15 +420,6 @@ function EditorMarca({ id, ctx }) {
       </section>
 
       <section class="pt-panel st-ancho">
-        <h2 class="pt-h">Voz</h2>
-        <div class="st-campos tres">
-          <label class="ob-campo"><span>Tono</span><textarea class="control" rows="4" value=${m.tono || ''} onChange=${(e) => cambiar({ tono: e.target.value })}></textarea></label>
-          <label class="ob-campo"><span>Públicos</span><textarea class="control" rows="4" value=${m.publicos || ''} onChange=${(e) => cambiar({ publicos: e.target.value })}></textarea></label>
-          <label class="ob-campo"><span>Reglas y palabras prohibidas</span><textarea class="control" rows="4" value=${m.reglas || ''} onChange=${(e) => cambiar({ reglas: e.target.value })}></textarea></label>
-        </div>
-      </section>
-
-      <section class="pt-panel st-ancho">
         <h2 class="pt-h">Perfiles <span class="num">${perfiles.length}</span><button class="st-h-acc" onClick=${() => cambiar({ perfiles: [...perfiles, { id: nuevoIdStudio('pf'), red: 'LinkedIn', usuario: '', publico: '', frecuencia: '' }] })}>${I('mas')}Perfil</button></h2>
         ${perfiles.length ? html`<div class="st-perfiles">
           <div class="st-perfil st-perfil-cab"><span>Red</span><span>Usuario o enlace</span><span>Público</span><span>Frecuencia</span><span></span></div>
@@ -428,7 +436,7 @@ function EditorMarca({ id, ctx }) {
         <h2 class="pt-h">Kit para IA<button class="st-h-acc" onClick=${() => setKitVisto(!kitVisto)}>${kitVisto ? 'Ocultar' : 'Ver'}</button></h2>
         ${kitVisto ? html`<pre class="st-kit">${kitMarca(m, db)}</pre>` : html`<p class="pt-vacio">Va con cada prompt de Claude, ChatGPT, Gemini o HeyGen.</p>`}
       </section>
-    </div>
+    </div>`}
     ${puedeBorrar && html`<p class="st-pie"><button class="btn peligro" onClick=${borrar}>${I('papelera')}Borrar marca</button></p>`}`;
 }
 

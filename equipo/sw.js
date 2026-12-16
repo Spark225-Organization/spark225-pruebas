@@ -2,7 +2,7 @@
 // 16 dic: los archivos propios salen al instante de la caché y se revisan en segundo plano (stale-while-revalidate).
 // Cada publicación cambia CACHE: el service worker nuevo baja todo fresco y la página se recarga sola una vez.
 // Fuentes y librerías con versión fija: caché primero.
-const CACHE = 'ssam-equipo-202612170720';
+const CACHE = 'ssam-equipo-202612170730';
 const BASE = ['./', './index.html', './styles.css', './app.js', './actividad.js', './store.js', './datos.js', './ui.js', './mecha.js', './widgets.js', './arrastre.js', './vistas.js', './chat.js', './tour.js', './login.js', './nube.js', './nube-config.js', './google.js', './pipeline.js', './archivero.js', './asistente.js', './bienvenida.js', './instalar.js', './avisos.js', './tablero.js', './rh.js', './perfil.js', './proyectos.js', './bases.js', './vistas-notion.js', './reportes.js', './reportes-datos.js', './ayuda.js', './ayuda-datos.js', './portal.css', './portal-nav.js', './inicio-portal.js', './mi-trabajo.js', './clientes-portal.js', './minuta-revision.js', './mi-desempeno.js', './admin.js', './bloques.js', './actividades-proyecto.js', './proyectos-carpetas.js', './estado-cuenta.js', './studio.js', './studio-redes.js', './studio-seo.js', './studio-investigacion.js', './studio-ficha.js', './studio-crear.js', './studio-menu.js', './studio-encargos.js', './studio-chat.js', './studio-conexiones.js', './studio-sitio.js', './operacion.js', './medico.js', './studio.css', './icons/iso.png', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -12,7 +12,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(BASE.map((u) => {
     const limpia = new URL(u, self.location.href);
     return fetch(limpia.href + (limpia.search ? '&' : '?') + 'sw=' + CACHE, { cache: 'reload' }).then((r) => { if (!r.ok) throw new Error(u); return c.put(limpia.origin + limpia.pathname, r); });
-  })))).then(() => self.skipWaiting()));
+  }))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

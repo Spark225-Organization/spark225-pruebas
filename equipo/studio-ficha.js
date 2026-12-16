@@ -34,7 +34,7 @@ export function kitFicha(m) {
 // Pestañas de la ficha. Las de los bloques C y E se muestran como próximas.
 export const PESTANAS = [
   { id: 'identidad', t: 'Identidad' }, { id: 'feeling', t: 'Feeling de marca' }, { id: 'plan', t: 'Plan de marca' },
-  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario', proximo: true }, { id: 'seo', t: 'SEO', proximo: true },
+  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario' }, { id: 'seo', t: 'SEO' },
 ];
 
 const campo = (obj, k, etq, ph, cambiar, filas = 3) => html`<label class="ob-campo"><span>${etq}</span>
@@ -286,4 +286,91 @@ function PropuestaTri({ m, yo, prop, formatos, toast }) {
     <div class="sr-acc"><button class="btn prim" disabled=${!sel.size} onClick=${crear}>${I('check')}Crear ${sel.size} en el calendario</button>
       <button class="btn sr-sec" onClick=${() => guardarMarca({ ...m, propuestaTri: null }, yo)}>Descartar</button></div>
   </section>`;
+}
+
+// ---------- Bloque E · Calendario del cliente (todas las áreas) ----------
+const DIAS_C = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const AREA_TXT = { redes: 'Redes', video: 'Video', seo: 'SEO y anuncios' };
+export function CalendarioCliente({ m, db, area, formatos }) {
+  const [mes, setMes] = useState(new Date().toISOString().slice(0, 7));
+  const [ver, setVer] = useState(new Set(['redes', 'video', 'seo']));
+  const [y, mm] = mes.split('-').map(Number);
+  const mover = (d) => { const f = new Date(y, mm - 1 + d, 1); setMes(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`); };
+  const piezas = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes) && ver.has(area(p.formato)));
+  const fechas = Object.values(m.trimestres || {}).flatMap((t) => t.fechas || []).filter((f) => (f.fecha || '').startsWith(mes));
+  const estudios = (db.studio_estudios || []).filter((e) => e.marca === m.id && (e.creado || '').startsWith(mes));
+  const primero = new Date(y, mm - 1, 1); const inicio = new Date(primero); inicio.setDate(1 - ((primero.getDay() + 6) % 7));
+  const fin = new Date(y, mm, 0); const dias = [];
+  for (let d = new Date(inicio); (d <= fin || dias.length % 7) && dias.length < 42; d.setDate(d.getDate() + 1)) dias.push(new Date(d));
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoy = iso(new Date());
+  const cuenta = (a) => (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.fecha || '').startsWith(mes) && area(p.formato) === a).length;
+  const fT = (id) => formatos.find((f) => f.id === id)?.t || id;
+  return html`<div class="fi-cal-barra">
+      <div class="sr-mes"><button class="icon-btn" aria-label="Mes anterior" onClick=${() => mover(-1)}>${I('adelante', 'rot-180')}</button><b>${MESES_L[mm - 1]} ${y}</b><button class="icon-btn" aria-label="Mes siguiente" onClick=${() => mover(1)}>${I('adelante')}</button></div>
+      ${['redes', 'video', 'seo'].map((a) => html`<label key=${a} class=${'fi-filtro fi-a-' + a}><input type="checkbox" checked=${ver.has(a)} onChange=${(e) => { const s = new Set(ver); e.target.checked ? s.add(a) : s.delete(a); setVer(s); }} /><i></i>${AREA_TXT[a]} <b>${cuenta(a)}</b></label>`)}
+      ${estudios.length > 0 && html`<span class="st-meta">${estudios.length} ${estudios.length === 1 ? 'estudio' : 'estudios'} este mes</span>`}
+    </div>
+    <div class="sr-cal">
+      ${DIAS_C.map((d) => html`<span key=${d} class="sr-dia-n">${d}</span>`)}
+      ${dias.map((d) => { const f = iso(d); const fuera = d.getMonth() !== mm - 1;
+        const del = fuera ? [] : piezas.filter((p) => p.fecha === f).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+        const clave = fuera ? [] : fechas.filter((x) => x.fecha === f);
+        return html`<div key=${f} class=${'sr-dia' + (fuera ? ' fuera' : '') + (f === hoy ? ' hoy' : '')}>
+          <span class="sr-num">${d.getDate()}</span>
+          ${clave.map((x, i) => html`<span key=${'c' + i} class="fi-clave">${x.t}</span>`)}
+          ${del.map((p) => html`<a key=${p.id} class=${'sr-chip fi-a-' + area(p.formato)} data-e=${p.estado} href=${'#/studio/pieza/' + p.id} title=${`${p.tema || 'Sin tema'} · ${fT(p.formato)} · ${p.red}`}><span class="sr-red" data-red=${p.red}>${(p.red || '').slice(0, 2)}</span><span>${p.tema || 'Sin tema'}</span></a>`)}
+        </div>`; })}
+    </div>`;
+}
+
+// ---------- Bloque E · SEO del cliente ----------
+// m.seo = { keywords: [{ kw, vol, kd, intencion, pilar, origen, pieza }], resumen, cuando }
+export function SeoCliente({ m, yo, db, toast, activo }) {
+  const s = m.seo || {};
+  const kws = s.keywords || [];
+  const inv = m.investigacion || {};
+  const cs = (c) => guardarMarca({ ...m, seo: { ...s, ...c } }, yo);
+  const [nueva, setNueva] = useState('');
+  const blogs = (db.studio_piezas || []).filter((p) => p.marca === m.id && (p.formato === 'blog' || p.formato === 'landing'));
+  const estudios = (db.studio_estudios || []).filter((e) => e.marca === m.id && e.tipo === 'competencia' && e.resultado).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  const enc = (db.studio_encargos || []).filter((e) => e.tipo === 'seo_plan' && e.marca === m.id).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))[0];
+  const enCurso = enc && (enc.estado === 'pendiente' || enc.estado === 'trabajando');
+  const ya = new Set(kws.map((k) => k.kw.toLowerCase()));
+  const agregar = (lista, origen) => { const nuevas = lista.filter((k) => k.kw && !ya.has(k.kw.toLowerCase())).map((k) => ({ ...k, origen })); if (!nuevas.length) return toast('Esas palabras ya están'); cs({ keywords: [...kws, ...nuevas] }); toast(`${nuevas.length} palabras agregadas`); };
+  const deEstudio = (e) => agregar((e.resultado.hallazgos || []).filter((h) => h.accion?.keyword).map((h) => ({ kw: h.accion.keyword, intencion: '', pilar: '', nota: h.titulo })), 'Investigación');
+  const crearBlog = (k, i) => {
+    const p = guardarStudio('studio_piezas', { marca: m.id, red: 'Blog', fecha: null, hora: '10:00', formato: 'blog', keyword: k.kw, pilar: k.pilar || '', tema: k.kw.charAt(0).toUpperCase() + k.kw.slice(1), brief: k.nota || '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
+    cs({ keywords: kws.map((x, j) => (j === i ? { ...x, pieza: p.id } : x)) });
+    toast('Artículo creado en SEO (sin fecha)');
+  };
+  const pedir = () => { guardarStudio('studio_encargos', { tipo: 'seo_plan', marca: m.id, estado: 'pendiente' }, yo); toast(activo ? 'Pedido a Claude' : 'En fila: el puente está apagado'); };
+  const piezaDe = (id) => blogs.find((p) => p.id === id);
+  return html`<div class="st-editor">
+    <section class="pt-panel st-ancho">
+      <div class="fi-tri-cab"><b class="fi-seo-dom">${inv.dominio || 'Sin sitio registrado'}</b>
+        ${inv.competidores && html`<span class="st-meta">Compite con: ${inv.competidores}</span>`}
+        <button class="btn prim fi-repartir" disabled=${enCurso || !inv.dominio} title=${inv.dominio ? '' : 'Escribe el sitio en Plan de marca'} onClick=${pedir}>${I('chat')}Buscar palabras con Semrush</button></div>
+      ${enCurso && html`<p class="sr-encargo"><i></i>${enc.estado === 'trabajando' ? 'Claude está buscando en Semrush… (1 a 4 minutos)' : 'En fila para Claude…'}</p>`}
+      ${enc?.estado === 'error' && html`<p class="sr-encargo error">Claude no pudo: ${enc.error}</p>`}
+      ${s.resumen && html`<p class="fi-seo-res">${s.resumen}</p>`}
+    </section>
+    <section class="pt-panel st-ancho"><h2 class="pt-h">Palabras objetivo <span class="num">${kws.length}</span></h2>
+      ${kws.length ? html`<div class="in-tabla-w"><table class="so-tabla fi-kw"><thead><tr><th>Palabra</th><th>Volumen</th><th>KD</th><th>Intención</th><th>Pilar</th><th>Contenido</th><th></th></tr></thead>
+        <tbody>${kws.map((k, i) => { const p = piezaDe(k.pieza); return html`<tr key=${k.kw}><td><b>${k.kw}</b>${k.origen && html`<small> · ${k.origen}</small>`}</td><td>${k.vol ?? '—'}</td><td>${k.kd ?? '—'}</td><td>${k.intencion || '—'}</td><td>${k.pilar || '—'}</td>
+          <td>${p ? html`<a href=${'#/studio/pieza/' + p.id}>${p.tema || 'Artículo'} · ${p.estado}</a>` : html`<button class="btn sr-sec" onClick=${() => crearBlog(k, i)}>${I('mas')}Crear artículo</button>`}</td>
+          <td><button class="icon-btn" aria-label="Quitar" onClick=${() => cs({ keywords: kws.filter((_, j) => j !== i) })}>${I('x')}</button></td></tr>`; })}</tbody></table></div>`
+        : html`<p class="pt-vacio">Las palabras por las que la marca quiere aparecer en Google. Búscalas con Semrush, tráelas de un estudio o escríbelas.</p>`}
+      <div class="fi-fila2 fi-kw-nueva"><input class="control" placeholder="Agregar palabra a mano" value=${nueva} onInput=${(e) => setNueva(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && nueva.trim()) { agregar([{ kw: nueva.trim() }], 'Equipo'); setNueva(''); } }} />
+        <button class="btn" onClick=${() => { if (nueva.trim()) { agregar([{ kw: nueva.trim() }], 'Equipo'); setNueva(''); } }}>${I('mas')}Agregar</button></div>
+    </section>
+    <section class="pt-panel"><h2 class="pt-h">Desde Investigación</h2>
+      ${estudios.length ? estudios.slice(0, 4).map((e) => html`<div key=${e.id} class="fi-est"><a href=${'#/studio/estudio/' + e.id}>${e.titulo}</a><span class="st-meta">${new Date(e.creado).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</span>
+        <button class="btn sr-sec" onClick=${() => deEstudio(e)}>${I('mas')}Usar sus palabras</button></div>`)
+        : html`<p class="pt-vacio">Aún no hay estudios de competencia. <a href=${'#/studio/investigacion/' + m.id}>Hacer uno</a></p>`}</section>
+    <section class="pt-panel"><h2 class="pt-h">Artículos y landings <span class="num">${blogs.length}</span></h2>
+      ${blogs.length ? blogs.map((p) => html`<a key=${p.id} class="sr-fila" href=${'#/studio/pieza/' + p.id}><b>${p.fecha || 'Sin fecha'}</b><span>${p.tema || 'Sin tema'}</span><span class="in-chip">${p.keyword || p.formato}</span></a>`)
+        : html`<p class="pt-vacio">Sin artículos todavía.</p>`}</section>
+  </div>`;
 }

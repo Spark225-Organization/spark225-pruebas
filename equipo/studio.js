@@ -13,6 +13,7 @@ import { puenteActivo } from './studio-redes.js?v=202612111700';
 import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
 import { ClienteHub, CrearPieza } from './studio-crear.js?v=202612111700';
 import { ProgresoEncargos } from './studio-encargos.js?v=202612111700';
+import { ChatStudio } from './studio-chat.js?v=202612111700';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
@@ -208,7 +209,8 @@ function InicioStudio({ ctx }) {
   const marcas = marcasDe(db);
   const recientes = recursosDe(db).slice(0, 8);
   const totalArea = (k) => marcas.reduce((s, m) => s + (cuentasArea(db, k, m)[1]?.[0] || 0), 0);
-  return html`<${Cabecera} titulo="Spark Studio" sub="Elige qué vas a trabajar" />
+  return html`<${Cabecera} titulo="Spark Studio" sub="Pide lo que necesitas o elige un área" />
+    <${ChatStudio} ctx=${ctx} />
     <div class="st-areas">${Object.entries(AREAS).map(([k, a]) => { const n = totalArea(k); return html`<a key=${k} class="st-area" href=${'#/studio/' + k}>
       ${I(a.ico)}<b>${a.t}</b><small>${a.hace}</small>${n > 0 && html`<em class="st-cuenta">${n} ${k === 'investigacion' ? 'por revisar' : 'por aprobar'}</em>`}</a>`; })}</div>
     <section class="pt-panel">

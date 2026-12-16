@@ -100,7 +100,9 @@ export function ClienteHub({ area, marcaId, ctx }) {
 export function CrearPieza({ area, marcaId, semilla, ctx }) {
   const { db, yo, toast } = ctx;
   const m = marcasDe(db).find((x) => x.id === marcaId);
-  const idea = semilla?.startsWith('idea-') ? (m?.ideas?.lista || [])[Number(semilla.slice(5))] : null;
+  const deChat = semilla === 'chat' ? (() => { try { return JSON.parse(sessionStorage.getItem('studio-semilla') || 'null'); } catch (_) { return null; } })() : null;
+  const deLista = semilla?.startsWith('idea-') ? (m?.ideas?.lista || [])[Number(semilla.slice(5))] : null;
+  const idea = deLista || deChat;
   const fechaSem = semilla?.startsWith('fecha-') ? semilla.slice(6) : null;
   const grupos = GRUPOS.filter((g) => area === 'todo' || g.area === area);
   const fIni = idea?.formato && FORMATOS.some((f) => f.id === idea.formato) ? idea.formato : null;
@@ -136,10 +138,10 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
     const tipoVideo = video ? d.tipoVideo : undefined;
     const p = guardarStudio('studio_piezas', { marca: m.id, red: d.red, fecha: d.fecha || null, hora: d.hora || '10:00', formato: d.formato, tipoVideo, tema: d.tema.trim(), brief: d.brief.trim(),
       keyword: d.keyword.trim() || undefined, pilar: d.pilar || undefined, video_drive: d.video_drive.trim() || undefined, copy: '', motor: 'Claude', estado: 'idea', versiones: [],
-      comentarios: [{ quien: yo, cuando: new Date().toISOString(), texto: idea ? 'Creada desde una idea de Claude' : 'Creada con el asistente', sistema: true }] }, yo);
+      comentarios: [{ quien: yo, cuando: new Date().toISOString(), texto: deLista ? 'Creada desde una idea de Claude' : deChat ? 'Creada desde el chat de Studio' : 'Creada con el asistente', sistema: true }] }, yo);
     // Se liga la palabra SEO a la pieza para que no se vuelva a sugerir.
     if (d.keyword && (m.seo?.keywords || []).some((k) => k.kw === d.keyword)) guardarMarca({ ...m, seo: { ...m.seo, keywords: m.seo.keywords.map((k) => (k.kw === d.keyword ? { ...k, pieza: p.id } : k)) } }, yo);
-    if (idea) guardarMarca({ ...m, ideas: { ...m.ideas, lista: (m.ideas.lista || []).filter((x) => x !== idea) } }, yo);
+    if (deLista) guardarMarca({ ...m, ideas: { ...m.ideas, lista: (m.ideas.lista || []).filter((x) => x !== deLista) } }, yo);
     let tipo = null; let prompt = '';
     if (conClaude) {
       if (seo) { tipo = 'seo'; prompt = promptSeo(p, m, db); }
@@ -162,7 +164,7 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
     : video ? { animacion: 'Hace la animación de marca y te deja el video listo para revisar.', heygen: 'Escribe el guion para el avatar de HeyGen.', generativa: 'Escribe los prompts de escena para el generador de video.', grabado: d.video_drive.trim() ? 'Edita tu video: cortes, subtítulos, reencuadre y logo.' : 'Crea la pieza; pega el enlace del video en Drive para que Claude lo edite.' }[d.tipoVideo]
     : d.formato === 'texto' ? 'Escribe el copy con el tono de la marca.' : `Diseña ${f.laminas ? 'el carrusel' : 'la imagen'} con sus colores, tipografías y logo, y escribe el copy.`;
 
-  return html`<${Cabecera} titulo="Crear una pieza" sub=${m.nombre + (idea ? ' · desde una idea de Claude' : '')}>
+  return html`<${Cabecera} titulo="Crear una pieza" sub=${m.nombre + (deLista ? ' · desde una idea de Claude' : deChat ? ' · desde el chat' : '')}>
       <a class="btn" href=${base(area, m)}>${I('adelante', 'rot-180')}Volver</a><//>
     <ol class="cr-pasos">${pasos.map((p, i) => html`<li key=${p}><button class=${(i + 1 === paso ? 'on' : '') + (i + 1 < paso ? ' hecho' : '')} disabled=${!puedeIr(i + 1)} onClick=${() => setPaso(i + 1)}><span>${i + 1 < paso ? I('check') : i + 1}</span>${p}</button></li>`)}</ol>
 

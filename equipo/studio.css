@@ -369,3 +369,30 @@
 .fi-propuesta p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
 .fi-prop-lista { margin: 0 0 10px; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--tinta-2); }
 @media (max-width: 700px) { .fi-pilar { grid-template-columns: 1fr 70px 32px; } .fi-pilar input:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ---------- Bloque C · plan trimestral ---------- */
+.fi-tri-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fi-tri-cab b { font: 600 16px Sora, sans-serif; min-width: 170px; text-align: center; }
+.fi-tri-cab .btn { margin-left: auto; }
+.fi-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; }
+.fi-area { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--trazo); border-radius: 12px; }
+.fi-area small { font-size: 11.5px; color: var(--tinta-3); }
+.fi-area b { font: 600 20px Sora, sans-serif; }
+.fi-area em { font-style: normal; font-size: 11.5px; color: var(--tinta-3); }
+.fi-barra { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--grafito); overflow: hidden; min-width: 60px; }
+.fi-barra i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.fi-barra .cre { background: color-mix(in srgb, #F5C245 45%, transparent); }
+.fi-barra .lis { background: linear-gradient(90deg, #F5C245, #E47739); }
+.fi-ley { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 8px; vertical-align: -1px; }
+.fi-ley.cre { background: color-mix(in srgb, #F5C245 45%, transparent); } .fi-ley.lis { background: #E47739; }
+.fi-cuotas { display: flex; flex-direction: column; gap: 8px; }
+.fi-cuota { display: grid; grid-template-columns: 1fr 1.3fr 1fr 80px 1.2fr 32px; gap: 8px; align-items: center; }
+.fi-cuota-cab span { font-size: 11.5px; color: var(--tinta-3); }
+.fi-av { display: flex; align-items: center; gap: 8px; } .fi-av .fi-barra { flex: 1; } .fi-av em { font-style: normal; font-size: 12px; color: var(--tinta-2); min-width: 36px; }
+.fi-fila2 { display: grid; grid-template-columns: 1fr 1.6fr 32px; gap: 8px; margin-bottom: 8px; }
+.fi-tira { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--trazo); border-radius: 12px; background: var(--carbon); color: var(--tinta); text-decoration: none; font-size: 13px; }
+.fi-tira:hover { border-color: var(--chispa); }
+.fi-tira .fi-barra { width: 160px; }
+.fi-tira em { font-style: normal; font-size: 12px; color: #E47739; }
+.fi-sinplan { margin: 0 0 12px; } .fi-sinplan a { color: var(--chispa); }
+@media (max-width: 800px) { .fi-cuota { grid-template-columns: 1fr 1fr 70px 32px; } .fi-cuota > :nth-child(3), .fi-cuota > :nth-child(5) { grid-column: span 2; } .fi-cuota-cab { display: none; } }

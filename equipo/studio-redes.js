@@ -6,6 +6,7 @@ import { I, Avatar } from './ui.js?v=202612111700';
 import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612111700';
 import { enlaceArchivoStudio } from './nube.js?v=202612111700';
 import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612111700';
+import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612111700';
 import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612111700';
 
 export const FORMATOS = [
@@ -185,6 +186,13 @@ export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
       <div class="sr-mes"><button class="icon-btn" aria-label="Mes anterior" onClick=${() => mover(-1)}>${I('adelante', 'rot-180')}</button><b>${MESES[mm - 1]} ${y}</b><button class="icon-btn" aria-label="Mes siguiente" onClick=${() => mover(1)}>${I('adelante')}</button></div>
       <span class="sr-cuentas">${cuenta.map(([e, n]) => html`<span key=${e.id} class="sr-estado" data-e=${e.id}>${n} ${e.t.toLowerCase()}</span>`)}</span>
     </div>
+    ${(() => { // Bloque C: avance del plan trimestral de esta área
+      const t = triDe(mes + '-15');
+      const xs = avanceTri(db, m, t).filter((x) => deVideo({ formato: x.c.formato }));
+      if (!xs.length) return html`<p class="st-meta fi-sinplan">Sin plan trimestral para ${titulo.toLowerCase()}. <a href=${'#/studio/marca/' + m.id + '/trimestre'}>Definirlo</a></p>`;
+      const plan = xs.reduce((s, x) => s + x.plan, 0); const lis = xs.reduce((s, x) => s + Math.min(x.listas, x.plan), 0); const cre = xs.reduce((s, x) => s + Math.min(x.creadas, x.plan), 0);
+      return html`<a class="fi-tira" href=${'#/studio/marca/' + m.id + '/trimestre'}><b>${triTxt(t)}</b><span class="fi-barra"><i class="cre" style=${`width:${Math.round(cre / plan * 100)}%`}></i><i class="lis" style=${`width:${Math.round(lis / plan * 100)}%`}></i></span>
+        <span>${lis} de ${plan} aprobadas · ${cre} creadas</span>${xs.filter((x) => x.creadas < x.plan).slice(0, 3).map((x) => html`<em key=${x.c.formato + x.c.red}>faltan ${x.plan - x.creadas} ${formato(x.c.formato).t.toLowerCase()} ${x.c.red !== 'Cualquiera' ? 'en ' + x.c.red : ''}</em>`)}</a>`; })()}
     <div class="sr-cal">
       ${DIAS.map((d) => html`<span key=${d} class="sr-dia-n">${d}</span>`)}
       ${dias.map((d) => { const f = iso(d); const fuera = d.getMonth() !== mm - 1; const del = fuera ? [] : piezas.filter((p) => p.fecha === f);

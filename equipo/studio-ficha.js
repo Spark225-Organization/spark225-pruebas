@@ -26,13 +26,15 @@ export function kitFicha(m) {
   if ((p.pilares || []).length) l.push('PILARES DE CONTENIDO: ' + p.pilares.map((x) => `${x.nombre}${x.pct ? ` (${x.pct} %)` : ''}${x.desc ? ': ' + x.desc : ''}`).join(' · '));
   if (lineas(p.mensajes).length) l.push('MENSAJES CLAVE: ' + lineas(p.mensajes).join(' · '));
   if (m.investigacion?.competidores) l.push('COMPETIDORES: ' + m.investigacion.competidores);
+  const tri = kitTrimestre(m);
+  if (tri) l.push(tri);
   return l.join('\n');
 }
 
 // Pestañas de la ficha. Las de los bloques C y E se muestran como próximas.
 export const PESTANAS = [
   { id: 'identidad', t: 'Identidad' }, { id: 'feeling', t: 'Feeling de marca' }, { id: 'plan', t: 'Plan de marca' },
-  { id: 'trimestre', t: 'Plan trimestral', proximo: true }, { id: 'calendario', t: 'Calendario', proximo: true }, { id: 'seo', t: 'SEO', proximo: true },
+  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario', proximo: true }, { id: 'seo', t: 'SEO', proximo: true },
 ];
 
 const campo = (obj, k, etq, ph, cambiar, filas = 3) => html`<label class="ob-campo"><span>${etq}</span>
@@ -147,4 +149,94 @@ export function Propuesta({ m, yo, toast }) {
       <button class="btn" onClick=${() => { if (confirm('¿Reemplazar lo que ya está escrito con la propuesta de Claude?')) aplicar(false); }}>Aplicar todo</button>
       <button class="btn sr-sec" onClick=${() => guardarMarca({ ...m, propuestaFicha: null }, yo)}>Descartar</button></div>
   </section>`;
+}
+
+// ---------- Bloque C · Plan trimestral (16 dic 2026) ----------
+// m.trimestres['2027-T1'] = { cuotas: [{ red, formato, cantidad, pilar }], metas: [{ t, meta }], fechas: [{ fecha, t }], notas }
+// «Hecho» se cuenta con las piezas del cliente cuya fecha cae en el trimestre (creadas y aprobadas o programadas).
+export const triDe = (fecha) => { const d = fecha ? new Date(fecha + 'T12:00') : new Date(); return `${d.getFullYear()}-T${Math.floor(d.getMonth() / 3) + 1}`; };
+export const rangoTri = (t) => { const [y, q] = t.split('-T').map(Number); const ini = `${y}-${String((q - 1) * 3 + 1).padStart(2, '0')}`; const fin = `${y}-${String(q * 3).padStart(2, '0')}`; return [ini, fin]; };
+const moverTri = (t, d) => { const [y, q] = t.split('-T').map(Number); const n = (y * 4 + q - 1) + d; return `${Math.floor(n / 4)}-T${(n % 4) + 1}`; };
+const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+export const triTxt = (t) => { const [y, q] = t.split('-T').map(Number); return `T${q} ${y} · ${MESES_C[(q - 1) * 3]}–${MESES_C[q * 3 - 1]}`; };
+const enTri = (p, t) => { const [ini, fin] = rangoTri(t); const mes = (p.fecha || '').slice(0, 7); return !!mes && mes >= ini && mes <= fin; };
+const LISTAS = ['aprobada', 'programada'];
+// Piezas que cumplen una cuota (mismo formato; misma red salvo que la cuota diga «Cualquiera»).
+export const deCuota = (piezas, c) => piezas.filter((p) => p.formato === c.formato && (!c.red || c.red === 'Cualquiera' || p.red === c.red) && (!c.pilar || !p.pilar || p.pilar === c.pilar));
+export function avanceTri(db, m, t) {
+  const tri = (m.trimestres || {})[t];
+  const piezas = (db.studio_piezas || []).filter((p) => p.marca === m.id && enTri(p, t));
+  return (tri?.cuotas || []).map((c) => { const ps = deCuota(piezas, c); return { c, plan: Number(c.cantidad) || 0, creadas: ps.length, listas: ps.filter((p) => LISTAS.includes(p.estado)).length }; });
+}
+
+function Barra({ plan, creadas, listas }) {
+  const pct = (n) => (plan ? Math.min(100, Math.round((n / plan) * 100)) : 0);
+  return html`<span class="fi-barra" title=${`${listas} listas · ${creadas} creadas · ${plan} planeadas`}><i class="cre" style=${`width:${pct(creadas)}%`}></i><i class="lis" style=${`width:${pct(listas)}%`}></i></span>`;
+}
+
+export function PlanTrimestral({ m, yo, db, formatos, redes, area }) {
+  const [t, setT] = useState(triDe());
+  const todos = m.trimestres || {};
+  const tri = todos[t] || { cuotas: [], metas: [], fechas: [], notas: '' };
+  const ct = (c) => guardarMarca({ ...m, trimestres: { ...todos, [t]: { ...tri, ...c } } }, yo);
+  const cuotas = tri.cuotas || [];
+  const ponCuota = (i, c) => ct({ cuotas: cuotas.map((x, j) => (j === i ? { ...x, ...c } : x)) });
+  const lista = (k) => tri[k] || [];
+  const ponEn = (k, i, c) => ct({ [k]: lista(k).map((x, j) => (j === i ? { ...x, ...c } : x)) });
+  const av = avanceTri(db, m, t);
+  const pilares = (m.plan?.pilares || []).map((x) => x.nombre).filter(Boolean);
+  const anterior = todos[moverTri(t, -1)];
+  const porArea = ['redes', 'video', 'seo'].map((a) => { const xs = av.filter((x) => area(x.c.formato) === a); return [a, xs.reduce((s, x) => s + x.plan, 0), xs.reduce((s, x) => s + Math.min(x.creadas, x.plan), 0), xs.reduce((s, x) => s + Math.min(x.listas, x.plan), 0)]; }).filter(([, p]) => p);
+  const nombreArea = { redes: 'Redes', video: 'Video', seo: 'SEO y anuncios' };
+  return html`<div class="st-editor">
+    <section class="pt-panel st-ancho">
+      <div class="fi-tri-cab">
+        <button class="icon-btn" aria-label="Trimestre anterior" onClick=${() => setT(moverTri(t, -1))}>${I('adelante', 'rot-180')}</button>
+        <b>${triTxt(t)}</b>
+        <button class="icon-btn" aria-label="Trimestre siguiente" onClick=${() => setT(moverTri(t, 1))}>${I('adelante')}</button>
+        ${!cuotas.length && anterior?.cuotas?.length > 0 && html`<button class="btn sr-sec" onClick=${() => ct({ cuotas: anterior.cuotas.map((c) => ({ ...c })), metas: (anterior.metas || []).map((x) => ({ ...x })) })}>${I('cadena')}Copiar del trimestre anterior</button>`}
+      </div>
+      ${porArea.length > 0 && html`<div class="fi-areas">${porArea.map(([a, plan, cre, lis]) => html`<div key=${a} class="fi-area"><small>${nombreArea[a]}</small><b>${lis} / ${plan}</b><${Barra} plan=${plan} creadas=${cre} listas=${lis} /><em>${cre} creadas · ${lis} aprobadas</em></div>`)}</div>`}
+    </section>
+    <section class="pt-panel st-ancho"><h2 class="pt-h">Cuántas piezas <span class="num">${cuotas.reduce((s, c) => s + (Number(c.cantidad) || 0), 0)}</span>
+      <button class="st-h-acc" onClick=${() => ct({ cuotas: [...cuotas, { red: redes[0] || 'Instagram', formato: 'post45', cantidad: 4, pilar: '' }] })}>${I('mas')}Agregar</button></h2>
+      ${cuotas.length ? html`<div class="fi-cuotas">
+        <div class="fi-cuota fi-cuota-cab"><span>Red</span><span>Formato</span><span>Pilar</span><span>Cantidad</span><span>Avance</span><span></span></div>
+        ${cuotas.map((c, i) => { const a = av[i]; return html`<div key=${i} class="fi-cuota">
+          <select class="control" value=${c.red} aria-label="Red" onChange=${(e) => ponCuota(i, { red: e.target.value })}>${['Cualquiera', ...redes].map((r) => html`<option key=${r} value=${r}>${r}</option>`)}</select>
+          <select class="control" value=${c.formato} aria-label="Formato" onChange=${(e) => ponCuota(i, { formato: e.target.value })}>${formatos.map((f) => html`<option key=${f.id} value=${f.id}>${f.t}</option>`)}</select>
+          <select class="control" value=${c.pilar || ''} aria-label="Pilar" onChange=${(e) => ponCuota(i, { pilar: e.target.value })}><option value="">Cualquiera</option>${pilares.map((p) => html`<option key=${p} value=${p}>${p}</option>`)}</select>
+          <input class="control" type="number" min="0" value=${c.cantidad} aria-label="Cantidad" onChange=${(e) => ponCuota(i, { cantidad: Number(e.target.value) || 0 })} />
+          <span class="fi-av"><${Barra} plan=${a.plan} creadas=${a.creadas} listas=${a.listas} /><em>${a.listas}/${a.plan}</em></span>
+          <button class="icon-btn" aria-label="Quitar" onClick=${() => ct({ cuotas: cuotas.filter((_, j) => j !== i) })}>${I('x')}</button></div>`; })}
+        <p class="st-meta"><i class="fi-ley cre"></i>creadas <i class="fi-ley lis"></i>aprobadas o programadas · cuentan las piezas con fecha dentro del trimestre</p></div>`
+        : html`<p class="pt-vacio">Define cuántas piezas lleva el trimestre: por ejemplo 12 posts en Instagram, 6 reels y 3 artículos de blog.</p>`}
+    </section>
+    <section class="pt-panel"><h2 class="pt-h">Metas <button class="st-h-acc" onClick=${() => ct({ metas: [...lista('metas'), { t: '', meta: '' }] })}>${I('mas')}Meta</button></h2>
+      ${lista('metas').length ? lista('metas').map((x, i) => html`<div key=${i} class="fi-fila2">
+        <input class="control" placeholder="Qué (p. ej. citas desde Instagram)" value=${x.t} onChange=${(e) => ponEn('metas', i, { t: e.target.value })} />
+        <input class="control" placeholder="Cuánto" value=${x.meta} onChange=${(e) => ponEn('metas', i, { meta: e.target.value })} />
+        <button class="icon-btn" aria-label="Quitar" onClick=${() => ct({ metas: lista('metas').filter((_, j) => j !== i) })}>${I('x')}</button></div>`)
+        : html`<p class="pt-vacio">Lo que se debe lograr este trimestre.</p>`}</section>
+    <section class="pt-panel"><h2 class="pt-h">Fechas clave <button class="st-h-acc" onClick=${() => ct({ fechas: [...lista('fechas'), { fecha: rangoTri(t)[0] + '-01', t: '' }] })}>${I('mas')}Fecha</button></h2>
+      ${lista('fechas').length ? lista('fechas').map((x, i) => html`<div key=${i} class="fi-fila2">
+        <input class="control" type="date" value=${x.fecha} onChange=${(e) => ponEn('fechas', i, { fecha: e.target.value })} />
+        <input class="control" placeholder="Lanzamiento, día mundial, congreso…" value=${x.t} onChange=${(e) => ponEn('fechas', i, { t: e.target.value })} />
+        <button class="icon-btn" aria-label="Quitar" onClick=${() => ct({ fechas: lista('fechas').filter((_, j) => j !== i) })}>${I('x')}</button></div>`)
+        : html`<p class="pt-vacio">Lanzamientos, días mundiales, congresos o campañas.</p>`}</section>
+    <section class="pt-panel st-ancho"><h2 class="pt-h">Notas del trimestre</h2>
+      <textarea class="control" rows="3" placeholder="Enfoque, campañas, lo que pidió el cliente…" value=${tri.notas || ''} onChange=${(e) => ct({ notas: e.target.value })}></textarea></section>
+  </div>`;
+}
+
+// Resumen para el kit de marca: el trimestre en curso.
+export function kitTrimestre(m) {
+  const t = triDe(); const tri = (m.trimestres || {})[t];
+  if (!tri) return '';
+  const l = [];
+  if ((tri.cuotas || []).length) l.push(`PLAN ${triTxt(t)}: ` + tri.cuotas.map((c) => `${c.cantidad} ${c.formato} en ${c.red}${c.pilar ? ' (' + c.pilar + ')' : ''}`).join(' · '));
+  if ((tri.metas || []).length) l.push('METAS DEL TRIMESTRE: ' + tri.metas.map((x) => `${x.t}: ${x.meta}`).join(' · '));
+  if ((tri.fechas || []).length) l.push('FECHAS CLAVE: ' + tri.fechas.map((x) => `${x.fecha} ${x.t}`).join(' · '));
+  if (tri.notas) l.push('ENFOQUE DEL TRIMESTRE: ' + tri.notas);
+  return l.join('\n');
 }

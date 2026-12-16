@@ -8,7 +8,7 @@ import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurs
 import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
 import { Parrilla, PiezaVista, PorAprobar, porAprobarDe, FORMATOS } from './studio-redes.js?v=202612111700';
 import { esSeo } from './studio-seo.js?v=202612111700';
-import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta } from './studio-ficha.js?v=202612111700';
+import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta, PlanTrimestral } from './studio-ficha.js?v=202612111700';
 import { puenteActivo } from './studio-redes.js?v=202612111700';
 import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
 
@@ -371,6 +371,7 @@ function EditorMarca({ id, pest, ctx }) {
     <${Propuesta} m=${m} yo=${yo} toast=${toast} />
     ${pest === 'feeling' && html`<${FeelingMarca} m=${m} yo=${yo} />`}
     ${pest === 'plan' && html`<${PlanMarca} m=${m} yo=${yo} />`}
+    ${pest === 'trimestre' && html`<${PlanTrimestral} m=${m} yo=${yo} db=${db} formatos=${FORMATOS} redes=${[...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])]} area=${(f) => areaDePieza({ formato: f })} />`}
     ${pest === 'identidad' && html`<div class="st-editor">
       <section class="pt-panel">
         <h2 class="pt-h">Identidad</h2>

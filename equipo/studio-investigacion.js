@@ -33,11 +33,11 @@ const DESTINO = {
 };
 
 // ---------- Lista de estudios de una marca ----------
-export function Investigacion({ ctx }) {
+export function Investigacion({ ctx, marcaId: fijo }) {
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db);
   const pref = prefsDe(yo).studioMarca;
-  const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
+  const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === fijo) ? fijo : marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
   const [nuevo, setNuevo] = useState(null);
   const [ajustes, setAjustes] = useState(false);
   if (!marcas.length) return html`<${Cabecera} titulo="Investigación" sub="Competencia, redes, evidencia médica y reportes" />
@@ -57,7 +57,8 @@ export function Investigacion({ ctx }) {
   return html`<${Cabecera} titulo="Investigación" sub=${m.nombre}>
       <button class="btn" onClick=${() => setAjustes(!ajustes)}>${I('ajustes')}Datos de la marca</button><//>
     <div class="st-barra">
-      <select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>
+      ${fijo ? html`<a class="btn sr-sec" href="#/studio/investigacion">${I('adelante', 'rot-180')}Cambiar cliente</a>`
+        : html`<select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>`}
       <label class="st-check"><input type="checkbox" checked=${!!m.reporteAuto} onChange=${(e) => { guardarMarca({ ...m, reporteAuto: e.target.checked }, yo); toast(e.target.checked ? 'Reporte mensual automático encendido' : 'Reporte mensual automático apagado'); }} /><span>Reporte mensual automático (cada día 1, como borrador)</span></label>
     </div>
     ${ajustes && html`<${DatosMarca} m=${m} yo=${yo} toast=${toast} cerrar=${() => setAjustes(false)} />`}
@@ -144,7 +145,7 @@ export function EstudioVista({ id, ctx }) {
     if (!confirm('¿Borrar este estudio y su PDF?')) return;
     if (pdf) { try { await archivos.borrar(pdf.archivo.ruta); } catch (_) {} quitarStudio('studio_recursos', pdf.id); }
     quitarStudio('studio_estudios', e.id);
-    location.hash = '#/studio/investigacion';
+    location.hash = '#/studio/investigacion/' + e.marca;
   };
   const convertir = (h, i) => {
     const d = DESTINO[h.accion?.formato] || DESTINO.post;
@@ -165,7 +166,7 @@ export function EstudioVista({ id, ctx }) {
       ${r && e.estado === 'borrador' && html`<button class="btn prim" onClick=${() => { if (medicoFalta) return toast('Falta el visto bueno del médico'); cambiar({ estado: 'revisado', reviso: yo, revisado: new Date().toISOString() }); toast('Marcado como revisado'); }}>${I('check')}Revisado</button>`}<//>
     <div class="st-barra"><span class="in-estado" data-e=${st}>${ESTADO[st] || st}</span>
       ${m?.medico && e.tipo === 'medica' && html`<label class="st-check"><input type="checkbox" checked=${!!e.medicoOk} onChange=${(ev) => cambiar({ medicoOk: ev.target.checked })} /><span>Visto bueno del médico</span></label>`}
-      <a class="btn sr-sec" href="#/studio/investigacion">${I('adelante', 'rot-180')}Estudios</a></div>
+      <a class="btn sr-sec" href=${'#/studio/investigacion/' + e.marca}>${I('adelante', 'rot-180')}Estudios</a></div>
     ${rehacer && html`<section class="pt-panel"><textarea class="control" rows="2" placeholder="Qué cambiar o agregar" value=${ind} onInput=${(ev) => setInd(ev.target.value)}></textarea>
       <div class="sr-acc"><button class="btn prim" onClick=${pedirOtraVez}>${I('enviar')}Pedir de nuevo</button><button class="btn sr-sec" onClick=${() => setRehacer(false)}>Cancelar</button></div></section>`}
     ${enCurso(enc) && html`<p class="sr-encargo"><i></i>${enc.estado === 'trabajando' ? 'Claude está investigando… (de 2 a 10 minutos)' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`}

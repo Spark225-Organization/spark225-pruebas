@@ -127,13 +127,14 @@ function ChipRed({ red }) { return html`<span class="sr-red" data-red=${red}>${R
 function ChipEstado({ e }) { return html`<span class="sr-estado" data-e=${e}>${estadoTxt(e)}</span>`; }
 
 // ---------- Parrilla ----------
-export function Parrilla({ ctx, video, seo }) {
+export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
   const titulo = video ? 'Video' : seo ? 'SEO y anuncios' : 'Redes';
   const deVideo = (p) => (video ? !!formato(p.formato).video : seo ? esSeo(p.formato) : true);
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db);
   const pref = prefsDe(yo).studioMarca;
-  const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
+  const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === fijo) ? fijo : marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
+  const area = video ? 'video' : seo ? 'seo' : 'redes';
   const [mes, setMes] = useState(hoyISO().slice(0, 7));
   const [propo, setPropo] = useState(false);
   if (!marcas.length) return html`<${Cabecera} titulo=${titulo} sub="Parrilla, piezas y aprobación" />
@@ -179,7 +180,8 @@ export function Parrilla({ ctx, video, seo }) {
     ${propo && html`<${Proponer} mes=${MESES[mm - 1]} db=${db} enviar=${proponer} cerrar=${() => setPropo(false)} />`}
     <${EstadoEncargo} e=${encP} db=${db} />
     <div class="st-barra">
-      <select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>
+      ${fijo ? html`<a class="btn sr-sec" href=${'#/studio/' + area}>${I('adelante', 'rot-180')}Cambiar cliente</a>`
+        : html`<select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>`}
       <div class="sr-mes"><button class="icon-btn" aria-label="Mes anterior" onClick=${() => mover(-1)}>${I('adelante', 'rot-180')}</button><b>${MESES[mm - 1]} ${y}</b><button class="icon-btn" aria-label="Mes siguiente" onClick=${() => mover(1)}>${I('adelante')}</button></div>
       <span class="sr-cuentas">${cuenta.map(([e, n]) => html`<span key=${e.id} class="sr-estado" data-e=${e.id}>${n} ${e.t.toLowerCase()}</span>`)}</span>
     </div>
@@ -225,6 +227,7 @@ export function PiezaVista({ id, ctx }) {
   const m = marcaDe(db, p.marca);
   if (!m) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">La marca de esta pieza ya no existe.</p></section>`;
   const cambiar = (c) => guardarStudio('studio_piezas', { ...p, ...c }, yo);
+  const areaPieza = esSeo(p.formato) ? 'seo' : formato(p.formato).video ? 'video' : 'redes';
   const comentar = (texto, extra = {}) => ({ comentarios: [...(p.comentarios || []), { quien: yo, cuando: new Date().toISOString(), texto, ...extra }] });
   const yoN = nombreDe(db, yo);
   const ruta = '#/studio/pieza/' + p.id;
@@ -275,7 +278,7 @@ export function PiezaVista({ id, ctx }) {
     setComent(''); toast('Cambios pedidos');
   };
   const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
-  const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = '#/studio/redes'; toast('Pieza borrada'); };
+  const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = `#/studio/${areaPieza}/${p.marca}`; toast('Pieza borrada'); };
   const aprueba = puedeAprobar(m, yo);
   const enc = encargoDe(db, (e) => e.pieza === p.id && e.tipo !== 'parrilla');
   const esVideo = !!formato(p.formato).video;
@@ -314,7 +317,7 @@ export function PiezaVista({ id, ctx }) {
   const pasoI = ESTADOS.findIndex((e) => e.id === p.estado);
 
   return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
-      <a class="btn" href="#/studio/redes">${I('calendario')}Parrilla</a><//>
+      <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}`}>${I('calendario')}Parrilla</a><//>
     <ol class="sr-pasos">${ESTADOS.map((e, i) => html`<li key=${e.id} class=${i < pasoI ? 'hecho' : i === pasoI ? 'actual' : ''} data-e=${e.id}>${e.t}</li>`)}</ol>
     <div class="sr-pieza">
       ${seo ? html`<section class="pt-panel sr-vista so-vista">

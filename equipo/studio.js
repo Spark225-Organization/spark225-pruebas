@@ -6,7 +6,8 @@ import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/p
 import { I } from './ui.js?v=202612111700';
 import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurso, nuevoIdStudio, nube, prefsDe, guardarPrefs, esAdmin, store, personasUnicas } from './store.js?v=202612111700';
 import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
-import { Parrilla, PiezaVista, PorAprobar, porAprobarDe } from './studio-redes.js?v=202612111700';
+import { Parrilla, PiezaVista, PorAprobar, porAprobarDe, FORMATOS } from './studio-redes.js?v=202612111700';
+import { esSeo } from './studio-seo.js?v=202612111700';
 import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
@@ -177,12 +178,14 @@ export function Studio({ ruta, ctx }) {
   if (sec === 'marcas') return html`<${Marcas} ctx=${ctx} />`;
   if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
-  if (sec === 'redes') return html`<${Parrilla} key="redes" ctx=${ctx} />`;
-  if (sec === 'video') return html`<${Parrilla} key="video" ctx=${ctx} video />`;
-  if (sec === 'seo') return html`<${Parrilla} key="seo" ctx=${ctx} seo />`;
+  // Bloque A (16 dic): cada área primero pide el cliente (#/studio/redes) y luego trabaja solo con él (#/studio/redes/<marca>).
+  if (AREAS[sec] && !id) return html`<${Centro} key=${sec} area=${sec} ctx=${ctx} />`;
+  if (sec === 'redes') return html`<${Parrilla} key=${'redes' + id} marcaId=${id} ctx=${ctx} />`;
+  if (sec === 'video') return html`<${Parrilla} key=${'video' + id} marcaId=${id} ctx=${ctx} video />`;
+  if (sec === 'seo') return html`<${Parrilla} key=${'seo' + id} marcaId=${id} ctx=${ctx} seo />`;
   if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'aprobar') return html`<${PorAprobar} ctx=${ctx} />`;
-  if (sec === 'investigacion') return html`<${Investigacion} ctx=${ctx} />`;
+  if (sec === 'investigacion') return html`<${Investigacion} key=${id} marcaId=${id} ctx=${ctx} />`;
   if (sec === 'estudio') return html`<${EstudioVista} key=${id} id=${id} ctx=${ctx} />`;
   if (PROXIMOS[sec]) return html`<${Proximo} p=${PROXIMOS[sec]} />`;
   return html`<${InicioStudio} ctx=${ctx} />`;
@@ -199,23 +202,60 @@ function Proximo({ p }) {
     </section>`;
 }
 
+// ---------- Áreas: inicio con 4 paneles y centro por cliente ----------
+export const AREAS = {
+  redes: { t: 'Redes', ico: 'diseno', hace: 'Posts, carruseles, infografías y stories' },
+  video: { t: 'Video', ico: 'video', hace: 'Edición, animación, HeyGen e IA generativa' },
+  seo: { t: 'SEO y anuncios', ico: 'documento', hace: 'Blogs con Semrush, Meta, Google y landings' },
+  investigacion: { t: 'Investigación', ico: 'brujula', hace: 'Competencia, redes, evidencia médica y reportes' },
+};
+const formatoDe = (id) => FORMATOS.find((f) => f.id === id);
+// A qué área pertenece una pieza.
+export const areaDePieza = (p) => (esSeo(p.formato) ? 'seo' : formatoDe(p.formato)?.video ? 'video' : 'redes');
+const mesHoy = () => new Date().toISOString().slice(0, 7);
+// Números de un cliente en un área: lo del mes, lo que espera revisión y lo pendiente.
+function cuentasArea(db, area, m) {
+  if (area === 'investigacion') {
+    const es = (db.studio_estudios || []).filter((e) => e.marca === m.id);
+    return [[es.length, es.length === 1 ? 'estudio' : 'estudios'], [es.filter((e) => e.estado === 'borrador').length, 'por revisar']];
+  }
+  const ps = (db.studio_piezas || []).filter((p) => p.marca === m.id && areaDePieza(p) === area);
+  return [[ps.filter((p) => (p.fecha || '').startsWith(mesHoy())).length, 'este mes'], [ps.filter((p) => p.estado === 'revision').length, 'por aprobar'], [ps.filter((p) => ['idea', 'produccion', 'cambios'].includes(p.estado)).length, 'en curso']];
+}
+
 function InicioStudio({ ctx }) {
   const { db } = ctx;
   const marcas = marcasDe(db);
   const recientes = recursosDe(db).slice(0, 8);
-  return html`<${Cabecera} titulo="Spark Studio" sub="Contenido con IA por cliente" />
+  const totalArea = (k) => marcas.reduce((s, m) => s + (cuentasArea(db, k, m)[1]?.[0] || 0), 0);
+  return html`<${Cabecera} titulo="Spark Studio" sub="Elige qué vas a trabajar" />
+    <div class="st-areas">${Object.entries(AREAS).map(([k, a]) => { const n = totalArea(k); return html`<a key=${k} class="st-area" href=${'#/studio/' + k}>
+      ${I(a.ico)}<b>${a.t}</b><small>${a.hace}</small>${n > 0 && html`<em class="st-cuenta">${n} ${k === 'investigacion' ? 'por revisar' : 'por aprobar'}</em>`}</a>`; })}</div>
     <section class="pt-panel">
-      <h2 class="pt-h">Marcas <span class="num">${marcas.length}</span><a class="st-h-acc" href="#/studio/marca/nueva">${I('mas')}Nueva</a></h2>
+      <h2 class="pt-h">Clientes <span class="num">${marcas.length}</span><a class="st-h-acc" href="#/studio/marca/nueva">${I('mas')}Nuevo</a></h2>
       ${marcas.length ? html`<div class="st-marcas-mini">${marcas.map((m) => html`<a key=${m.id} class="st-mm" href=${'#/studio/marca/' + m.id}><${Logo} m=${m} /><span>${m.nombre}</span></a>`)}</div>`
-        : html`<p class="pt-vacio">Empieza por la marca: logo, colores, tono y perfiles.</p>`}
+        : html`<p class="pt-vacio">Empieza por el cliente: logo, colores, tono y perfiles.</p>`}
     </section>
     <section class="pt-panel">
       <h2 class="pt-h">Recientes<a class="st-h-acc" href="#/studio/biblioteca">Biblioteca${I('adelante')}</a></h2>
       ${recientes.length ? html`<div class="st-rejilla chica">${recientes.map((r) => html`<${Tarjeta} key=${r.id} r=${r} ctx=${ctx} abrir=${() => { location.hash = '#/studio/biblioteca'; }} />`)}</div>`
         : html`<p class="pt-vacio">Aún no hay recursos.</p>`}
-    </section>
-    <h2 class="pt-h pt-h-suelto">Crear</h2>
-    <div class="st-bloques"><a class="st-bloque-card activo" href="#/studio/redes">${I('diseno')}<b>Redes</b><small>Parrilla, piezas y aprobación</small></a><a class="st-bloque-card activo" href="#/studio/video">${I('video')}<b>Video</b><small>Edición, animación, HeyGen e IA</small></a><a class="st-bloque-card activo" href="#/studio/seo">${I('documento')}<b>SEO y anuncios</b><small>Blog con Semrush, Meta, Google y landings</small></a><a class="st-bloque-card activo" href="#/studio/investigacion">${I('brujula')}<b>Investigación</b><small>Competencia, redes, evidencia médica y reporte mensual</small></a>${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
+    </section>`;
+}
+
+// Centro de un área: primero se elige el cliente.
+function Centro({ area, ctx }) {
+  const { db } = ctx;
+  const a = AREAS[area];
+  const marcas = marcasDe(db);
+  return html`<${Cabecera} titulo=${a.t} sub="¿Para qué cliente?" />
+    ${marcas.length ? html`<div class="st-clientes">${marcas.map((m) => {
+      const cli = db.clientes.find((c) => c.id === m.cliente);
+      return html`<a key=${m.id} class="st-cli" href=${`#/studio/${area}/${m.id}`}>
+        <span class="st-cli-cab"><${Logo} m=${m} grande /><span><b>${m.nombre}</b><small>${cli && cli.nombre !== m.nombre ? cli.nombre : (m.perfiles || []).map((p) => p.red).slice(0, 3).join(' · ') || 'Cliente'}</small></span></span>
+        <span class="st-cli-num">${cuentasArea(db, area, m).map(([n, t]) => html`<span key=${t} class=${n ? 'hay' : ''}><b>${n}</b>${t}</span>`)}</span>
+      </a>`; })}</div>`
+      : html`<section class="pt-panel"><p class="pt-vacio">Primero da de alta un cliente.</p><a class="btn prim" href="#/studio/marca/nueva">Nuevo cliente</a></section>`}`;
 }
 
 // ---------- Marcas ----------

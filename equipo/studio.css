@@ -439,7 +439,8 @@
 .fr-fila { display: grid; grid-template-columns: 8px 92px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--trazo); color: var(--tinta); text-decoration: none; font-size: 13px; }
 .fr-fila:last-child { border-bottom: 0; }
 .fr-fila:hover .fr-tema { color: var(--chispa); }
-.fr-fila b { font-weight: 600; font-size: 12px; color: var(--tinta-2); text-transform: capitalize; }
+.fr-fila b { font-weight: 600; font-size: 12px; color: var(--tinta-2); }
+.fr-tablero .pt-vacio a { color: var(--chispa); }
 .fr-fila small { font-size: 11.5px; color: var(--tinta-3); white-space: nowrap; }
 .fr-fila em { font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--grafito); color: var(--tinta-2); white-space: nowrap; }
 .fr-fila em[data-e="revision"] { background: #FDF0C9; color: #8A5A00; } .fr-fila em[data-e="cambios"] { background: #FBE1D0; color: #9A4310; }

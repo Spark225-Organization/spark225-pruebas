@@ -371,7 +371,7 @@ function EditorMarca({ id, pest, ctx }) {
     <${Propuesta} m=${m} yo=${yo} toast=${toast} />
     ${pest === 'feeling' && html`<${FeelingMarca} m=${m} yo=${yo} />`}
     ${pest === 'plan' && html`<${PlanMarca} m=${m} yo=${yo} />`}
-    ${pest === 'trimestre' && html`<${PlanTrimestral} m=${m} yo=${yo} db=${db} formatos=${FORMATOS} redes=${[...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])]} area=${(f) => areaDePieza({ formato: f })} />`}
+    ${pest === 'trimestre' && html`<${PlanTrimestral} m=${m} yo=${yo} db=${db} formatos=${FORMATOS} redes=${[...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])]} area=${(f) => areaDePieza({ formato: f })} activo=${puenteActivo(db)} toast=${toast} />`}
     ${pest === 'identidad' && html`<div class="st-editor">
       <section class="pt-panel">
         <h2 class="pt-h">Identidad</h2>

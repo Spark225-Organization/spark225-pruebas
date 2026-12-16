@@ -174,7 +174,7 @@ function Barra({ plan, creadas, listas }) {
   return html`<span class="fi-barra" title=${`${listas} listas · ${creadas} creadas · ${plan} planeadas`}><i class="cre" style=${`width:${pct(creadas)}%`}></i><i class="lis" style=${`width:${pct(listas)}%`}></i></span>`;
 }
 
-export function PlanTrimestral({ m, yo, db, formatos, redes, area }) {
+export function PlanTrimestral({ m, yo, db, formatos, redes, area, activo, toast }) {
   const [t, setT] = useState(triDe());
   const todos = m.trimestres || {};
   const tri = todos[t] || { cuotas: [], metas: [], fechas: [], notas: '' };
@@ -188,13 +188,26 @@ export function PlanTrimestral({ m, yo, db, formatos, redes, area }) {
   const anterior = todos[moverTri(t, -1)];
   const porArea = ['redes', 'video', 'seo'].map((a) => { const xs = av.filter((x) => area(x.c.formato) === a); return [a, xs.reduce((s, x) => s + x.plan, 0), xs.reduce((s, x) => s + Math.min(x.creadas, x.plan), 0), xs.reduce((s, x) => s + Math.min(x.listas, x.plan), 0)]; }).filter(([, p]) => p);
   const nombreArea = { redes: 'Redes', video: 'Video', seo: 'SEO y anuncios' };
+  // Bloque D: Claude reparte lo que falta del trimestre en el calendario (propuesta; se acepta aquí).
+  const faltan = av.reduce((s, x) => s + Math.max(0, x.plan - x.creadas), 0);
+  const enc = (db.studio_encargos || []).filter((e) => e.tipo === 'trimestre' && e.marca === m.id).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))[0];
+  const enCurso = enc && (enc.estado === 'pendiente' || enc.estado === 'trabajando');
+  const repartir = () => {
+    guardarStudio('studio_encargos', { tipo: 'trimestre', marca: m.id, trimestre: t, estado: 'pendiente' }, yo);
+    toast(activo ? 'Pedido a Claude' : 'En fila: el puente está apagado');
+  };
+  const prop = m.propuestaTri?.trimestre === t ? m.propuestaTri : null;
   return html`<div class="st-editor">
+    ${prop && html`<${PropuestaTri} m=${m} yo=${yo} prop=${prop} formatos=${formatos} toast=${toast} />`}
+    ${enCurso && html`<p class="sr-encargo st-ancho"><i></i>${enc.estado === 'trabajando' ? 'Claude está repartiendo el trimestre… (1 a 3 minutos)' : activo ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`}
+    ${enc?.estado === 'error' && enc.trimestre === t && html`<p class="sr-encargo error st-ancho">Claude no pudo: ${enc.error}</p>`}
     <section class="pt-panel st-ancho">
       <div class="fi-tri-cab">
         <button class="icon-btn" aria-label="Trimestre anterior" onClick=${() => setT(moverTri(t, -1))}>${I('adelante', 'rot-180')}</button>
         <b>${triTxt(t)}</b>
         <button class="icon-btn" aria-label="Trimestre siguiente" onClick=${() => setT(moverTri(t, 1))}>${I('adelante')}</button>
         ${!cuotas.length && anterior?.cuotas?.length > 0 && html`<button class="btn sr-sec" onClick=${() => ct({ cuotas: anterior.cuotas.map((c) => ({ ...c })), metas: (anterior.metas || []).map((x) => ({ ...x })) })}>${I('cadena')}Copiar del trimestre anterior</button>`}
+        ${cuotas.length > 0 && html`<button class="btn prim fi-repartir" disabled=${enCurso || !faltan || !!prop} title=${faltan ? '' : 'Ya está todo creado'} onClick=${repartir}>${I('chat')}${faltan ? `Repartir ${faltan} ${faltan === 1 ? 'pieza' : 'piezas'} con Claude` : 'Todo creado'}</button>`}
       </div>
       ${porArea.length > 0 && html`<div class="fi-areas">${porArea.map(([a, plan, cre, lis]) => html`<div key=${a} class="fi-area"><small>${nombreArea[a]}</small><b>${lis} / ${plan}</b><${Barra} plan=${plan} creadas=${cre} listas=${lis} /><em>${cre} creadas · ${lis} aprobadas</em></div>`)}</div>`}
     </section>
@@ -239,4 +252,38 @@ export function kitTrimestre(m) {
   if ((tri.fechas || []).length) l.push('FECHAS CLAVE: ' + tri.fechas.map((x) => `${x.fecha} ${x.t}`).join(' · '));
   if (tri.notas) l.push('ENFOQUE DEL TRIMESTRE: ' + tri.notas);
   return l.join('\n');
+}
+
+// Propuesta de reparto: cada pieza con su fecha, red, formato, pilar y tema; se eligen y se crean como «idea».
+function PropuestaTri({ m, yo, prop, formatos, toast }) {
+  const [sel, setSel] = useState(new Set(prop.piezas.map((_, i) => i)));
+  const [lista, setLista] = useState(prop.piezas);
+  const pon = (i, c) => setLista(lista.map((x, j) => (j === i ? { ...x, ...c } : x)));
+  const fT = (id) => formatos.find((f) => f.id === id)?.t || id;
+  const crear = () => {
+    const elegidas = lista.filter((_, i) => sel.has(i));
+    for (const x of elegidas) {
+      const video = !!formatos.find((f) => f.id === x.formato)?.video;
+      guardarStudio('studio_piezas', { marca: m.id, red: x.red, fecha: x.fecha, hora: x.hora || '10:00', formato: x.formato, pilar: x.pilar || '', tema: x.tema, brief: x.brief || '', keyword: x.keyword || undefined,
+        tipoVideo: video ? (x.tipoVideo || 'animacion') : undefined, duracion: video ? 20 : undefined, copy: '', motor: 'Claude', estado: 'idea', versiones: [], origenPlan: prop.trimestre,
+        comentarios: [{ quien: yo, cuando: new Date().toISOString(), texto: `Del plan ${triTxt(prop.trimestre)}`, sistema: true }] }, yo);
+    }
+    guardarMarca({ ...m, propuestaTri: null }, yo);
+    toast(`${elegidas.length} piezas creadas en el calendario`);
+  };
+  const porMes = {};
+  lista.forEach((x, i) => { const k = (x.fecha || '').slice(0, 7); (porMes[k] = porMes[k] || []).push(i); });
+  return html`<section class="pt-panel st-ancho fi-propuesta">
+    <h2 class="pt-h">${I('chat')}Claude repartió ${lista.length} piezas <span class="num">${sel.size} elegidas</span></h2>
+    ${prop.resumen && html`<p>${prop.resumen}</p>`}
+    ${Object.keys(porMes).sort().map((k) => html`<div key=${k} class="fi-prop-mes"><b>${k ? new Date(k + '-15').toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }) : 'Sin fecha'}</b>
+      ${porMes[k].sort((a, b) => (lista[a].fecha || '').localeCompare(lista[b].fecha || '')).map((i) => { const x = lista[i]; return html`<div key=${i} class=${'fi-prop-fila' + (sel.has(i) ? '' : ' fuera')}>
+        <input type="checkbox" checked=${sel.has(i)} aria-label="Incluir" onChange=${(e) => { const s = new Set(sel); e.target.checked ? s.add(i) : s.delete(i); setSel(s); }} />
+        <input class="control" type="date" value=${x.fecha} onChange=${(e) => pon(i, { fecha: e.target.value })} />
+        <span class="fi-prop-chip">${x.red} · ${fT(x.formato)}</span>
+        ${x.pilar ? html`<span class="fi-prop-pilar">${x.pilar}</span>` : html`<span></span>`}
+        <input class="control" value=${x.tema} aria-label="Tema" onChange=${(e) => pon(i, { tema: e.target.value })} title=${x.brief || ''} /></div>`; })}</div>`)}
+    <div class="sr-acc"><button class="btn prim" disabled=${!sel.size} onClick=${crear}>${I('check')}Crear ${sel.size} en el calendario</button>
+      <button class="btn sr-sec" onClick=${() => guardarMarca({ ...m, propuestaTri: null }, yo)}>Descartar</button></div>
+  </section>`;
 }

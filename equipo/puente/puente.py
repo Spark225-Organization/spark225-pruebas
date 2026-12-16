@@ -1,0 +1,1426 @@
+#!/usr/bin/env python3
+"""Puente Studio · Portal Studio, bloque 2b (14 dic 2026).
+
+Corre en la Mac de cada persona que lo instale (2.2: un puente por persona). Cada 15 s revisa en el Portal (Supabase, colección studio_encargos) si alguien pidió
+algo a Claude desde Studio:
+  - tipo «pieza»: Claude diseña la pieza en HTML, Chrome la convierte en PNG (y en PDF si es carrusel),
+    se sube a la Biblioteca como una versión nueva y la pieza pasa a «En revisión» con aviso al aprobador.
+  - tipo «parrilla»: Claude propone las piezas del mes y se crean como «Idea» en la parrilla.
+Usa la suscripción de Claude Code de esta Mac (claude -p), sin API. Nada se publica en redes.
+
+Uso:
+  python3 puente.py configurar   # una vez: pide el correo y la contraseña de la cuenta del puente
+  python3 puente.py              # se queda trabajando (lo arranca launchd; ver instalar.sh)
+  python3 puente.py una-vez      # revisa una sola vez y termina (para pruebas)
+
+Solo librería estándar de Python. La sesión (refresh token) se guarda en el Llavero de macOS, nunca en archivo.
+"""
+import base64, datetime, threading, getpass, json, os, random, shutil, socket, string, subprocess, sys, tempfile, time
+import urllib.error, urllib.parse, urllib.request
+import html as html_mod, re
+
+URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
+KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
+LLAVERO = 'portal-studio-puente'
+VERSION = '2.2'
+CADA = 15            # segundos entre revisiones
+LATIDO_CADA = 120    # segundos entre latidos
+CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+CLAUDE = shutil.which('claude') or os.path.expanduser('~/.local/bin/claude')
+FORMATOS = {  # igual que FORMATOS en studio-redes.js
+    'post45': (1080, 1350), 'post11': (1080, 1080), 'carrusel': (1080, 1350), 'story': (1080, 1920),
+    'horizontal': (1200, 627), 'infografia': (1080, 1350), 'texto': (0, 0), 'blog': (0, 0), 'meta': (0, 0), 'google': (0, 0), 'landing': (0, 0),
+    'reel': (1080, 1920), 'video45': (1080, 1350), 'video11': (1080, 1080), 'video169': (1920, 1080),
+}
+VIDEO = {'reel', 'video45', 'video11', 'video169'}
+# Motor de video del Editor Spark (app de Mac del 24 nov): ffmpeg fijo, transcripción y render de animaciones.
+APP_EDITOR = os.path.expanduser('~/Applications/Editor Spark.app/Contents/MacOS/EditorSpark')
+FFMPEG = os.path.expanduser('~/Library/Application Support/EditorSpark/bin/ffmpeg')
+FFPROBE = os.path.expanduser('~/Library/Application Support/EditorSpark/bin/ffprobe')
+TRABAJOS_DIR = os.path.expanduser('~/Library/Application Support/PuenteStudio/trabajos')
+LIMITE_SUBIDA = 48 * 1024 * 1024
+
+
+# 2.2 · Config de esta Mac (no secreta): para quién trabaja primero y si es el puente principal (reportes mensuales).
+CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.json')
+def config():
+    try:
+        return json.load(open(CONFIG))
+    except Exception:
+        return {}
+MAQUINA = socket.gethostname().split('.')[0]
+ID_LATIDO = 'puente-latido-' + re.sub(r'[^a-z0-9]+', '-', MAQUINA.lower()).strip('-')
+
+
+def log(*a):
+    print(datetime.datetime.now().strftime('%d/%m %H:%M:%S'), *a, flush=True)
+
+
+def ahora():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+
+
+def uid(pre):
+    return pre + ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(8))
+
+
+# ---------- Llavero ----------
+def llavero_leer():
+    r = subprocess.run(['security', 'find-generic-password', '-s', LLAVERO, '-w'], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def llavero_guardar(valor):
+    subprocess.run(['security', 'add-generic-password', '-U', '-s', LLAVERO, '-a', 'puente', '-w', valor], check=True, capture_output=True)
+
+
+# Acceso de larga duración de Claude (de «claude setup-token»): así el puente no depende del inicio de sesión de la Mac, que vence.
+LLAVERO_CLAUDE = 'portal-studio-claude'
+
+
+def env_claude():
+    env = dict(os.environ)
+    r = subprocess.run(['security', 'find-generic-password', '-s', LLAVERO_CLAUDE, '-w'], capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        env['CLAUDE_CODE_OAUTH_TOKEN'] = r.stdout.strip()
+    return env
+
+
+def env_conectores():
+    """Los conectores de claude.ai (Semrush, Metricool) solo cargan con la sesión normal de la Mac, no con el acceso de larga duración."""
+    env = dict(os.environ)
+    env.pop('CLAUDE_CODE_OAUTH_TOKEN', None)
+    return env
+
+
+def guardar_token():
+    # Primero el portapapeles: el acceso suele salir partido en 2 renglones; se juntan aquí.
+    clip = subprocess.run(['pbpaste'], capture_output=True, text=True).stdout
+    i = clip.find('sk-ant-')
+    t = ''
+    if i >= 0:
+        # El acceso cabe en 1 o 2 renglones: se junta con el siguiente renglón una sola vez y se para en el primer espacio.
+        partes = clip[i:].replace('\r', '').split('\n')
+        for k, linea in enumerate(partes[:2]):
+            trozo = re.match(r'[A-Za-z0-9_-]*', linea.strip()).group(0)
+            t += trozo
+            if k == 0 and (trozo != linea.rstrip() or len(t) >= 100):
+                break
+        print('Tomé el acceso del portapapeles (%d caracteres).' % len(t))
+    else:
+        print('No encontré el acceso en el portapapeles. Pégalo aquí (empieza con sk-ant-; no se muestra en pantalla).')
+        t = ''.join(getpass.getpass('Acceso: ').split())
+    if not t.startswith('sk-ant-'):
+        raise SystemExit('Eso no parece el acceso de Claude: debe empezar con sk-ant-. No se guardó nada.')
+    subprocess.run(['security', 'add-generic-password', '-U', '-s', LLAVERO_CLAUDE, '-a', 'claude', '-w', t], check=True, capture_output=True)
+    r = subprocess.run([CLAUDE, '-p', '--no-session-persistence', '--output-format', 'json'], input='Responde solo: listo',
+                       capture_output=True, text=True, timeout=120, cwd=tempfile.gettempdir(), env=env_claude())
+    ok = r.returncode == 0 and not json.loads(r.stdout or '{}').get('is_error', True)
+    print('Listo: guardado en el Llavero como «%s» y Claude respondió con él.' % LLAVERO_CLAUDE if ok else 'Se guardó, pero Claude no respondió con ese acceso: revisa que lo copiaste completo y vuelve a correr esto.')
+
+
+# ---------- Supabase (REST) ----------
+class Base:
+    def __init__(self):
+        self.token = None
+        self.vence = 0
+        self.yo = None
+        self.candado = threading.Lock()  # el latido corre en otro hilo: la sesión se renueva una sola vez a la vez
+
+    def _pedir(self, metodo, ruta, cuerpo=None, cab=None, crudo=False, espera=60):
+        h = {'apikey': KEY}
+        if self.token:
+            h['Authorization'] = 'Bearer ' + self.token
+        if cuerpo is not None and not crudo:
+            cuerpo = json.dumps(cuerpo).encode()
+            h['Content-Type'] = 'application/json'
+        h.update(cab or {})
+        req = urllib.request.Request(URL + ruta, data=cuerpo, method=metodo, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=espera) as r:
+                t = r.read()
+                return json.loads(t) if t else None
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f'{metodo} {ruta.split("?")[0]} → {e.code} {e.read().decode()[:300]}')
+
+    def sesion(self, datos):
+        self.token = datos['access_token']
+        self.vence = time.time() + int(datos.get('expires_in', 3600)) - 120
+        llavero_guardar(datos['refresh_token'])  # el refresh token rota: siempre se guarda el último
+
+    def entrar(self, email, password):
+        self.token = None
+        self.sesion(self._pedir('POST', '/auth/v1/token?grant_type=password', {'email': email, 'password': password}))
+
+    def vigente(self):
+        with self.candado:
+            self._vigente()
+
+    def _vigente(self):
+        if self.token and time.time() < self.vence:
+            return
+        rt = llavero_leer()
+        if not rt:
+            raise SystemExit('Sin sesión: corre «python3 puente.py configurar».')
+        self.token = None
+        self.sesion(self._pedir('POST', '/auth/v1/token?grant_type=refresh_token', {'refresh_token': rt}))
+        if not self.yo:
+            self.yo = self._pedir('POST', '/rest/v1/rpc/mi_perfil', {})
+            if not self.yo:
+                raise SystemExit('La cuenta del puente no tiene perfil activo en el Portal (pide que la activen).')
+
+    def docs(self, coleccion, **filtros):
+        self.vigente()
+        q = {'select': 'id,datos', 'coleccion': 'eq.' + coleccion, 'borrado': 'eq.false'}
+        q.update(filtros)
+        return [d['datos'] for d in self._pedir('GET', '/rest/v1/docs?' + urllib.parse.urlencode(q)) or []]
+
+    def doc(self, coleccion, id_):
+        r = self.docs(coleccion, id='eq.' + id_)
+        return r[0] if r else None
+
+    def guardar(self, coleccion, datos, visible_para=None):
+        self.vigente()
+        fila = {'coleccion': coleccion, 'id': datos['id'], 'datos': datos, 'visible_para': visible_para, 'borrado': False}
+        self._pedir('POST', '/rest/v1/docs?on_conflict=coleccion,id', [fila], {'Prefer': 'resolution=merge-duplicates,return=minimal'})
+
+    def subir(self, ruta, contenido, mime):
+        self.vigente()
+        self._pedir('POST', '/storage/v1/object/studio/' + urllib.parse.quote(ruta), contenido, {'Content-Type': mime, 'x-upsert': 'false'}, crudo=True, espera=900)
+
+    def avisar(self, para, texto, ruta):
+        if not para or para == self.yo:
+            return
+        n = {'id': uid('n'), 'para': para, 'cuando': ahora(), 'leido': False, 'tipo': 'studio', 'texto': texto, 'ruta': ruta}
+        self.guardar('avisos', n, [para, self.yo])
+
+
+# ---------- Claude ----------
+def preguntar_claude(prompt, minutos=8):
+    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--disallowed-tools',
+                        'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep', 'NotebookEdit', 'Task'],
+                       input=prompt, capture_output=True, text=True, timeout=minutos * 60, cwd=tempfile.gettempdir(), env=env_claude())
+    if r.returncode != 0:
+        raise RuntimeError('Claude no respondió: ' + (r.stderr or r.stdout)[-400:])
+    salida = json.loads(r.stdout)
+    if salida.get('is_error'):
+        raise RuntimeError('Claude: ' + str(salida.get('result'))[:400])
+    return salida.get('result', '')
+
+
+def claude_agente(prompt, sistema, carpeta, minutos=25):
+    """Claude con herramientas (ffmpeg por Bash, ver fotogramas con Read), solo dentro de la carpeta del trabajo."""
+    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--append-system-prompt', sistema,
+                        '--allowedTools', 'Bash,Read,Write,Edit,Glob,Grep', '--disallowedTools', 'WebFetch,WebSearch',
+                        '--permission-mode', 'acceptEdits'],
+                       input=prompt, capture_output=True, text=True, timeout=minutos * 60, cwd=carpeta, env=env_claude())
+    if r.returncode != 0:
+        raise RuntimeError('Claude no terminó: ' + (r.stderr or r.stdout)[-400:])
+    salida = json.loads(r.stdout)
+    if salida.get('is_error'):
+        raise RuntimeError('Claude: ' + str(salida.get('result'))[:400])
+    return salida.get('result', '')
+
+
+def json_de(texto):
+    """Saca el primer objeto JSON de la respuesta (Claude a veces lo envuelve en ```json)."""
+    i, j = texto.find('{'), texto.rfind('}')
+    if i < 0 or j < 0:
+        raise RuntimeError('Claude no regresó JSON')
+    return json.loads(texto[i:j + 1])
+
+
+# ---------- Render con Chrome ----------
+def png_de_html(html, w, h, carpeta, nombre):
+    ruta_html = os.path.join(carpeta, nombre + '.html')
+    ruta_png = os.path.join(carpeta, nombre + '.png')
+    with open(ruta_html, 'w', encoding='utf-8') as f:
+        f.write(html)
+    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+                    f'--window-size={w},{h}', '--virtual-time-budget=4000', '--allow-file-access-from-files',
+                    f'--screenshot={ruta_png}', 'file://' + ruta_html], capture_output=True, timeout=90)
+    if not os.path.exists(ruta_png):
+        raise RuntimeError('Chrome no generó la imagen')
+    return ruta_png
+
+
+def jpg(ruta_png, lado=None, calidad=88):
+    out = ruta_png.rsplit('.', 1)[0] + (f'-{lado}' if lado else '') + '.jpg'
+    cmd = ['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', str(calidad)]
+    if lado:
+        cmd += ['-Z', str(lado)]
+    subprocess.run(cmd + [ruta_png, '--out', out], capture_output=True, check=True)
+    return out
+
+
+def tam_jpg(datos):
+    """Ancho y alto de un JPEG (marcador SOF)."""
+    i = 2
+    while i < len(datos):
+        if datos[i] != 0xFF:
+            i += 1
+            continue
+        m = datos[i + 1]
+        if m in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(datos[i + 7:i + 9], 'big'), int.from_bytes(datos[i + 5:i + 7], 'big')
+        i += 2 + int.from_bytes(datos[i + 2:i + 4], 'big')
+    raise RuntimeError('JPEG sin tamaño')
+
+
+def pdf_de_jpgs(rutas, salida):
+    """PDF mínimo: una página por lámina, del tamaño de la imagen (para carruseles de LinkedIn)."""
+    objs = []
+    paginas = []
+    for r in rutas:
+        datos = open(r, 'rb').read()
+        w, h = tam_jpg(datos)
+        img = len(objs) + 3
+        objs.append(b'<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n' % (w, h, len(datos)) + datos + b'\nendstream')
+        cont = b'q %d 0 0 %d 0 0 cm /Im0 Do Q' % (w, h)
+        objs.append(b'<< /Length %d >>\nstream\n' % len(cont) + cont + b'\nendstream')
+        objs.append(b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /XObject << /Im0 %d 0 R >> >> /Contents %d 0 R >>' % (w, h, img, img + 1))
+        paginas.append(img + 2)
+    todos = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [%s] /Count %d >>' % (b' '.join(b'%d 0 R' % p for p in paginas), len(paginas))] + objs
+    out = bytearray(b'%PDF-1.4\n')
+    pos = []
+    for n, o in enumerate(todos, 1):
+        pos.append(len(out))
+        out += b'%d 0 obj\n' % n + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(todos) + 1) + b''.join(b'%010d 00000 n \n' % p for p in pos)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(todos) + 1, x)
+    open(salida, 'wb').write(out)
+    return salida
+
+
+def data_url(ruta, mime='image/jpeg'):
+    return f'data:{mime};base64,' + base64.b64encode(open(ruta, 'rb').read()).decode()
+
+
+# ---------- Trabajos ----------
+REGLAS_HTML = """
+FORMATO DE RESPUESTA (obligatorio): responde SOLO con un objeto JSON, sin texto antes ni después:
+{"copy": "texto del post listo para publicar (si ya hay copy, mejóralo sin cambiar el sentido)",
+ "laminas": ["<!DOCTYPE html>…", "…"]}
+Cada elemento de "laminas" es un documento HTML completo que se convierte en una imagen de exactamente %(w)d × %(h)d px:
+- body sin márgenes, de %(w)dpx × %(h)dpx, overflow hidden; nada puede salirse del lienzo.
+- Solo HTML y CSS en línea (puedes usar Google Fonts con <link>). Sin JavaScript, sin imágenes externas.
+- %(logo)s
+- %(cuantas)s
+- Texto grande y legible en celular: títulos de 64 px o más, texto de 30 px o más.
+"""
+
+
+def trabajo_pieza(b, e):
+    p = b.doc('studio_piezas', e['pieza'])
+    m = b.doc('studio_marcas', e['marca'])
+    if not p or not m:
+        raise RuntimeError('La pieza o la marca ya no existe')
+    w, h = FORMATOS.get(p.get('formato'), (1080, 1350))
+    if not w:
+        w, h = 1080, 1350
+    carpeta = tempfile.mkdtemp(prefix='puente-')
+    logo = (m.get('logos') or [{}])[0].get('src')
+    if logo and logo.startswith('data:'):
+        ext = 'svg' if 'svg' in logo[:30] else 'webp' if 'webp' in logo[:30] else 'png'
+        open(os.path.join(carpeta, 'logo.' + ext), 'wb').write(base64.b64decode(logo.split(',', 1)[1]))
+        txt_logo = f'El logo de la marca está en el archivo «logo.{ext}» (misma carpeta): úsalo con <img src="logo.{ext}">, sin deformarlo ni cambiarle el color.'
+    elif m.get('libre'):
+        txt_logo = 'Pieza sin cliente: no pongas logo ni nombre de marca; diseño limpio y profesional con colores sobrios.'
+    else:
+        txt_logo = 'No hay logo: escribe el nombre de la marca en tipografía de títulos.'
+    carrusel = p.get('formato') == 'carrusel'
+    cuantas = 'Entre 5 y 8 láminas: portada con gancho, una idea por lámina y cierre con llamada a la acción.' if carrusel else 'Una sola lámina.'
+    prompt = (e.get('prompt') or '') + '\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n') if e.get('indicaciones') else '')
+    prompt += REGLAS_HTML % {'w': w, 'h': h, 'logo': txt_logo, 'cuantas': cuantas}
+    log('Claude diseña', p.get('tema') or p['id'])
+    r = json_de(preguntar_claude(prompt))
+    laminas = [x for x in r.get('laminas') or [] if isinstance(x, str) and '<' in x][:10]
+    if not laminas:
+        raise RuntimeError('Claude no regresó láminas')
+    ids, jpgs = [], []
+    base_nombre = (p.get('tema') or 'pieza')[:40]
+    for i, html in enumerate(laminas, 1):
+        paso(b, e, f'Convirtiendo la lámina {i} de {len(laminas)} en imagen…')
+        png = png_de_html(html, w, h, carpeta, f'lamina-{i}')
+        mini = jpg(png, 480, 80)
+        jpgs.append(jpg(png))
+        rid = uid('rc')
+        ruta = f"{m['id']}/{rid}-claude-{i}.png"
+        datos = open(png, 'rb').read()
+        b.subir(ruta, datos, 'image/png')
+        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'{base_nombre} · {i}' if len(laminas) > 1 else base_nombre,
+                                      'tipo': 'imagen', 'herramienta': 'Claude', 'nota': p.get('tema') or '',
+                                      'archivo': {'ruta': ruta, 'mime': 'image/png', 'tam': len(datos), 'nombre': f'lamina-{i}.png'},
+                                      'miniatura': data_url(mini), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+        ids.append(rid)
+    paso(b, e, 'Guardando en la Biblioteca…')
+    if carrusel and len(jpgs) > 1:  # LinkedIn publica carruseles como documento PDF
+        pdf = pdf_de_jpgs(jpgs, os.path.join(carpeta, 'carrusel.pdf'))
+        rid = uid('rc')
+        ruta = f"{m['id']}/{rid}-claude-carrusel.pdf"
+        datos = open(pdf, 'rb').read()
+        b.subir(ruta, datos, 'application/pdf')
+        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': base_nombre + ' · PDF', 'tipo': 'documento', 'herramienta': 'Claude',
+                                      'nota': 'Carrusel en PDF para LinkedIn', 'archivo': {'ruta': ruta, 'mime': 'application/pdf', 'tam': len(datos), 'nombre': 'carrusel.pdf'},
+                                      'miniatura': data_url(jpg(png_de_html(laminas[0], w, h, carpeta, 'portada'), 480, 80)),
+                                      'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+        ids.append(rid)
+    shutil.rmtree(carpeta, ignore_errors=True)
+    # Se relee la pieza justo antes de guardar, por si alguien la editó mientras Claude trabajaba.
+    p = b.doc('studio_piezas', e['pieza']) or p
+    versiones = p.get('versiones') or []
+    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude'})
+    p['versiones'] = versiones
+    if r.get('copy') and not (p.get('copy') or '').strip():
+        p['copy'] = r['copy']
+    nota = 'Claude hizo la versión %d' % len(versiones) + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
+    p['estado'] = 'revision' if (p.get('copy') or '').strip() else 'produccion'
+    p['actualizado'] = ahora()
+    b.guardar('studio_piezas', p)
+    ruta = '#/studio/pieza/' + p['id']
+    if p['estado'] == 'revision':
+        b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
+    b.avisar(e.get('por'), f"Claude terminó la versión {len(versiones)} de «{p.get('tema') or 'pieza'}».", ruta)
+    return f'{len(ids)} archivo(s)'
+
+
+def trabajo_parrilla(b, e):
+    m = b.doc('studio_marcas', e['marca'])
+    if not m:
+        raise RuntimeError('La marca ya no existe')
+    mes = e['mes']  # AAAA-MM
+    prompt = (e.get('prompt') or '') + f"""
+
+TAREA: propone la parrilla de contenido de {mes} para esta marca: {e.get('cuantas', 8)} piezas repartidas en el mes
+(días hábiles, sin amontonar dos en el mismo día de la misma red), en las redes de sus perfiles.
+{('INDICACIONES: ' + e['indicaciones']) if e.get('indicaciones') else ''}
+Formatos válidos: post45 (post 4:5), post11 (post 1:1), carrusel, story, horizontal, infografia, texto, reel (video 9:16), video45, video11, video169, blog, meta (anuncio Meta), google (anuncio de búsqueda), landing.
+Responde SOLO con JSON, sin texto antes ni después:
+{{"piezas": [{{"fecha": "{mes}-DD", "hora": "HH:MM", "red": "LinkedIn", "formato": "carrusel", "tema": "…", "brief": "ángulo y datos clave", "copy": "texto del post"}}]}}
+"""
+    log('Claude propone parrilla', m['nombre'], mes)
+    r = json_de(preguntar_claude(prompt))
+    n = 0
+    for x in (r.get('piezas') or [])[:31]:
+        f = str(x.get('fecha') or '')
+        if not f.startswith(mes):
+            continue
+        b.guardar('studio_piezas', {'id': uid('pz'), 'marca': m['id'], 'red': x.get('red') or 'LinkedIn', 'fecha': f[:10], 'hora': x.get('hora') or '10:00',
+                                    'formato': x.get('formato') if x.get('formato') in FORMATOS else 'post45', 'tema': x.get('tema') or '',
+                                    'brief': x.get('brief') or '', 'copy': x.get('copy') or '', 'motor': 'Claude', 'estado': 'idea',
+                                    'versiones': [], 'comentarios': [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'La propuso Claude', 'sistema': True}],
+                                    'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+        n += 1
+    b.avisar(e.get('por'), f"Claude propuso {n} piezas para {m['nombre']} ({mes}).", '#/studio/redes')
+    return f'{n} piezas'
+
+
+# ---------- Video (bloque 3) ----------
+SISTEMA_VIDEO = f"""Eres el motor de video de Portal Studio (Spark225). Haces videos para redes (Instagram, TikTok, YouTube, LinkedIn).
+Reglas:
+- Trabaja SOLO dentro de la carpeta actual. Los archivos de ./entrada/ son de solo lectura.
+- Herramientas: ffmpeg ({FFMPEG}) y ffprobe ({FFPROBE}).
+  Animar (motion graphics): "{APP_EDITOR}" --render <anim.html> <salida.mp4> --size ANCHOxALTO --fps 30 --duration SEGUNDOS
+- Temporales en ./_trabajo/. El entregable final va en ./salida/final.mp4 (uno solo): MP4 H.264 + AAC, yuv420p, -movflags +faststart,
+  -c:v libx264 -preset veryfast -crf 21. Debe pesar menos de 45 MB (si no, baja la calidad).
+- Para entender un video, extrae fotogramas pequeños (480 px) a ./_trabajo/frames y míralos con Read.
+- Reencuadre: no deformes; recorta siguiendo a la persona; si no cabe, fondo desenfocado del mismo video.
+- Subtítulos: si existe ./_trabajo/transcripciones/entrada.json (palabras con tiempos), quémalos grandes y legibles con la tipografía y colores de la marca,
+  2 a 5 palabras por bloque, corrigiendo errores obvios. Si recortas, recalcula tiempos. Si no hay transcripción, no inventes subtítulos.
+- Animaciones HTML para --render: html y body de ANCHO×ALTO exactos, margin 0, overflow hidden; anima con @keyframes CSS; sin Date.now,
+  setTimeout ni Math.random; sin internet (fuentes del sistema o -apple-system); logo con ruta file:// absoluta.
+  Antes del render final, renderiza a --fps 6, revisa 4 fotogramas con Read y corrige. Márgenes seguros 8%; en 9:16 deja libre el 15% inferior.
+  Si no hay música agrega audio silencioso (anullsrc).
+- Contenido de salud: sin promesas de curación, sin antes y después, sin datos de pacientes (COFEPRIS).
+- Escribe también ./salida/copy.txt con el texto del post para la red (voz de la marca, con llamada a la acción).
+- No uses internet. Al final responde en 1 o 2 frases qué hiciste, en español sencillo."""
+
+
+def id_drive(url):
+    import re
+    m = re.search(r'/d/([A-Za-z0-9_-]{20,})', url or '') or re.search(r'[?&]id=([A-Za-z0-9_-]{20,})', url or '')
+    return m.group(1) if m else None
+
+
+def bajar_drive(url, destino):
+    fid = id_drive(url)
+    if not fid:
+        raise RuntimeError('El enlace no parece de un archivo de Google Drive')
+    req = urllib.request.Request(f'https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t', headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        if 'text/html' in (r.headers.get('Content-Type') or ''):
+            raise RuntimeError('Drive no dejó bajar el video: compártelo como «Cualquiera con el enlace»')
+        with open(destino, 'wb') as f:
+            shutil.copyfileobj(r, f, 1024 * 1024)
+    if os.path.getsize(destino) < 10000:
+        raise RuntimeError('El archivo de Drive llegó vacío')
+    return destino
+
+
+def kit_carpeta(m, carpeta):
+    """Escribe el logo de la marca en la carpeta y regresa el texto para Claude."""
+    logo = (m.get('logos') or [{}])[0].get('src')
+    if logo and logo.startswith('data:'):
+        ext = 'svg' if 'svg' in logo[:30] else 'webp' if 'webp' in logo[:30] else 'png'
+        ruta = os.path.join(carpeta, 'entrada', 'logo.' + ext)
+        open(ruta, 'wb').write(base64.b64decode(logo.split(',', 1)[1]))
+        return f'Logo de la marca: {ruta} (no lo deformes ni le cambies el color).'
+    return 'No hay logo: usa el nombre de la marca en tipografía de títulos.'
+
+
+def subir_video(b, e, m, p, ruta_mp4, carpeta):
+    if os.path.getsize(ruta_mp4) > LIMITE_SUBIDA:  # último recurso: comprimir
+        chico = os.path.join(carpeta, '_trabajo', 'final-chico.mp4')
+        subprocess.run([FFMPEG, '-v', 'error', '-y', '-i', ruta_mp4, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', chico], check=True, timeout=1800)
+        ruta_mp4 = chico
+        if os.path.getsize(ruta_mp4) > LIMITE_SUBIDA:
+            raise RuntimeError('El video final pesa más de 48 MB aun comprimido')
+    cuadro = os.path.join(carpeta, '_trabajo', 'portada.jpg')
+    subprocess.run([FFMPEG, '-v', 'error', '-y', '-ss', '1', '-i', ruta_mp4, '-frames:v', '1', '-vf', 'scale=480:-2', cuadro], timeout=120)
+    rid = uid('rc')
+    ruta = f"{m['id']}/{rid}-claude-video.mp4"
+    datos = open(ruta_mp4, 'rb').read()
+    b.subir(ruta, datos, 'video/mp4')
+    nombre = (p.get('tema') or 'video')[:40]
+    b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': nombre, 'tipo': 'video', 'herramienta': 'Claude', 'nota': p.get('tema') or '',
+                                  'archivo': {'ruta': ruta, 'mime': 'video/mp4', 'tam': len(datos), 'nombre': 'video.mp4'},
+                                  'miniatura': data_url(cuadro) if os.path.exists(cuadro) else None, 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+    return rid
+
+
+def cerrar_pieza(b, e, m, ids, nota, copy=None):
+    p = b.doc('studio_piezas', e['pieza'])
+    versiones = p.get('versiones') or []
+    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude'})
+    p['versiones'] = versiones
+    if copy and not (p.get('copy') or '').strip():
+        p['copy'] = copy
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
+    p['estado'] = 'revision' if (p.get('copy') or '').strip() else 'produccion'
+    p['actualizado'] = ahora()
+    b.guardar('studio_piezas', p)
+    ruta = '#/studio/pieza/' + p['id']
+    if p['estado'] == 'revision':
+        b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
+    b.avisar(e.get('por'), f"Claude terminó la versión {len(versiones)} de «{p.get('tema') or 'pieza'}».", ruta)
+
+
+def trabajo_video(b, e):
+    """Edita un video grabado (enlace de Drive) o crea una animación de marca, con el motor del Editor Spark."""
+    p = b.doc('studio_piezas', e['pieza'])
+    m = b.doc('studio_marcas', e['marca'])
+    if not p or not m:
+        raise RuntimeError('La pieza o la marca ya no existe')
+    w, h = FORMATOS.get(p.get('formato'), (1080, 1920))
+    carpeta = os.path.join(TRABAJOS_DIR, e['id'])
+    for d in ('entrada', 'salida', '_trabajo/transcripciones'):
+        os.makedirs(os.path.join(carpeta, d), exist_ok=True)
+    partes = [e.get('prompt') or '', kit_carpeta(m, carpeta), f'Formato de salida: {w}x{h} px.']
+    nota_voz = ''
+    if e['tipo'] == 'video_editar':
+        log('Bajando video de Drive', p.get('tema'))
+        video = bajar_drive(p.get('video_drive'), os.path.join(carpeta, 'entrada', 'entrada.mp4'))
+        t = subprocess.run([APP_EDITOR, '--transcribe', video, os.path.join(carpeta, '_trabajo/transcripciones/entrada.srt'),
+                            '--words', os.path.join(carpeta, '_trabajo/transcripciones/entrada.json')], capture_output=True, text=True, timeout=1800)
+        if t.returncode != 0:
+            nota_voz = ' Sin subtítulos: falta el permiso de reconocimiento de voz de macOS para Editor Spark.'
+            log('Sin transcripción:', (t.stderr or '')[-200:])
+        partes.append(f'Video a editar: {video}. Edítalo para la red {p.get("red")} y expórtalo a ./salida/final.mp4.')
+    else:
+        dur = int(p.get('duracion') or 10)
+        partes.append(f'Crea una animación de marca de {dur} segundos y renderízala a ./salida/final.mp4.')
+    if e.get('indicaciones'):
+        partes.append('INDICACIONES EXTRA: ' + e['indicaciones'])
+    log('Claude hace el video', p.get('tema') or p['id'])
+    resumen = claude_agente('\n\n'.join(partes), SISTEMA_VIDEO, carpeta)
+    final = os.path.join(carpeta, 'salida', 'final.mp4')
+    if not os.path.exists(final):
+        raise RuntimeError('Claude no entregó el video: ' + resumen[-200:])
+    rid = subir_video(b, e, m, p, final, carpeta)
+    ruta_copy = os.path.join(carpeta, 'salida', 'copy.txt')
+    copy = open(ruta_copy, encoding='utf-8').read().strip() if os.path.exists(ruta_copy) else None
+    cerrar_pieza(b, e, m, [rid], 'Claude hizo el video: ' + resumen.strip()[:600] + nota_voz, copy)
+    shutil.rmtree(carpeta, ignore_errors=True)
+    return 'video listo' + nota_voz
+
+
+def trabajo_guion(b, e):
+    """Guion para HeyGen o prompts de escenas para IA generativa: se guardan en la pieza para copiarlos."""
+    p = b.doc('studio_piezas', e['pieza'])
+    if not p:
+        raise RuntimeError('La pieza ya no existe')
+    r = json_de(preguntar_claude((e.get('prompt') or '') + '\n' + (('INDICACIONES EXTRA: ' + e['indicaciones']) if e.get('indicaciones') else '') +
+                                 '\nResponde SOLO con JSON: {"guion": "…", "copy": "texto del post"}'))
+    p = b.doc('studio_piezas', e['pieza']) or p
+    p['guion'] = r.get('guion') or ''
+    if r.get('copy') and not (p.get('copy') or '').strip():
+        p['copy'] = r['copy']
+    if p.get('estado') in ('idea', 'cambios'):
+        p['estado'] = 'produccion'
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'Claude escribió el guion', 'sistema': True}]
+    p['actualizado'] = ahora()
+    b.guardar('studio_piezas', p)
+    b.avisar(e.get('por'), f"Claude escribió el guion de «{p.get('tema') or 'pieza'}».", '#/studio/pieza/' + p['id'])
+    return 'guion listo'
+
+
+# ---------- SEO y anuncios (bloque 4) ----------
+def claude_semrush(prompt, minutos=12):
+    """Claude sin herramientas locales, pero con el conector de Semrush de esta Mac."""
+    exigir('semrush')
+    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--allowedTools', 'mcp__claude_ai_Semrush',
+                        '--disallowedTools', 'Bash', 'Edit', 'Write', 'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'NotebookEdit', 'Task'],
+                       input=prompt, capture_output=True, text=True, timeout=minutos * 60, cwd=tempfile.gettempdir(), env=env_conectores())
+    if r.returncode != 0:
+        raise RuntimeError('Claude no respondió: ' + (r.stderr or r.stdout)[-400:])
+    salida = json.loads(r.stdout)
+    if salida.get('is_error'):
+        raise RuntimeError('Claude: ' + str(salida.get('result'))[:400])
+    return salida.get('result', '')
+
+
+SEMRUSH = ('Usa las herramientas de Semrush (base de datos de México, «mx», salvo que la marca indique otro país). '
+           'Si Semrush falla, sigue sin datos y pon "semrush": null.')
+SEO_PEDIDO = {
+    'blog': SEMRUSH + """
+1. Investiga la palabra clave: volumen, dificultad (KD), intención, palabras relacionadas y preguntas frecuentes; mira qué páginas posicionan arriba.
+2. Escribe el artículo para ganarles: 900 a 1,500 palabras, en Markdown, con H2 y H3, párrafos cortos, datos citando la fuente, y una llamada a la acción final.
+Responde SOLO con JSON:
+{"semrush": {"palabra": "…", "volumen": 0, "kd": 0, "intencion": "…", "cpc": 0, "relacionadas": ["…"], "preguntas": ["…"], "competencia": ["dominio.com"]},
+ "seo": {"titulo": "máx. 60 caracteres", "meta": "máx. 155 caracteres", "slug": "url-corta", "cuerpo": "Markdown completo", "faq": [{"p": "…", "r": "…"}], "enlaces": ["temas para enlace interno"]},
+ "copy": "post corto para compartir el artículo en redes"}""",
+    'meta': """Escribe 4 variantes de anuncio para Meta (Facebook e Instagram), cada una con un ángulo distinto (dolor, beneficio, prueba, urgencia).
+Límites: texto principal hasta 125 caracteres visibles (puede seguir), titular máx. 40, descripción máx. 30, botón de Meta (Más información, Registrarte, Enviar mensaje, Reservar, Contactarnos…).
+Si es salud o clínica: cumple las políticas de Meta para salud (no aludir a condiciones personales del usuario: nada de «¿Sufres de…?») y COFEPRIS.
+Responde SOLO con JSON: {"anuncios": [{"angulo": "…", "texto": "…", "titular": "…", "descripcion": "…", "cta": "…"}], "copy": "resumen de la campaña en una línea"}""",
+    'google': SEMRUSH + """
+1. Investiga palabras clave para esta oferta: 10 a 20 con volumen, CPC y dificultad; agrúpalas por intención.
+2. Escribe un anuncio adaptable de búsqueda: 15 titulares de máx. 30 caracteres y 4 descripciones de máx. 90, ruta de URL (2 partes de máx. 15), y palabras negativas.
+Responde SOLO con JSON:
+{"semrush": {"palabra": "…", "volumen": 0, "kd": 0, "cpc": 0},
+ "google": {"keywords": [{"kw": "…", "vol": 0, "cpc": 0, "kd": 0, "concordancia": "frase|exacta|amplia"}], "titulares": ["…"], "descripciones": ["…"], "ruta": ["…", "…"], "negativas": ["…"]},
+ "copy": "resumen de la campaña en una línea"}""",
+    'landing': """Diseña una landing page completa en un solo archivo HTML (CSS en línea, responsive, sin JavaScript externo): héroe con propuesta de valor,
+beneficios, prueba social (sin inventar testimonios ni cifras: deja marcadores [testimonio] o [dato]), preguntas frecuentes y formulario o botón a la URL destino.
+Usa colores, tipografías (Google Fonts) y tono de la marca; el logo va como <img src="LOGO"> (se reemplaza después).
+Responde SOLO con JSON: {"landing": "<!DOCTYPE html>…", "seo": {"titulo": "…", "meta": "…"}, "copy": "resumen en una línea"}""",
+}
+
+
+def trabajo_seo(b, e):
+    p = b.doc('studio_piezas', e['pieza'])
+    m = b.doc('studio_marcas', e['marca'])
+    if not p or not m:
+        raise RuntimeError('La pieza o la marca ya no existe')
+    f = p.get('formato')
+    if f not in SEO_PEDIDO:
+        raise RuntimeError('Formato sin trabajo de SEO: ' + str(f))
+    prompt = (e.get('prompt') or '') + '\n\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n\n') if e.get('indicaciones') else '') + SEO_PEDIDO[f]
+    log('Claude trabaja', f, p.get('tema') or p['id'])
+    r = json_de(claude_semrush(prompt))
+    p = b.doc('studio_piezas', e['pieza']) or p
+    for k in ('semrush', 'seo', 'anuncios', 'google'):
+        if r.get(k) is not None:
+            p[k] = r[k]
+    if r.get('landing'):
+        logo = (m.get('logos') or [{}])[0].get('src') or ''
+        p['landing'] = r['landing'].replace('src="LOGO"', f'src="{logo}"') if logo else r['landing']
+    if r.get('copy') and not (p.get('copy') or '').strip():
+        p['copy'] = r['copy']
+    versiones = p.get('versiones') or []
+    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': [], 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude'})
+    p['versiones'] = versiones
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': f'Claude hizo la versión {len(versiones)}' + (' con datos de Semrush' if r.get('semrush') else ''), 'sistema': True}]
+    p['estado'] = 'revision'
+    p['actualizado'] = ahora()
+    b.guardar('studio_piezas', p)
+    ruta = '#/studio/pieza/' + p['id']
+    b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
+    b.avisar(e.get('por'), f"Claude terminó «{p.get('tema') or 'pieza'}».", ruta)
+    return f + ' listo'
+
+
+
+# ---------- Investigación y reportes (bloque 5) ----------
+MCP = {'semrush': 'mcp__claude_ai_Semrush', 'pubmed': 'mcp__claude_ai_PubMed', 'metricool': ','.join('mcp__claude_ai_Metricool_Social_Media_Management__' + h for h in  # solo lectura: nada de programar ni publicar
+    ('getBrandSettings', 'getAnalyticsAvailableMetrics', 'getAnalyticsDataByMetrics', 'getBestTimeToPostByNetwork', 'getBrandTags', 'getScheduledPosts'))}
+HERRAMIENTAS = {'competencia': ['semrush'], 'redes': ['metricool'], 'medica': [], 'mensual': ['metricool', 'semrush']}  # PubMed: directo a NCBI (abajo)
+MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+TIPO_TXT = {'competencia': 'Competencia y mercado', 'redes': 'Rendimiento de redes', 'medica': 'Investigación médica', 'mensual': 'Reporte mensual'}
+
+
+def mes_txt(m):
+    y, mm = (m or '2000-01').split('-')
+    return f'{MESES[int(mm) - 1]} {y}'
+
+
+APAGADAS = set()  # 2.2 · herramientas que un administrador apagó en Studio › Conexiones (se relee en cada revisión)
+NOMBRE_HERR = {'semrush': 'Semrush', 'metricool': 'Metricool', 'pubmed': 'PubMed', 'editor': 'Editor Spark', 'heygen': 'HeyGen', 'higgsfield': 'Higgsfield'}
+
+
+def exigir(herr):
+    if herr in APAGADAS:
+        raise RuntimeError(f'{NOMBRE_HERR.get(herr, herr)} está apagada en Studio › Conexiones. Préndela ahí para usarla.')
+
+
+def claude_mcp(prompt, conectores, minutos=15, extra=()):
+    """Claude sin herramientas locales, solo con los conectores pedidos (Semrush, PubMed, Metricool) que sigan prendidos."""
+    pedidos = list(conectores)
+    conectores = [c for c in pedidos if c not in APAGADAS]
+    if pedidos and not conectores:
+        exigir(pedidos[0])
+    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--allowedTools', ','.join([MCP[c] for c in conectores] + list(extra)),
+                        '--disallowedTools', *[h for h in ('Bash', 'Edit', 'Write', 'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'NotebookEdit', 'Task') if h not in extra]],
+                       input=prompt, capture_output=True, text=True, timeout=minutos * 60, cwd=tempfile.gettempdir(), env=env_conectores())
+    if r.returncode != 0:
+        raise RuntimeError('Claude no respondió: ' + (r.stderr or r.stdout)[-400:])
+    salida = json.loads(r.stdout)
+    if salida.get('is_error'):
+        raise RuntimeError('Claude: ' + str(salida.get('result'))[:400])
+    return salida.get('result', '')
+
+
+# PubMed directo (E-utilities de NCBI, público): el conector no carga confiable en modo automático y así los PMID siempre son reales.
+NCBI = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'
+
+
+def ncbi(ruta, **q):
+    q.update(tool='portal-studio', db='pubmed')
+    with urllib.request.urlopen(NCBI + ruta + '?' + urllib.parse.urlencode(q), timeout=60) as r:
+        return r.read()
+
+
+def pubmed(consultas, maximo=24):
+    exigir('pubmed')
+    import xml.etree.ElementTree as ET
+    pmids = []
+    for c in consultas[:4]:
+        r = json.loads(ncbi('esearch.fcgi', term=c, retmax=12, sort='relevance', retmode='json', datetype='pdat', reldate=3650))
+        for p in r.get('esearchresult', {}).get('idlist', []):
+            if p not in pmids:
+                pmids.append(p)
+        time.sleep(0.4)
+    pmids = pmids[:maximo]
+    if not pmids:
+        return []
+    raiz = ET.fromstring(ncbi('efetch.fcgi', id=','.join(pmids), retmode='xml'))
+    arts = []
+    for a in raiz.findall('.//PubmedArticle'):
+        txt = lambda x: ''.join(x.itertext()).strip() if x is not None else ''
+        autores = [txt(au.find('LastName')) for au in a.findall('.//Author')][:3]
+        arts.append({'pmid': txt(a.find('.//PMID')), 'titulo': txt(a.find('.//ArticleTitle')), 'revista': txt(a.find('.//Journal/Title')),
+                     'año': txt(a.find('.//PubDate/Year')) or txt(a.find('.//PubDate/MedlineDate'))[:4],
+                     'autores': ', '.join(x for x in autores if x) + (' et al.' if len(a.findall('.//Author')) > 3 else ''),
+                     'tipo': ', '.join(txt(t) for t in a.findall('.//PublicationType'))[:120],
+                     'resumen': ' '.join(txt(x) for x in a.findall('.//AbstractText'))[:1800]})
+    return arts
+
+
+def kit_texto(m):
+    l = [f"MARCA: {m.get('nombre')}"]
+    if m.get('tono'):
+        l.append('TONO: ' + m['tono'])
+    if m.get('publicos'):
+        l.append('PÚBLICOS: ' + m['publicos'])
+    if m.get('perfiles'):
+        l.append('PERFILES: ' + ' · '.join(f"{p.get('red')} {p.get('usuario') or ''}".strip() for p in m['perfiles']))
+    if m.get('reglas'):
+        l.append('REGLAS: ' + m['reglas'])
+    if m.get('medico'):
+        l.append('CONTENIDO MÉDICO: cumplir COFEPRIS; nada se publica sin el visto bueno del médico.')
+    f, p = m.get('feeling') or {}, m.get('plan') or {}  # ficha del cliente (bloque B), igual que kitFicha en studio-ficha.js
+    for k, t in (('personalidad', 'PERSONALIDAD'), ('arquetipo', 'ARQUETIPO'), ('emociones', 'CÓMO DEBE SENTIRSE LA GENTE'), ('si', 'PALABRAS QUE SÍ'),
+                 ('no', 'PALABRAS QUE NO'), ('visual', 'ESTILO VISUAL'), ('diferenciador', 'DIFERENCIADOR')):
+        if f.get(k):
+            l.append(f'{t}: {f[k]}')
+    if p.get('propuesta'):
+        l.append('PROPUESTA DE VALOR: ' + p['propuesta'])
+    if p.get('objetivos'):
+        l.append('OBJETIVOS: ' + ' · '.join(x.strip() for x in p['objetivos'].split('\n') if x.strip()))
+    if p.get('pilares'):
+        l.append('PILARES: ' + ' · '.join(f"{x.get('nombre')} ({x.get('pct') or '?'} %): {x.get('desc') or ''}" for x in p['pilares']))
+    if p.get('mensajes'):
+        l.append('MENSAJES CLAVE: ' + ' · '.join(x.strip() for x in p['mensajes'].split('\n') if x.strip()))
+    hoy = time.localtime()  # plan trimestral en curso (bloque C), igual que kitTrimestre en studio-ficha.js
+    tri = (m.get('trimestres') or {}).get(f'{hoy.tm_year}-T{(hoy.tm_mon - 1) // 3 + 1}') or {}
+    if tri.get('cuotas'):
+        l.append('PLAN DEL TRIMESTRE: ' + ' · '.join(f"{c.get('cantidad')} {c.get('formato')} en {c.get('red')}" + (f" ({c['pilar']})" if c.get('pilar') else '') for c in tri['cuotas']))
+    if tri.get('metas'):
+        l.append('METAS DEL TRIMESTRE: ' + ' · '.join(f"{x.get('t')}: {x.get('meta')}" for x in tri['metas']))
+    if tri.get('fechas'):
+        l.append('FECHAS CLAVE: ' + ' · '.join(f"{x.get('fecha')} {x.get('t')}" for x in tri['fechas']))
+    if tri.get('notas'):
+        l.append('ENFOQUE DEL TRIMESTRE: ' + tri['notas'])
+    return '\n'.join(l)
+
+
+FORMATO_ESTUDIO = """
+REGLAS (obligatorias):
+- Toda cifra sale de una herramienta y dice de cuál ("Semrush", "Metricool", "PubMed PMID …"). Si no hay dato, escribe "sin datos"; nunca inventes ni estimes sin decir que es supuesto.
+- Si un conector falla o no está autorizado, sigue con lo demás y dilo en el resumen.
+- Es un reporte para el cliente: sin precios, honorarios ni cotización de Spark225. Sí resultados, alcance y proyecciones (marcadas como proyección).
+- Sin datos de pacientes. Si es salud: COFEPRIS, sin promesas de curación.
+- Español de México, claro y directo.
+FORMATO DE RESPUESTA: SOLO un objeto JSON, sin texto antes ni después:
+{"resumen": "3 a 5 frases con lo más importante",
+ "kpis": [{"etq": "nombre corto", "valor": "número o texto", "nota": "comparación o contexto", "fuente": "Semrush|Metricool|PubMed"}],
+ "secciones": [{"titulo": "…", "texto": "Markdown (párrafos y viñetas)", "tabla": {"cols": ["…"], "filas": [["…"]]}}],
+ "hallazgos": [{"titulo": "…", "detalle": "qué encontraste y por qué importa", "fuente": "…",
+   "accion": {"formato": "blog|meta|google|landing|post|carrusel|infografia|reel", "tema": "título de la pieza a crear", "brief": "qué debe decir", "keyword": "si aplica"}}],
+ "fuentes": [{"t": "descripción", "url": "https://… (si hay)"}]}
+De 4 a 8 kpis, de 3 a 6 secciones, de 4 a 8 hallazgos (cada uno con una acción concreta). "tabla" es opcional."""
+
+
+def pedido_estudio(est, m, piezas):
+    t = est.get('tipo')
+    en = est.get('entrada') or {}
+    inv = m.get('investigacion') or {}
+    pais = inv.get('pais') or 'México'
+    base = 'mx' if pais.lower().startswith('m') else 'la base del país ' + pais
+    dominio = en.get('dominio') or inv.get('dominio') or ''
+    comp = en.get('competidores') or inv.get('competidores') or ''
+    nombre_mc = inv.get('metricool') or m.get('nombre')
+    l = [f"Eres analista de Spark225. Estudio: {TIPO_TXT.get(t, t)} para la marca «{m.get('nombre')}».", '', 'KIT DE MARCA', kit_texto(m), '']
+    if t == 'competencia':
+        l += [f'Usa Semrush (base de datos {base}).',
+              f'Sitio de la marca: {dominio or "no lo tiene; analiza solo a los competidores"}. Competidores: {comp or "encuéntralos tú con Semrush (competidores orgánicos)"}.',
+              '1. Panorama de cada dominio: tráfico orgánico, palabras clave, tráfico de pago, autoridad.',
+              '2. Palabras clave principales de cada competidor y huecos (keyword gap): en qué posicionan ellos y la marca no.',
+              '3. Anuncios de búsqueda de los competidores (textos y palabras por las que pujan), si hay.',
+              '4. Hallazgos: oportunidades concretas de contenido SEO, anuncios y redes. Pon una tabla comparativa.']
+    elif t == 'redes':
+        l += [f'Usa Metricool. Busca la marca cuyo nombre se parezca a «{nombre_mc}» y analiza {mes_txt(en.get("mes"))} contra el mes anterior.',
+              'Por red: seguidores (y cambio), alcance, impresiones, interacción y tasa de interacción; los 5 mejores y los 3 peores posts con sus métricas y por qué funcionaron o no.',
+              'Hallazgos: qué repetir, qué dejar y qué probar el próximo mes (formatos, temas, horarios).']
+    elif t == 'medica':
+        l += ['Abajo vienen los artículos de PubMed (últimos 10 años). Usa solo esos; da prioridad a revisiones sistemáticas, metaanálisis y guías.',
+              f"Tema: {en.get('tema')}." + (f" Pregunta: {en.get('pregunta')}." if en.get('pregunta') else ''),
+              'De 6 a 12 artículos: título, autores principales, revista, año, PMID, tipo de estudio, hallazgo principal en una frase. Ponlos en una tabla y en "fuentes" con url https://pubmed.ncbi.nlm.nih.gov/PMID/.',
+              'Distingue lo que está bien demostrado de lo que es preliminar. Hallazgos: mensajes que se pueden comunicar a público general o a médicos sin exagerar, cada uno citando su PMID.',
+              'Todo lo revisa un médico antes de publicarse.']
+    elif t == 'mensual':
+        l += [f'Reporte mensual de {mes_txt(en.get("mes"))} para el cliente.',
+              f'1. Redes (Metricool, marca parecida a «{nombre_mc}»): seguidores, alcance, interacción por red, mejores posts, contra el mes anterior.',
+              f'2. SEO (Semrush, base {base}): {("tráfico orgánico, palabras clave y posiciones de " + dominio) if dominio else "sin sitio registrado: escribe sin datos"}' + (f'; comparación breve con {comp}.' if comp else '.'),
+              '3. Anuncios: si Metricool trae datos de campañas, resúmelos; si no, "sin datos".',
+              '4. Contenido producido en Studio este mes (lista abajo).',
+              '5. Recomendaciones y plan para el próximo mes.']
+    if piezas:
+        l += ['', 'PIEZAS DE STUDIO DE ESTE PERIODO (contexto, no son métricas):'] + [f"- {p.get('fecha') or 'sin fecha'} · {p.get('red')} · {p.get('formato')} · {p.get('estado')} · {p.get('tema') or ''}" for p in piezas[:40]]
+    if en.get('indicaciones'):
+        l += ['', 'INDICACIONES: ' + en['indicaciones']]
+    return '\n'.join(l) + '\n' + FORMATO_ESTUDIO
+
+
+def esc(t):
+    return html_mod.escape(str(t if t is not None else ''))
+
+
+def md_html(md):
+    """Markdown sencillo → HTML (como mdAHtml en studio-seo.js)."""
+    def linea(s):
+        s = esc(s)
+        s = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', s)
+        return re.sub(r'\*(.+?)\*', r'<em>\1</em>', s)
+    out, lista = [], None
+    for raw in (md or '').split('\n'):
+        t = raw.strip()
+        li = re.match(r'^[-*]\s+(.*)|^\d+\.\s+(.*)', t)
+        if li:
+            tipo = 'ol' if t[0].isdigit() else 'ul'
+            if lista != tipo:
+                if lista:
+                    out.append(f'</{lista}>')
+                out.append(f'<{tipo}>')
+                lista = tipo
+            out.append(f'<li>{linea(li.group(1) or li.group(2))}</li>')
+            continue
+        if lista:
+            out.append(f'</{lista}>')
+            lista = None
+        h = re.match(r'^(#{1,4})\s+(.*)', t)
+        if h:
+            out.append(f'<h4>{linea(h.group(2))}</h4>')
+        elif t:
+            out.append(f'<p>{linea(t)}</p>')
+    if lista:
+        out.append(f'</{lista}>')
+    return '\n'.join(out)
+
+
+def reporte_html(m, est, r):
+    """Reporte con la marca de Spark (degradado #F5C245 → #E47739, pizarra #4E5964, Sora + Inter) y el logo del cliente."""
+    ruta_logo = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logo-spark.png')
+    spark = f'<img class="spark" src="{data_url(ruta_logo, "image/png")}" alt="Spark225">' if os.path.exists(ruta_logo) else '<b class="spark-t">Spark225</b>'
+    logo_cli = (m.get('logos') or [{}])[0].get('src') or ''
+    cli = f'<img class="cli" src="{logo_cli}" alt="">' if logo_cli.startswith('data:') else ''
+    en = est.get('entrada') or {}
+    periodo = mes_txt(en['mes']) if en.get('mes') else time.strftime('%d/%m/%Y')
+    kpis = ''.join(f'<div class="kpi"><small>{esc(k.get("etq"))}</small><b>{esc(k.get("valor") if k.get("valor") not in (None, "") else "sin datos")}</b>'
+                   f'<span>{esc(k.get("nota") or "")}</span><em>{esc(k.get("fuente") or "")}</em></div>' for k in r.get('kpis') or [])
+    secs = ''
+    for s in r.get('secciones') or []:
+        tabla = ''
+        tb = s.get('tabla') or {}
+        if tb.get('cols'):
+            tabla = '<table><thead><tr>' + ''.join(f'<th>{esc(c)}</th>' for c in tb['cols']) + '</tr></thead><tbody>' + \
+                ''.join('<tr>' + ''.join(f'<td>{esc(c)}</td>' for c in f) + '</tr>' for f in tb.get('filas') or []) + '</tbody></table>'
+        secs += f'<section><h2>{esc(s.get("titulo"))}</h2>{md_html(s.get("texto"))}{tabla}</section>'
+    hall = ''.join(f'<div class="h"><b>{esc(h.get("titulo"))}</b><p>{esc(h.get("detalle"))}</p>'
+                   + (f'<p class="acc">Siguiente paso: {esc((h.get("accion") or {}).get("tema"))}</p>' if h.get('accion') else '')
+                   + (f'<em>Fuente: {esc(h.get("fuente"))}</em>' if h.get('fuente') else '') + '</div>' for h in r.get('hallazgos') or [])
+    fuentes = ''.join(f'<li>{esc(f.get("t"))}{(" · " + esc(f.get("url"))) if f.get("url") else ""}</li>' for f in r.get('fuentes') or [])
+    medico = '<p class="aviso">Contenido médico: requiere el visto bueno del médico antes de usarse (COFEPRIS).</p>' if m.get('medico') and est.get('tipo') == 'medica' else ''
+    return f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@page {{ size: A4; margin: 16mm 15mm 18mm; }}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; font: 10.5pt/1.5 Inter, sans-serif; color: #2b3138; }}
+.port {{ background: linear-gradient(120deg, #F5C245, #E47739); border-radius: 14px; padding: 22px 26px; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 16px; }}
+.port h1 {{ font: 700 21pt/1.15 Sora, sans-serif; margin: 6px 0 4px; }}
+.port p {{ margin: 0; font-size: 10pt; opacity: .95; }}
+.port .tipo {{ font: 600 8.5pt Inter; letter-spacing: .08em; text-transform: uppercase; }}
+.logos {{ display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }}
+.spark {{ height: 30px; filter: brightness(0) invert(1); }} .spark-t {{ font: 700 14pt Sora; }}
+.cli {{ height: 38px; max-width: 120px; object-fit: contain; background: #fff; border-radius: 8px; padding: 4px; }}
+.resumen {{ margin: 18px 0; padding: 14px 16px; border-left: 4px solid #E47739; background: #fdf6ee; border-radius: 0 10px 10px 0; font-size: 11pt; }}
+.kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }}
+.kpi {{ border: 1px solid #e4e7eb; border-radius: 10px; padding: 9px 10px; break-inside: avoid; }}
+.kpi small {{ display: block; color: #4E5964; font-size: 8pt; }} .kpi b {{ display: block; font: 700 15pt Sora; color: #2b3138; }}
+.kpi span {{ display: block; font-size: 8.5pt; color: #4E5964; }} .kpi em {{ font-style: normal; font-size: 7.5pt; color: #8a929b; }}
+h2 {{ font: 700 13pt Sora, sans-serif; color: #4E5964; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #F5C245; }}
+h4 {{ font: 600 10.5pt Sora; margin: 10px 0 3px; }}
+p {{ margin: 0 0 6px; }} ul, ol {{ margin: 0 0 6px; padding-left: 18px; }}
+table {{ width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 8.8pt; }}
+th {{ background: #4E5964; color: #fff; text-align: left; padding: 5px 6px; font-weight: 600; }}
+td {{ border-bottom: 1px solid #e4e7eb; padding: 4px 6px; vertical-align: top; }}
+tr {{ break-inside: avoid; }}
+.h {{ border: 1px solid #e4e7eb; border-radius: 10px; padding: 9px 12px; margin-bottom: 7px; break-inside: avoid; }}
+.h b {{ font: 600 10.5pt Sora; }} .h p {{ margin: 3px 0; }} .h .acc {{ color: #b85a17; font-weight: 600; }} .h em {{ font-style: normal; font-size: 8pt; color: #8a929b; }}
+.fuentes {{ font-size: 8.5pt; color: #4E5964; word-break: break-all; }}
+.aviso {{ margin-top: 12px; font-size: 9pt; color: #9a4310; }}
+.pie {{ margin-top: 18px; font-size: 8pt; color: #8a929b; border-top: 1px solid #e4e7eb; padding-top: 6px; }}
+</style></head><body>
+<div class="port"><div><span class="tipo">{esc(TIPO_TXT.get(est.get('tipo'), ''))}</span><h1>{esc(est.get('titulo'))}</h1><p>{esc(m.get('nombre'))} · {esc(periodo)}</p></div><div class="logos">{spark}{cli}</div></div>
+{f'<div class="resumen">{esc(r.get("resumen"))}</div>' if r.get('resumen') else ''}
+<div class="kpis">{kpis}</div>
+{secs}
+{f'<h2>Hallazgos y siguientes pasos</h2>{hall}' if hall else ''}
+{f'<h2>Fuentes</h2><ol class="fuentes">{fuentes}</ol>' if fuentes else ''}
+{medico}
+<p class="pie">Preparado por Spark225 con datos de {esc('PubMed' if est.get('tipo') == 'medica' else ', '.join(sorted({c.capitalize() for c in HERRAMIENTAS.get(est.get('tipo'), [])})))} · {time.strftime('%d/%m/%Y')}. Las cifras citan su fuente; lo que no tiene dato dice «sin datos».</p>
+</body></html>"""
+
+
+def pdf_de_html(html_txt, carpeta, nombre):
+    ruta_html = os.path.join(carpeta, nombre + '.html')
+    ruta_pdf = os.path.join(carpeta, nombre + '.pdf')
+    with open(ruta_html, 'w', encoding='utf-8') as f:
+        f.write(html_txt)
+    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--virtual-time-budget=5000',
+                    f'--print-to-pdf={ruta_pdf}', 'file://' + ruta_html], capture_output=True, timeout=120)
+    if not os.path.exists(ruta_pdf):
+        raise RuntimeError('Chrome no generó el PDF')
+    return ruta_pdf
+
+
+def trabajo_estudio(b, e):
+    est = b.doc('studio_estudios', e['estudio'])
+    m = b.doc('studio_marcas', e['marca'])
+    if not est or not m:
+        raise RuntimeError('El estudio o la marca ya no existe')
+    t = est.get('tipo')
+    mes = (est.get('entrada') or {}).get('mes')
+    piezas = [p for p in b.docs('studio_piezas', **{'datos->>marca': 'eq.' + m['id']}) if (not mes or (p.get('fecha') or '').startswith(mes))] if t in ('redes', 'mensual') else []
+    log('Claude investiga', t, est.get('titulo'))
+    pedido = pedido_estudio(est, m, piezas)
+    if t == 'medica':
+        en = est.get('entrada') or {}
+        q = json_de(preguntar_claude('Convierte este tema médico en 2 a 4 búsquedas para PubMed, en inglés, con términos MeSH cuando ayuden '
+                                     '(una debe pedir revisiones sistemáticas o metaanálisis). Responde SOLO JSON {"consultas": ["…"]}.\nTema: '
+                                     + (en.get('tema') or '') + (('\nPregunta: ' + en['pregunta']) if en.get('pregunta') else ''), minutos=3))
+        arts = pubmed(q.get('consultas') or [en.get('tema') or ''])
+        log('PubMed:', len(arts), 'artículos')
+        pedido += '\n\nARTÍCULOS DE PUBMED (traídos directo de NCBI; usa solo estos y cita su PMID):\n' + (json.dumps(arts, ensure_ascii=False) if arts else 'ninguno: dilo en el resumen.')
+        r = json_de(preguntar_claude(pedido, minutos=12))
+    else:
+        r = json_de(claude_mcp(pedido, HERRAMIENTAS.get(t, ['semrush']), minutos=20))
+    # PDF con la marca de Spark, guardado también en la Biblioteca.
+    carpeta = tempfile.mkdtemp(prefix='estudio-')
+    try:
+        ruta_pdf = pdf_de_html(reporte_html(m, est, r), carpeta, 'reporte')
+        datos = open(ruta_pdf, 'rb').read()
+        viejo = est.get('pdf')
+        rid = uid('rc')
+        ruta = f"{m['id']}/{rid}-reporte.pdf"
+        b.subir(ruta, datos, 'application/pdf')
+        nombre = (est.get('titulo') or 'Reporte')[:60]
+        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': nombre, 'tipo': 'documento', 'herramienta': 'Claude', 'nota': TIPO_TXT.get(t, ''),
+                                      'archivo': {'ruta': ruta, 'mime': 'application/pdf', 'tam': len(datos), 'nombre': re.sub(r'[^a-z0-9]+', '-', nombre.lower()).strip('-') + '.pdf'},
+                                      'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por'), 'estudio': est['id']})
+    finally:
+        shutil.rmtree(carpeta, ignore_errors=True)
+    est = b.doc('studio_estudios', e['estudio']) or est
+    if viejo and viejo != rid:  # la versión anterior del PDF se quita de la Biblioteca (el archivo queda en Storage)
+        rv = b.doc('studio_recursos', viejo)
+        if rv:
+            b._pedir('PATCH', '/rest/v1/docs?coleccion=eq.studio_recursos&id=eq.' + viejo, {'borrado': True}, {'Prefer': 'return=minimal'})
+    est.update(resultado=r, pdf=rid, estado='borrador', hallazgosHechos={}, terminado=ahora(), actualizado=ahora())
+    b.guardar('studio_estudios', est)
+    ruta_h = '#/studio/estudio/' + est['id']
+    if est.get('auto'):
+        b.avisar(m.get('aprueba'), f"Claude armó el reporte de {mes_txt(mes)} de {m['nombre']}: revísalo antes de mandarlo.", ruta_h)
+    b.avisar(e.get('por'), f"Claude terminó «{est.get('titulo')}».", ruta_h)
+    return t + ' listo'
+
+
+def trabajo_ficha(b, e):
+    """«Llenar con Claude»: propone feeling y plan de marca desde el sitio y Semrush. Se guarda aparte; la persona decide qué aplicar."""
+    m = b.doc('studio_marcas', e['marca'])
+    if not m:
+        raise RuntimeError('La marca ya no existe')
+    sitio = e.get('sitio') or (m.get('investigacion') or {}).get('dominio') or ''
+    prompt = f"""Eres estratega de marca de Spark225. Arma la ficha de la marca «{m.get('nombre')}».
+{('1. Lee el sitio o perfil ' + sitio + ' con WebFetch (inicio y una o dos páginas clave: servicios, nosotros).') if sitio else '1. No hay sitio: trabaja con lo que ya se sabe.'}
+2. {('Con Semrush (base mx) revisa de qué palabras vive ese dominio y quiénes son sus competidores orgánicos.') if sitio else 'Si conoces el nombre de dominio con certeza, usa Semrush; si no, omítelo.'}
+3. Propón feeling y plan de marca. No inventes datos duros (cifras, premios, años): si no lo viste, no lo pongas.
+LO QUE YA SABEMOS:
+{kit_texto(m)}
+{('INDICACIONES DEL EQUIPO: ' + e['indicaciones']) if e.get('indicaciones') else ''}
+Responde SOLO JSON:
+{{"resumen": "2 frases: qué encontraste y en qué te basaste",
+ "fuentes": ["url o Semrush"],
+ "tono": "cómo habla", "publicos": "a quién le habla", "reglas": "reglas a cuidar (legales o de marca)",
+ "feeling": {{"personalidad": "3 a 5 rasgos", "arquetipo": "uno de: {', '.join(('Cuidador', 'Sabio', 'Héroe', 'Creador', 'Explorador', 'Gobernante', 'Inocente', 'Mago', 'Amante', 'Bufón', 'Rebelde', 'Persona común'))}",
+   "emociones": "cómo debe sentirse la gente", "si": "palabras y expresiones que sí", "no": "palabras y expresiones que no",
+   "visual": "estilo visual", "referencias": "marcas o cuentas de referencia", "diferenciador": "qué la hace distinta"}},
+ "plan": {{"propuesta": "propuesta de valor", "objetivos": "un objetivo por renglón (sin cifras inventadas)",
+   "pilares": [{{"nombre": "…", "desc": "temas y enfoque", "pct": 25}}], "mensajes": "un mensaje clave por renglón"}},
+ "competidores": "dominios separados por coma (de Semrush)"}}
+Entre 3 y 5 pilares que sumen 100."""
+    log('Claude arma la ficha', m.get('nombre'))
+    r = json_de(claude_mcp(prompt, ['semrush'], minutos=12, extra=('WebFetch',)))
+    m = b.doc('studio_marcas', e['marca']) or m
+    datos = {k: r.get(k) for k in ('tono', 'publicos', 'reglas', 'feeling', 'plan')}
+    m['propuestaFicha'] = {'cuando': ahora(), 'resumen': r.get('resumen'), 'fuentes': r.get('fuentes') or [], 'datos': datos}
+    inv = m.get('investigacion') or {}
+    if sitio and not inv.get('dominio'):
+        inv['dominio'] = sitio
+    if r.get('competidores') and not inv.get('competidores'):
+        inv['competidores'] = r['competidores']
+    m['investigacion'] = inv
+    m['actualizado'] = ahora()
+    b.guardar('studio_marcas', m)
+    b.avisar(e.get('por'), f"Claude propuso la ficha de {m['nombre']}: revísala.", '#/studio/marca/' + m['id'] + '/feeling')
+    return 'ficha lista'
+
+
+def trabajo_trimestre(b, e):
+    """Bloque D: reparte en el calendario lo que falta del plan trimestral. Deja una propuesta en la marca; se acepta en Studio."""
+    m = b.doc('studio_marcas', e['marca'])
+    if not m:
+        raise RuntimeError('La marca ya no existe')
+    t = e['trimestre']
+    y, q = map(int, t.split('-T'))
+    ini, fin = datetime.date(y, (q - 1) * 3 + 1, 1), (datetime.date(y + (q == 4), (q * 3) % 12 + 1, 1) - datetime.timedelta(days=1))
+    desde = max(ini, datetime.date.today() + datetime.timedelta(days=1))
+    if desde > fin:
+        raise RuntimeError('Ese trimestre ya terminó')
+    tri = (m.get('trimestres') or {}).get(t) or {}
+    piezas = [p for p in b.docs('studio_piezas', **{'datos->>marca': 'eq.' + m['id']}) if p.get('fecha') and ini.isoformat() <= p['fecha'] <= fin.isoformat()]
+    faltan = []
+    for c in tri.get('cuotas') or []:
+        hechas = [p for p in piezas if p.get('formato') == c.get('formato') and (c.get('red') in (None, '', 'Cualquiera') or p.get('red') == c.get('red'))
+                  and (not c.get('pilar') or not p.get('pilar') or p.get('pilar') == c.get('pilar'))]
+        n = int(c.get('cantidad') or 0) - len(hechas)
+        if n > 0:
+            faltan.append({**c, 'faltan': n})
+    if not faltan:
+        raise RuntimeError('No falta nada: el trimestre ya tiene todas sus piezas')
+    total = sum(c['faltan'] for c in faltan)
+    ocupadas = sorted(f"{p['fecha']} {p.get('red')} {p.get('formato')}: {p.get('tema') or ''}" for p in piezas)
+    prompt = f"""Eres estratega de contenido de Spark225. Reparte en el calendario las piezas que faltan del plan {t} de la marca «{m.get('nombre')}».
+KIT DE MARCA
+{kit_texto(m)}
+
+FALTAN (crea exactamente estas cantidades, ni más ni menos):
+""" + '\n'.join(f"- {c['faltan']} × formato «{c.get('formato')}» en red «{c.get('red')}»" + (f" del pilar «{c['pilar']}»" if c.get('pilar') else ' (reparte entre pilares según sus porcentajes)') for c in faltan) + f"""
+
+FECHAS: entre {desde.isoformat()} y {fin.isoformat()}. Distribuye parejo por semana, de lunes a viernes salvo que la red pida otra cosa; respeta la frecuencia de cada perfil;
+aprovecha las fechas clave del trimestre; no pongas dos piezas de la misma red el mismo día.
+YA PROGRAMADO (no repetir temas ni días):
+{chr(10).join(ocupadas) or 'nada'}
+
+Para cada pieza: tema concreto (no genérico, que se entienda de qué trata), brief de 1 a 2 frases (ángulo y llamada a la acción), pilar (uno de los pilares de la marca), hora (HH:MM),
+keyword si el formato es blog o google, y tipoVideo si es video («animacion», «grabado», «heygen» o «generativa»).
+Responde SOLO JSON: {{"resumen": "1 o 2 frases de la lógica del reparto", "piezas": [{{"fecha": "AAAA-MM-DD", "hora": "10:00", "red": "…", "formato": "…", "pilar": "…", "tema": "…", "brief": "…", "keyword": "…", "tipoVideo": "…"}}]}}"""
+    log('Claude reparte el trimestre', m.get('nombre'), t, total, 'piezas')
+    r = json_de(preguntar_claude(prompt, minutos=8))
+    # Se valida: formato y red del plan, fecha dentro del rango, y nunca más de lo que falta por cuota.
+    cupo = {(c.get('formato'), c.get('red'), c.get('pilar') or ''): c['faltan'] for c in faltan}
+    buenas = []
+    for x in r.get('piezas') or []:
+        if not (desde.isoformat() <= str(x.get('fecha')) <= fin.isoformat()) or x.get('formato') not in FORMATOS:
+            continue
+        for k in cupo:
+            f_, red, pil = k
+            if cupo[k] > 0 and x.get('formato') == f_ and (red in (None, '', 'Cualquiera') or x.get('red') == red) and (not pil or x.get('pilar') == pil):
+                cupo[k] -= 1
+                if red not in (None, '', 'Cualquiera'):
+                    x['red'] = red
+                buenas.append({k2: x.get(k2) for k2 in ('fecha', 'hora', 'red', 'formato', 'pilar', 'tema', 'brief', 'keyword', 'tipoVideo') if x.get(k2)})
+                break
+    if not buenas:
+        raise RuntimeError('Claude no propuso piezas válidas; intenta de nuevo')
+    m = b.doc('studio_marcas', e['marca']) or m
+    m['propuestaTri'] = {'trimestre': t, 'cuando': ahora(), 'resumen': r.get('resumen'), 'piezas': sorted(buenas, key=lambda x: x['fecha'])}
+    m['actualizado'] = ahora()
+    b.guardar('studio_marcas', m)
+    b.avisar(e.get('por'), f"Claude repartió {len(buenas)} piezas del {t} de {m['nombre']}: revísalas.", '#/studio/marca/' + m['id'] + '/trimestre')
+    return f'{len(buenas)} de {total} piezas propuestas'
+
+
+def trabajo_seo_plan(b, e):
+    """Bloque E: palabras objetivo del cliente con Semrush (las que ya tiene, las de la competencia y los huecos)."""
+    m = b.doc('studio_marcas', e['marca'])
+    if not m:
+        raise RuntimeError('La marca ya no existe')
+    inv = m.get('investigacion') or {}
+    dom = inv.get('dominio')
+    if not dom:
+        raise RuntimeError('Falta el sitio de la marca (Plan de marca)')
+    ya = [k.get('kw') for k in (m.get('seo') or {}).get('keywords') or []]
+    pais = inv.get('pais') or 'México'
+    prompt = f"""Eres especialista SEO de Spark225. Arma la lista de palabras objetivo de «{m.get('nombre')}» ({dom}) con Semrush (base {'mx' if pais.lower().startswith('m') else pais}).
+1. De qué palabras ya vive {dom} (posiciones 4 a 30: las más fáciles de subir).
+2. Qué palabras traen tráfico a sus competidores ({inv.get('competidores') or 'encuéntralos con Semrush'}) y la marca no tiene (keyword gap).
+3. Elige de 15 a 25 palabras con volumen real, que encajen con los pilares y el público; prioriza intención informativa (blogs) y transaccional local (servicios).
+KIT DE MARCA
+{kit_texto(m)}
+YA EN LA LISTA (no repetir): {', '.join(ya) or 'ninguna'}
+Toda cifra sale de Semrush; si no hay dato, null.
+Responde SOLO JSON: {{"resumen": "2 o 3 frases: cómo está el sitio y dónde está la oportunidad",
+ "keywords": [{{"kw": "…", "vol": 0, "kd": 0, "intencion": "informativa|comercial|transaccional|navegacional", "pilar": "pilar de la marca que le toca", "nota": "por qué (p. ej. posición 14 hoy; competidor X la tiene)"}}]}}"""
+    log('Claude busca palabras SEO', m.get('nombre'))
+    r = json_de(claude_mcp(prompt, ['semrush'], minutos=12))
+    m = b.doc('studio_marcas', e['marca']) or m
+    seo = m.get('seo') or {}
+    vistos = {(k.get('kw') or '').lower() for k in seo.get('keywords') or []}
+    nuevas = [{**k, 'origen': 'Semrush'} for k in r.get('keywords') or [] if k.get('kw') and k['kw'].lower() not in vistos]
+    seo.update(keywords=(seo.get('keywords') or []) + nuevas, resumen=r.get('resumen'), cuando=ahora())
+    m['seo'] = seo
+    m['actualizado'] = ahora()
+    b.guardar('studio_marcas', m)
+    b.avisar(e.get('por'), f"Claude encontró {len(nuevas)} palabras para {m['nombre']}.", '#/studio/marca/' + m['id'] + '/seo')
+    return f'{len(nuevas)} palabras'
+
+
+def mensuales(b):
+    """Cada día 1 (o la primera vez que la Mac esté prendida después): reporte del mes anterior de las marcas con «reporte automático»."""
+    hoy = time.localtime()
+    y, mm = (hoy.tm_year, hoy.tm_mon - 1) if hoy.tm_mon > 1 else (hoy.tm_year - 1, 12)
+    mes = f'{y}-{mm:02d}'
+    estudios = b.docs('studio_estudios', **{'datos->>tipo': 'eq.mensual'})
+    for m in b.docs('studio_marcas'):
+        if not m.get('reporteAuto') or any(x.get('marca') == m['id'] and (x.get('entrada') or {}).get('mes') == mes for x in estudios):
+            continue
+        inv = m.get('investigacion') or {}
+        eid = uid('es')
+        b.guardar('studio_estudios', {'id': eid, 'marca': m['id'], 'tipo': 'mensual', 'titulo': f'Reporte mensual · {mes_txt(mes)}', 'auto': True,
+                                      'entrada': {'mes': mes, 'dominio': inv.get('dominio') or '', 'competidores': inv.get('competidores') or ''},
+                                      'estado': 'en_curso', 'hallazgosHechos': {}, 'creado': ahora(), 'actualizado': ahora(), 'por': m.get('aprueba')})
+        b.guardar('studio_encargos', {'id': uid('en'), 'tipo': 'estudio', 'estudio': eid, 'marca': m['id'], 'estado': 'pendiente', 'creado': ahora(), 'por': m.get('aprueba')})
+        log('Reporte mensual automático en fila:', m.get('nombre'), mes)
+
+
+# ---------- 1.9 · «Dame ideas» y posts de solo texto (asistente de Studio, 16 dic) ----------
+AREA_FORMATOS = {'redes': 'post45, post11, carrusel, story, infografia, horizontal, texto', 'video': 'reel, video45, video11, video169',
+                 'seo': 'blog, meta, google, landing'}
+
+
+def trabajo_ideas(b, e):
+    """Propone temas para un cliente; se guardan en m.ideas y en Studio cada idea abre el asistente ya llena."""
+    m = b.doc('studio_marcas', e['marca'])
+    if not m:
+        raise RuntimeError('La marca ya no existe')
+    area = e.get('area') or 'redes'
+    formatos = AREA_FORMATOS.get(area) or ', '.join(AREA_FORMATOS.values())
+    hoy = datetime.date.today()
+    previas = sorted((p for p in b.docs('studio_piezas', **{'datos->>marca': 'eq.' + m['id']}) if (p.get('fecha') or '9') >= (hoy - datetime.timedelta(days=90)).isoformat()),
+                     key=lambda p: p.get('fecha') or '')
+    ya = '\n'.join(f"- {p.get('fecha') or 'sin fecha'} {p.get('red')} {p.get('formato')}: {p.get('tema') or ''}" for p in previas[-40:]) or 'nada'
+    kws = ', '.join(k.get('kw') for k in ((m.get('seo') or {}).get('keywords') or []) if not k.get('pieza'))[:600]
+    prompt = f"""Eres estratega de contenido de Spark225. Propón {e.get('cuantas', 10)} ideas de contenido para la marca «{m.get('nombre')}».
+KIT DE MARCA
+{kit_texto(m)}
+
+YA HECHO O PLANEADO (no repetir temas):
+{ya}
+{('PALABRAS SEO DISPONIBLES (úsalas en blogs o anuncios de búsqueda): ' + kws) if kws else ''}
+
+Reglas: ideas concretas y distintas entre sí (que se entienda de qué trata cada una, nada genérico), repartidas entre los pilares según sus porcentajes,
+en las redes de sus perfiles, con fechas de hoy ({hoy.isoformat()}) en adelante si hay fechas clave cerca.
+Formatos válidos: {formatos}.
+Responde SOLO JSON: {{"ideas": [{{"tema": "…", "brief": "ángulo y llamada a la acción en 1 o 2 frases", "formato": "…", "red": "…", "pilar": "…", "keyword": "solo en blog o google"}}]}}"""
+    log('Claude propone ideas', m.get('nombre'), area)
+    r = json_de(preguntar_claude(prompt, minutos=6))
+    validos = {f.strip() for f in formatos.split(',')}
+    lista = [{k: x.get(k) for k in ('tema', 'brief', 'formato', 'red', 'pilar', 'keyword') if x.get(k)} for x in (r.get('ideas') or []) if x.get('tema')]
+    lista = [x for x in lista if x.get('formato') in validos] or lista
+    if not lista:
+        raise RuntimeError('Claude no propuso ideas; intenta de nuevo')
+    m = b.doc('studio_marcas', e['marca']) or m
+    m['ideas'] = {'area': area, 'cuando': ahora(), 'lista': lista[:15]}
+    m['actualizado'] = ahora()
+    b.guardar('studio_marcas', m)
+    b.avisar(e.get('por'), f"Claude propuso {len(lista)} ideas para {m['nombre']}.", f"#/studio/{'crear' if area == 'todo' else area}/{m['id']}")
+    return f'{len(lista)} ideas'
+
+
+def trabajo_copy(b, e):
+    """Post de solo texto: Claude escribe el copy y la pieza pasa a revisión."""
+    p = b.doc('studio_piezas', e['pieza'])
+    m = b.doc('studio_marcas', e['marca'])
+    if not p or not m:
+        raise RuntimeError('La pieza o la marca ya no existe')
+    prompt = f"""Escribe el texto de un post de solo texto (sin imagen) para {p.get('red')} de la marca «{m.get('nombre')}».
+Tema: {p.get('tema') or ''}
+{('Ángulo: ' + p['brief']) if p.get('brief') else ''}
+{('INDICACIONES EXTRA: ' + e['indicaciones']) if e.get('indicaciones') else ''}
+Gancho en la primera línea, párrafos cortos, cierre con pregunta o llamada a la acción, con el tono exacto de la marca.
+{'Contenido de salud: sin promesas de curación ni datos de pacientes (COFEPRIS).' if m.get('medico') else ''}
+KIT DE MARCA
+{kit_texto(m)}
+Responde SOLO JSON: {{"copy": "…"}}"""
+    log('Claude escribe copy', p.get('tema') or p['id'])
+    r = json_de(preguntar_claude(prompt, minutos=4))
+    if not (r.get('copy') or '').strip():
+        raise RuntimeError('Claude no regresó texto')
+    p = b.doc('studio_piezas', e['pieza']) or p
+    if (p.get('copy') or '').strip():
+        nota = 'Claude propuso otro copy: ' + r['copy'][:1500]
+    else:
+        p['copy'], nota = r['copy'], 'Claude escribió el copy'
+    p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
+    p['estado'] = 'revision'
+    p['actualizado'] = ahora()
+    b.guardar('studio_piezas', p)
+    ruta = '#/studio/pieza/' + p['id']
+    b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
+    b.avisar(e.get('por'), f"Claude escribió el copy de «{p.get('tema') or 'pieza'}».", ruta)
+    return 'copy listo'
+
+
+
+# ---------- 2.1 · chat de Inicio de Studio ----------
+FORMATOS_CHAT = 'post45 (post 4:5), post11, carrusel, story, infografia, horizontal, texto (solo copy), reel, video45, video11, video169, blog, meta (anuncio Meta), google (anuncio de búsqueda), landing'
+
+
+def trabajo_chat(b, e):
+    """Responde lo que se pregunta en el chat de Studio y propone acciones (botones). No crea ni publica nada por su cuenta."""
+    marcas = [m for m in b.docs('studio_marcas') if not m.get('borrado')]
+    pregunta = e.get('pregunta') or ''
+    p_low = pregunta.lower()
+    citadas = [m for m in marcas if (m.get('nombre') or '').lower() in p_low or any(len(w) > 3 and w in p_low for w in (m.get('nombre') or '').lower().split())][:2]
+    lista = '\n'.join(f"- id «{m['id']}»: {m.get('nombre')}" + (' (contenido libre, sin cliente)' if m.get('libre') else '') for m in marcas)
+    kits = '\n\n'.join(f"KIT DE {m.get('nombre')}\n{kit_texto(m)}" for m in citadas)
+    prompt = f"""Eres el asistente de Spark Studio, la herramienta de contenido con IA de Spark225 (agencia de marketing, sobre todo salud y farma en México).
+Respondes en español de México, claro y breve (máximo 120 palabras salvo que pidan un texto). Si te piden contenido corto (ideas, ganchos, un copy), dalo directo.
+Para piezas completas, propón la acción «crear» para que la persona la genere con el asistente. Nunca prometas publicar: todo pasa por aprobación.
+Contenido médico: sin promesas de curación ni datos de pacientes (COFEPRIS).
+
+CLIENTES EN STUDIO:
+{lista or 'ninguno'}
+{kits}
+
+ACCIONES POSIBLES (botones; solo las que ayuden, máximo 3):
+- {{"t": "crear", "marca": "id del cliente o mklibre", "formato": "uno de: {FORMATOS_CHAT}", "tema": "…", "keyword": "solo blog o google"}}
+- {{"t": "cliente", "nombre": "…", "sitio": "dominio si lo dieron"}}   (dar de alta un cliente)
+- {{"t": "ideas", "marca": "id"}}
+- {{"t": "ir", "ruta": "#/studio/aprobar | #/studio/biblioteca | #/studio/marca/<id> | #/studio/crear/<id> | #/studio/redes/<id>/calendario", "texto": "etiqueta del botón"}}
+
+CONVERSACIÓN PREVIA:
+{e.get('historial') or '(ninguna)'}
+
+MENSAJE: {pregunta}
+
+Responde SOLO JSON: {{"respuesta": "…", "acciones": [ ... ]}}"""
+    log('Claude responde el chat', pregunta[:60])
+    r = json_de(preguntar_claude(prompt, minutos=3))
+    ids = {m['id'] for m in marcas} | {'mklibre'}
+    acciones = []
+    for a in (r.get('acciones') or [])[:3]:
+        if not isinstance(a, dict) or a.get('t') not in ('crear', 'cliente', 'ideas', 'ir'):
+            continue
+        if a['t'] in ('crear', 'ideas') and a.get('marca') not in ids:
+            continue
+        if a['t'] == 'crear' and a.get('formato') not in FORMATOS:
+            a['formato'] = 'post45'
+        if a['t'] == 'ir' and not str(a.get('ruta', '')).startswith('#/studio'):
+            continue
+        acciones.append(a)
+    e['respuesta'] = (r.get('respuesta') or '').strip() or 'Listo.'
+    e['acciones'] = acciones
+    return 'respondido'
+
+
+TRABAJOS = {'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
+
+
+CONECTORES = {'lista': [], 'cuando': 0}
+
+
+def leer_conectores():
+    """Qué conectores de claude.ai ve esta Mac y si están autorizados (para el panel de Conexiones)."""
+    if time.time() - CONECTORES['cuando'] < 3600 and CONECTORES['lista']:
+        return CONECTORES['lista']
+    try:
+        r = subprocess.run([CLAUDE, 'mcp', 'list'], capture_output=True, text=True, timeout=120, cwd=tempfile.gettempdir(), env=env_conectores())
+        lista = []
+        for linea in r.stdout.splitlines():
+            m = re.match(r'^claude\.ai (.+?): \S+ - (.+)$', linea.strip())
+            if m:
+                lista.append({'nombre': m.group(1), 'ok': 'Connected' in m.group(2)})
+        CONECTORES.update(lista=lista, cuando=time.time())
+    except Exception as x:
+        log('No se pudieron leer los conectores:', x)
+    return CONECTORES['lista']
+
+
+def latido(b, estado='activo'):
+    c = config()
+    b.guardar('studio_encargos', {'id': ID_LATIDO, 'tipo': 'latido', 'cuando': ahora(), 'estado': estado, 'maquina': MAQUINA, 'version': VERSION,
+                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores()})
+
+
+# 2.0 · Studio muestra en qué paso va cada encargo (tarjeta de progreso).
+PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las láminas con la marca…', 'copy': 'Claude escribe el copy…', 'parrilla': 'Claude arma la parrilla del mes…',
+                'ideas': 'Claude piensa ideas con la ficha del cliente…', 'seo': 'Claude investiga en Semrush y escribe…', 'seo_plan': 'Claude busca palabras en Semrush…',
+                'video_editar': 'Claude revisa y edita el video…', 'video_animar': 'Claude anima con la marca…', 'guion': 'Claude escribe el guion…',
+                'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…'}
+
+
+def paso(b, e, texto):
+    """Actualiza el paso visible en Studio; si falla no detiene el trabajo."""
+    try:
+        e['paso'] = texto
+        b.guardar('studio_encargos', e)
+    except Exception as x:
+        log('No se pudo marcar el paso', x)
+
+
+def segundos_desde(iso):
+    try:
+        return time.time() - datetime.datetime.fromisoformat(str(iso).replace('Z', '+00:00')).timestamp()
+    except Exception:
+        return 1e9
+
+
+def me_toca(e, para, otros):
+    """Primero el puente de quien lo pidió; si su Mac está apagada, lo toma cualquier puente prendido."""
+    if e.get('por') == para:
+        return True
+    duenos = {l.get('para') for l in otros}
+    if e.get('por') in duenos:
+        return False
+    return not otros or segundos_desde(e.get('creado')) > 20
+
+
+def revisar(b):
+    pend = b.docs('studio_encargos', **{'datos->>estado': 'eq.pendiente'})
+    if not pend:
+        return
+    para = config().get('para') or b.yo
+    con = b.doc('studio_encargos', 'studio-conexiones') or {}
+    APAGADAS.clear()
+    APAGADAS.update(con.get('apagadas') or [])
+    otros = [l for l in b.docs('studio_encargos', **{'datos->>tipo': 'eq.latido'}) if l.get('id') != ID_LATIDO and l.get('estado') == 'activo' and segundos_desde(l.get('cuando')) < 360]
+    for e in sorted(pend, key=lambda x: x.get('creado') or ''):
+        if e.get('tipo') not in TRABAJOS or not me_toca(e, para, otros):
+            continue
+        e = b.doc('studio_encargos', e['id']) or {}  # la lista pudo envejecer mientras hacía otro trabajo largo
+        if e.get('estado') != 'pendiente':
+            continue
+        e.update(estado='trabajando', empezo=ahora(), puente=ID_LATIDO, paso=PASO_INICIAL.get(e['tipo'], 'Claude está trabajando…'))
+        b.guardar('studio_encargos', e)
+        if otros:  # otro puente pudo tomarlo al mismo tiempo: gana el último que escribió
+            time.sleep(2)
+            ahora_doc = b.doc('studio_encargos', e['id']) or {}
+            if ahora_doc.get('puente') != ID_LATIDO:
+                log('Lo tomó otro puente:', e['id'])
+                continue
+        try:
+            if e['tipo'] == 'video_editar':
+                exigir('editor')
+            e.update(estado='listo', resultado=TRABAJOS[e['tipo']](b, e), termino=ahora(), paso='')
+            log('Listo', e['id'], e['resultado'])
+        except Exception as x:  # el error se ve en Studio y el puente sigue con lo demás
+            e.update(estado='error', error=str(x)[:400], termino=ahora())
+            log('Error', e['id'], x)
+            b.avisar(e.get('por'), 'Claude no pudo terminar un encargo: ' + str(x)[:120], '#/studio/pieza/' + e['pieza'] if e.get('pieza') else '#/studio/estudio/' + e['estudio'] if e.get('estudio') else '#/studio/marca/' + e['marca'] + ({'trimestre': '/trimestre', 'seo_plan': '/seo'}.get(e.get('tipo'), '')) if e.get('tipo') in ('ficha', 'trimestre', 'seo_plan', 'ideas') else '#/studio/redes')
+        b.guardar('studio_encargos', e)
+
+
+def configurar():
+    print('Entra con tu cuenta del Portal de colaboradores (el mismo correo y contraseña de pruebas.spark225.com).')
+    print('Si entras con Google y no tienes contraseña, créala en el Portal con «¿Olvidaste tu contraseña?».')
+    email = input('Correo: ').strip().lower()
+    password = getpass.getpass('Contraseña (no se muestra ni se guarda): ')
+    b = Base()
+    try:
+        b.entrar(email, password)
+        b.vigente()
+    except RuntimeError as x:
+        if 'invalid_credentials' in str(x):
+            raise SystemExit('No entró: el correo o la contraseña no coinciden, o la cuenta aún no existe en Supabase (Authentication › Add user).')
+        raise SystemExit('No entró: ' + str(x))
+    c = config()
+    if not c.get('para'):
+        c['para'] = b.yo
+        json.dump(c, open(CONFIG, 'w'))
+    print(f'Listo: sesión guardada en el Llavero como «{LLAVERO}». Este puente trabaja primero para: {c["para"]}')
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == 'token':
+        return guardar_token()
+    if len(sys.argv) > 1 and sys.argv[1] == 'configurar':
+        return configurar()
+    b = Base()
+    una = len(sys.argv) > 1 and sys.argv[1] == 'una-vez'
+    log('Puente Studio', VERSION, '· claude:', CLAUDE)
+    if una:
+        latido(b)
+    else:
+        def latir():  # en otro hilo, para que Studio vea el puente activo aunque un video tarde 20 minutos
+            while True:
+                try:
+                    latido(b)
+                except Exception as x:
+                    log('Fallo el latido:', x)
+                time.sleep(LATIDO_CADA)
+        threading.Thread(target=latir, daemon=True).start()
+    ultimo_mensual = 0
+    while True:
+        if time.time() - ultimo_mensual > 3600 and config().get('principal'):  # una vez por hora, solo el puente principal: ¿toca reporte mensual?
+            ultimo_mensual = time.time()
+            try:
+                mensuales(b)
+            except Exception as x:
+                log('Fallo al revisar reportes mensuales:', x)
+        try:
+            revisar(b)
+        except SystemExit:
+            raise
+        except Exception as x:
+            log('Fallo al revisar:', x)
+        if una:
+            return
+        time.sleep(CADA)
+
+
+if __name__ == '__main__':
+    main()

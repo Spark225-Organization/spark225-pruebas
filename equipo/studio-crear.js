@@ -6,7 +6,7 @@ import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.mo
 import { I } from './ui.js?v=202612111700';
 import { guardarStudio, guardarMarca } from './store.js?v=202612111700';
 import { Cabecera, Logo, marcasDe } from './studio.js?v=202612111700';
-import { FORMATOS, TIPOS_VIDEO, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612111700';
+import { FORMATOS, TIPOS_VIDEO, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612111700';
 import { promptSeo, esSeo } from './studio-seo.js?v=202612111700';
 import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612111700';
 
@@ -176,7 +176,7 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
     </section>`}
 
     ${paso === 2 && html`<section class="pt-panel"><h2 class="pt-h">¿Dónde y cuándo? <span class="num">${f.t}</span></h2>
-      ${video && html`<p class="cr-etq">¿Cómo se hace el video?</p><div class="cr-chips">${TIPOS_VIDEO.map((x) => sug(d.tipoVideo === x.id, x.t, () => cd({ tipoVideo: x.id })))}</div>
+      ${video && html`<p class="cr-etq">¿Cómo se hace el video?</p><div class="cr-chips">${tiposVideo(db).map((x) => sug(d.tipoVideo === x.id, x.t, () => cd({ tipoVideo: x.id })))}</div>
         ${d.tipoVideo === 'grabado' && html`<input class="control" placeholder="Enlace del video en Drive (opcional: lo puedes pegar después)" value=${d.video_drive} onInput=${(e) => cd({ video_drive: e.target.value })} />`}`}
       <p class="cr-etq">${seo ? 'Dónde vive' : 'Red'}</p>
       <div class="cr-chips">${redesPara(m, d.formato).map((r) => sug(d.red === r, r, () => cd({ red: r, fecha: fechaSem || huecoLibre(db, m, r) })))}</div>

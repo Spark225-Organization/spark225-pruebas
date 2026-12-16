@@ -29,7 +29,7 @@ export function ProgresoEncargos({ db, yo, puente }) {
   const [, tic] = useState(0);
   const [cerrados, setCerrados] = useState(cerradosLS);
   const ahora = Date.now();
-  const mios = (db.studio_encargos || []).filter((e) => e.id !== 'puente-latido' && e.tipo && TIPO[e.tipo] && e.por === yo && !cerrados.includes(e.id)
+  const mios = (db.studio_encargos || []).filter((e) => e.tipo !== 'latido' && e.tipo && TIPO[e.tipo] && e.por === yo && !cerrados.includes(e.id)
     && (activo(e) || (e.termino && ahora - new Date(e.termino).getTime() < 5 * 60000)))
     .sort((a, b) => (a.creado || '').localeCompare(b.creado || '')).slice(-4);
   const hay = mios.some(activo);

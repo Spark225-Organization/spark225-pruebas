@@ -14,6 +14,7 @@ import { Investigacion, EstudioVista } from './studio-investigacion.js?v=2026121
 import { ClienteHub, CrearPieza } from './studio-crear.js?v=202612111700';
 import { ProgresoEncargos } from './studio-encargos.js?v=202612111700';
 import { ChatStudio } from './studio-chat.js?v=202612111700';
+import { Conexiones } from './studio-conexiones.js?v=202612111700';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
@@ -155,6 +156,7 @@ function VistaStudio({ ruta, ctx }) {
   if (sec === 'marcas') return html`<${Marcas} ctx=${ctx} />`;
   if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} pest=${partes[4] || 'resumen'} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
+  if (sec === 'conexiones') return html`<${Conexiones} ctx=${ctx} />`;
   // Bloque A (16 dic): cada área primero pide el cliente (#/studio/redes) y luego trabaja solo con él (#/studio/redes/<marca>).
   if (AREAS[sec] && !id) return html`<${Centro} key=${sec} area=${sec} ctx=${ctx} />`;
   // 16 dic: con cliente elegido, primero «¿Qué hacemos con…?»; el calendario vive en /calendario y el asistente en /crear.

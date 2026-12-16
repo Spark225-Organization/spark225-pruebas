@@ -48,11 +48,15 @@ const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
 import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612111700';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
-// Puente de Claude en la Mac (bloque 2b): deja un latido cada 2 min en studio_encargos/puente-latido.
+// Puente de Claude en la Mac: cada Mac conectada deja un latido cada 2 min (tipo «latido»; desde la 2.2, uno por Mac).
 export function puenteActivo(db) {
-  const l = (db.studio_encargos || []).find((e) => e.id === 'puente-latido');
-  return !!l && l.estado === 'activo' && Date.now() - new Date(l.cuando).getTime() < 6 * 60000;
+  return (db.studio_encargos || []).some((l) => l.tipo === 'latido' && l.estado === 'activo' && Date.now() - new Date(l.cuando).getTime() < 6 * 60000);
 }
+// Conexiones (fase 3): lo que un administrador apagó deja de ofrecerse en Studio.
+const apagadasDe = (db) => (db.studio_encargos || []).find((e) => e.id === 'studio-conexiones')?.apagadas || [];
+const VIDEO_HERR = { heygen: 'heygen', generativa: 'higgsfield', grabado: 'editor' };
+export const tiposVideo = (db) => TIPOS_VIDEO.filter((x) => !apagadasDe(db).includes(VIDEO_HERR[x.id]));
+export const motores = (db) => MOTORES.filter((m) => !apagadasDe(db).includes(m.toLowerCase()));
 const encargoDe = (db, f) => (db.studio_encargos || []).filter(f).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))[0];
 const enCurso = (e) => e && (e.estado === 'pendiente' || e.estado === 'trabajando');
 function EstadoEncargo({ e, db }) {
@@ -370,8 +374,8 @@ export function PiezaVista({ id, ctx }) {
           <label class="ob-campo"><span>Formato</span><select class="control" value=${p.formato} onChange=${(e) => cambiar({ formato: e.target.value })}>${FORMATOS.map((f) => html`<option key=${f.id} value=${f.id}>${f.t}</option>`)}</select></label>
           <label class="ob-campo"><span>Fecha</span><input class="control" type="date" value=${p.fecha || ''} onChange=${(e) => cambiar({ fecha: e.target.value || null })} /></label>
           <label class="ob-campo"><span>Hora</span><input class="control" type="time" value=${p.hora || '10:00'} onChange=${(e) => cambiar({ hora: e.target.value })} /></label>
-          ${seo ? null : esVideo ? html`<label class="ob-campo"><span>Video</span><select class="control" value=${tipoV} onChange=${(e) => cambiar({ tipoVideo: e.target.value })}>${TIPOS_VIDEO.map((x) => html`<option key=${x.id} value=${x.id}>${x.t}</option>`)}</select></label>`
-            : html`<label class="ob-campo"><span>Lo hace</span><select class="control" value=${p.motor} onChange=${(e) => cambiar({ motor: e.target.value })}>${MOTORES.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}</select></label>`}
+          ${seo ? null : esVideo ? html`<label class="ob-campo"><span>Video</span><select class="control" value=${tipoV} onChange=${(e) => cambiar({ tipoVideo: e.target.value })}>${tiposVideo(db).map((x) => html`<option key=${x.id} value=${x.id}>${x.t}</option>`)}</select></label>`
+            : html`<label class="ob-campo"><span>Lo hace</span><select class="control" value=${p.motor} onChange=${(e) => cambiar({ motor: e.target.value })}>${motores(db).map((x) => html`<option key=${x} value=${x}>${x}</option>`)}</select></label>`}
           ${esVideo && tipoV === 'animacion' && html`<label class="ob-campo"><span>Segundos</span><input class="control" type="number" min="3" max="60" value=${p.duracion || 10} onChange=${(e) => cambiar({ duracion: Math.max(3, Math.min(60, Number(e.target.value) || 10)) })} /></label>`}
         </div>
         ${esVideo && tipoV === 'grabado' && html`<label class="ob-campo"><span>Video original (enlace de Drive)</span><input class="control" type="url" value=${p.video_drive || ''} placeholder="https://drive.google.com/file/d/…" onChange=${(e) => cambiar({ video_drive: e.target.value.trim() })} />

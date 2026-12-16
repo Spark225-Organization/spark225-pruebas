@@ -145,10 +145,11 @@ function App() {
   useEffect(() => {
     if (fase !== 'nube' && fase !== 'demo') { vistos.current = null; return; }
     const mios = db.avisos.filter((n) => n.para === yo);
+    const aquiStudio = enStudio(location.hash.slice(1).split('?')[0]); // los avisos de Spark Studio solo salen dentro de Studio, y los del Portal solo en el Portal
     if (!vistos.current) { vistos.current = new Set(mios.map((n) => n.id)); return; }
     mios.filter((n) => !vistos.current.has(n.id)).forEach((n) => {
       vistos.current.add(n.id);
-      if (n.leido) return;
+      if (n.leido || (n.tipo === 'studio') !== aquiStudio) return;
       const accion = n.accion === 'conexiones' ? { texto: 'Vincular', f: () => setBienvenida('conexiones') }
         : n.actividad ? { texto: 'Ver', f: () => setCajon({ id: n.actividad }) }
         : minutaDeAviso(n, db) ? { texto: 'Ver minuta', f: () => setMinuta(minutaDeAviso(n, db)) }
@@ -302,7 +303,7 @@ function App() {
   const uiTema = uiActiva(ctx.modo).tema;
   aplicarInterfaz({ ...prefsYo, densidad: prefsYo.densidad || uiTema.densidad });
   aplicarTema(uiTema); // barato e idempotente; aquí no puede ir un hook (hay returns antes). Incluye el menú abajo o a un lado.
-  const misAvisos = db.avisos.filter((n) => n.para === yo);
+  const misAvisos = db.avisos.filter((n) => n.para === yo && (n.tipo === 'studio') === (vista === 'studio'));
   const sinLeer = misAvisos.filter((n) => !n.leido).length;
   const arrastrandoAlgo = !!arr && !arr.datos?.nodo;
   const chatSinLeer = sinLeerChat(yo);
@@ -320,7 +321,7 @@ function App() {
       <header class="top">
         <button class="yo-btn" onClick=${() => setPerfil(true)} aria-label="Tu perfil"><${Avatar} p=${yoP} grande /></button>
         <${NavHistorial} />
-        ${vista === 'dia' && vistaCal === 'dia' ? html`<${Dias} fecha=${fecha} setFecha=${setFecha} db=${db} persona=${persona} yo=${yo} />` : html`<div class="dias titulo-top">${{ equipo: 'Equipo', papelera: 'Papelera', historial: 'Historial', studio: 'Portal Studio' }[vista] || ''}</div>`}
+        ${vista === 'dia' && vistaCal === 'dia' ? html`<${Dias} fecha=${fecha} setFecha=${setFecha} db=${db} persona=${persona} yo=${yo} />` : html`<div class="dias titulo-top">${{ equipo: 'Equipo', papelera: 'Papelera', historial: 'Historial', studio: 'Spark Studio' }[vista] || ''}</div>`}
         <div class="top-der">
           ${enNube && estNube.estado !== 'listo' && html`<button class=${'sync ' + estNube.estado} onClick=${reintentarSubida} title=${estNube.ultimoError || ''}>${estNube.estado === 'error' ? html`${I('alerta')}<span>Sin guardar · reintentar</span>` : html`<i></i><span>Guardando</span>`}</button>`}
           <button class="icon-btn" onClick=${() => setChat({})} aria-label=${`Chat${chatSinLeer ? `, ${chatSinLeer} sin leer` : ''}`} data-tour="chat">${I('chat')}${chatSinLeer ? html`<em class="top-badge num">${chatSinLeer}</em>` : null}</button>
@@ -389,7 +390,7 @@ function App() {
       ${editarPerfil && html`<${EditarPerfil} db=${db} yo=${yo} tema=${tema} setTema=${setTema} enNube=${enNube} toast=${toast} cerrar=${() => setEditarPerfil(false)} />`}
       ${perfil && html`<${Perfil} personalizar=${() => { setPerfil(false); setEditarPerfil(true); }} instalar=${() => { setPerfil(false); setInstalar(true); }} conexiones=${() => { setPerfil(false); setBienvenida('conexiones'); }} enNube=${enNube} db=${db} yo=${yo} setYo=${(v) => { setYo(v); location.hash = '#/'; }} tema=${tema} setTema=${setTema} cerrar=${() => setPerfil(false)} toast=${toast} recorrido=${() => { setPerfil(false); location.hash = '#/'; setTour('pasos'); }} salir=${salir} />`}
       ${paleta && html`<${Paleta} db=${db} yo=${yo} cerrar=${() => setPaleta(false)} ctx=${ctx} setTema=${() => setTema(tema === 'dark' ? 'light' : 'dark')} />`}
-      ${avisos && html`<${Avisos} avisos=${misAvisos} yo=${yo} db=${db} abrir=${ctx.abrir} abrirMinuta=${ctx.abrirMinuta} conexiones=${() => setBienvenida('conexiones')} cerrar=${() => setAvisos(false)} toast=${toast} />`}
+      ${avisos && html`<${Avisos} avisos=${misAvisos} studio=${vista === 'studio'} yo=${yo} db=${db} abrir=${ctx.abrir} abrirMinuta=${ctx.abrirMinuta} conexiones=${() => setBienvenida('conexiones')} cerrar=${() => setAvisos(false)} toast=${toast} />`}
       ${chat && html`<${Chat} db=${db} yo=${yo} toast=${toast} cerrar=${() => setChat(null)} canalInicial=${chat.canal} />`}
       ${tour === 'bienvenida' && html`<${Bienvenida} nombre=${yoP?.corto} area=${areaDe(yo)?.nombre} verSpark=${() => { cerrarTour(); location.hash = '#/rh/spark'; }} empezar=${() => { location.hash = '#/'; setTour('pasos'); }} saltar=${cerrarTour} />`}
       ${tour === 'pasos' && html`<${Recorrido} terminar=${cerrarTour} />`}
@@ -634,10 +635,10 @@ function Perfil({ enNube, db, yo, setYo, tema, setTema, cerrar, toast, recorrido
 // La minuta de un aviso de notas de Gemini (si el aviso lo creó el servidor, se busca por el correo).
 const minutaDeAviso = (n, db) => n.minuta || (n.clave?.startsWith('tr-') ? db.minutas.find((m) => m.correo === 'g-' + n.clave.slice(3))?.id : null) || null;
 
-function Avisos({ avisos, yo, db, abrir, cerrar, toast, abrirMinuta, conexiones }) {
+function Avisos({ avisos, studio, yo, db, abrir, cerrar, toast, abrirMinuta, conexiones }) {
   const ref = useRef();
   cerrarAlTocarFuera(ref, cerrar);
-  useEffect(() => () => marcarAvisosLeidos(yo), []);
+  useEffect(() => () => marcarAvisosLeidos(yo, studio), []);
   return html`
     <div class="avisos-panel" ref=${ref} role="dialog" aria-label="Avisos">
       ${'Notification' in window && Notification.permission === 'default' && html`<button class="aviso-permiso" onClick=${() => Notification.requestPermission().then((r) => { if (r === 'granted') activarPush(yo); toast(r === 'granted' ? 'Listo: te avisaré aunque tengas el Portal cerrado' : 'Notificaciones desactivadas'); })}>${I('campana')}Avisarme aunque tenga el Portal cerrado</button>`}

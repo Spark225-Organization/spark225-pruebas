@@ -62,7 +62,7 @@ export function MenuLateral({ vista, ruta, ctx, yoP, nuevaTarea, abrirPerfil }) 
     <button class="ml-yo" onClick=${abrirPerfil}><${Avatar} p=${yoP} /><span><b>${yoP?.nombre || ''}</b><small>${esAdmin(ctx.yo) ? 'Administrador' : 'Colaborador'}${yoP?.puesto ? ' · ' + yoP.puesto : ''}</small></span></button>`;
   // Portal Studio (14 dic): el mismo menú cambia de contenido según el espacio; no es un menú nuevo.
   if (enStudio(ruta)) return html`<nav class="menu-lateral" aria-label="Studio">
-    <a class="ml-logo" href="#/studio" aria-label="Inicio de Studio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>Portal Studio</small></span></a>
+    <a class="ml-logo" href="#/studio" aria-label="Inicio de Studio"><img src=${ui.tema.logo || './icons/iso.png'} alt="" /><span>${ui.tema.nombre}<small>Spark Studio</small></span></a>
     <${Espacios} studio />
     <a class="ml-nueva st-nueva" href="#/studio/biblioteca">${I('subir')}<span>Subir recurso</span></a>
     <${ItemsStudio} ruta=${ruta} ctx=${ctx} />

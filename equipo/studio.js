@@ -27,7 +27,7 @@ const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return s =
 export function Espacios({ studio }) {
   return html`<div class="st-espacios" role="tablist" aria-label="Espacio">
     <a role="tab" href="#/" aria-selected=${!studio ? 'true' : 'false'}>Portal</a>
-    <a role="tab" href="#/studio" aria-selected=${studio ? 'true' : 'false'}>Studio</a>
+    <a role="tab" href="#/studio" aria-selected=${studio ? 'true' : 'false'}>Spark Studio</a>
   </div>`;
 }
 export function ItemsStudio({ ruta, ctx }) {
@@ -203,7 +203,7 @@ function InicioStudio({ ctx }) {
   const { db } = ctx;
   const marcas = marcasDe(db);
   const recientes = recursosDe(db).slice(0, 8);
-  return html`<${Cabecera} titulo="Studio" sub="Contenido con IA por marca" />
+  return html`<${Cabecera} titulo="Spark Studio" sub="Contenido con IA por cliente" />
     <section class="pt-panel">
       <h2 class="pt-h">Marcas <span class="num">${marcas.length}</span><a class="st-h-acc" href="#/studio/marca/nueva">${I('mas')}Nueva</a></h2>
       ${marcas.length ? html`<div class="st-marcas-mini">${marcas.map((m) => html`<a key=${m.id} class="st-mm" href=${'#/studio/marca/' + m.id}><${Logo} m=${m} /><span>${m.nombre}</span></a>`)}</div>`

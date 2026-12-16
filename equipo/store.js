@@ -434,7 +434,8 @@ export function avisoImportante(uId, clave, texto, extra = {}) {
   guardar();
   return true;
 }
-export function marcarAvisosLeidos(uId) { estado.avisos.forEach((n) => { if (n.para === uId) n.leido = true; }); guardar(); }
+// Spark Studio tiene sus propios avisos (tipo «studio»): cada espacio marca como leídos solo los suyos.
+export function marcarAvisosLeidos(uId, studio = false) { estado.avisos.forEach((n) => { if (n.para === uId && (n.tipo === 'studio') === studio) n.leido = true; }); guardar(); }
 
 export function horasEstimadas(a) { return ({ S: 1, M: 3, L: 6 })[a.esfuerzo] || 0; }
 

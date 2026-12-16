@@ -128,7 +128,7 @@ function ChipRed({ red }) { return html`<span class="sr-red" data-red=${red}>${R
 function ChipEstado({ e }) { return html`<span class="sr-estado" data-e=${e}>${estadoTxt(e)}</span>`; }
 
 // ---------- Parrilla ----------
-export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
+export function Parrilla({ ctx, video, seo, marcaId: fijo, proponer: abrirProponer }) {
   const titulo = video ? 'Video' : seo ? 'SEO y anuncios' : 'Redes';
   const deVideo = (p) => (video ? !!formato(p.formato).video : seo ? esSeo(p.formato) : !esSeo(p.formato) && !formato(p.formato).video); // cada área ve solo lo suyo
   const { db, yo, toast } = ctx;
@@ -137,7 +137,7 @@ export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
   const [marcaId, setMarcaL] = useState(marcas.some((m) => m.id === fijo) ? fijo : marcas.some((m) => m.id === pref) ? pref : marcas[0]?.id);
   const area = video ? 'video' : seo ? 'seo' : 'redes';
   const [mes, setMes] = useState(hoyISO().slice(0, 7));
-  const [propo, setPropo] = useState(false);
+  const [propo, setPropo] = useState(!!abrirProponer);
   if (!marcas.length) return html`<${Cabecera} titulo=${titulo} sub="Parrilla, piezas y aprobación" />
     <section class="pt-panel"><p class="pt-vacio">Primero da de alta una marca.</p><a class="btn prim" href="#/studio/marca/nueva">Nueva marca</a></section>`;
   const m = marcas.find((x) => x.id === marcaId) || marcas[0];
@@ -146,10 +146,8 @@ export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
   const sinFecha = (db.studio_piezas || []).filter((p) => p.marca === m.id && !p.fecha && deVideo(p));
   const [y, mm] = mes.split('-').map(Number);
   const mover = (d) => { const f = new Date(y, mm - 1 + d, 1); setMes(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}`); };
-  const nueva = (fecha) => {
-    const p = guardarStudio('studio_piezas', { marca: m.id, red: (video && m.perfiles?.find((x) => ['Instagram', 'TikTok', 'YouTube'].includes(x.red))?.red) || m.perfiles?.[0]?.red || 'LinkedIn', fecha: fecha || null, hora: '10:00', formato: video ? 'reel' : seo ? 'blog' : 'post45', tipoVideo: video ? 'grabado' : undefined, tema: '', brief: '', copy: '', motor: 'Claude', estado: 'idea', versiones: [], comentarios: [] }, yo);
-    location.hash = '#/studio/pieza/' + p.id;
-  };
+  // 16 dic: crear abre el asistente (con la fecha del día si se eligió en el calendario).
+  const nueva = (fecha) => { location.hash = `#/studio/${area}/${m.id}/crear${fecha ? '/fecha-' + fecha : ''}`; };
   const aprobadas = piezas.filter((p) => p.estado === 'aprobada' && !esSeo(p.formato));
   const encP = encargoDe(db, (e) => e.tipo === 'parrilla' && e.marca === m.id && e.mes === mes);
   const proponer = (cuantas, indicaciones) => {
@@ -181,7 +179,7 @@ export function Parrilla({ ctx, video, seo, marcaId: fijo }) {
     ${propo && html`<${Proponer} mes=${MESES[mm - 1]} db=${db} enviar=${proponer} cerrar=${() => setPropo(false)} />`}
     <${EstadoEncargo} e=${encP} db=${db} />
     <div class="st-barra">
-      ${fijo ? html`<a class="btn sr-sec" href=${'#/studio/' + area}>${I('adelante', 'rot-180')}Cambiar cliente</a>`
+      ${fijo ? html`<a class="btn sr-sec" href=${`#/studio/${area}/${m.id}`}>${I('adelante', 'rot-180')}${m.nombre}</a>`
         : html`<select class="control chico" value=${m.id} aria-label="Marca" onChange=${(e) => setMarca(e.target.value)}>${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}</select>`}
       <div class="sr-mes"><button class="icon-btn" aria-label="Mes anterior" onClick=${() => mover(-1)}>${I('adelante', 'rot-180')}</button><b>${MESES[mm - 1]} ${y}</b><button class="icon-btn" aria-label="Mes siguiente" onClick=${() => mover(1)}>${I('adelante')}</button></div>
       <span class="sr-cuentas">${cuenta.map(([e, n]) => html`<span key=${e.id} class="sr-estado" data-e=${e.id}>${n} ${e.t.toLowerCase()}</span>`)}</span>
@@ -286,7 +284,7 @@ export function PiezaVista({ id, ctx }) {
     setComent(''); toast('Cambios pedidos');
   };
   const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
-  const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = `#/studio/${areaPieza}/${p.marca}`; toast('Pieza borrada'); };
+  const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = `#/studio/${areaPieza}/${p.marca}/calendario`; toast('Pieza borrada'); };
   const aprueba = puedeAprobar(m, yo);
   const enc = encargoDe(db, (e) => e.pieza === p.id && e.tipo !== 'parrilla');
   const esVideo = !!formato(p.formato).video;
@@ -325,7 +323,8 @@ export function PiezaVista({ id, ctx }) {
   const pasoI = ESTADOS.findIndex((e) => e.id === p.estado);
 
   return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
-      <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}`}>${I('calendario')}Parrilla</a><//>
+      <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}`}>${I('adelante', 'rot-180')}${m.nombre}</a>
+      <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}/calendario`}>${I('calendario')}Calendario</a><//>
     <ol class="sr-pasos">${ESTADOS.map((e, i) => html`<li key=${e.id} class=${i < pasoI ? 'hecho' : i === pasoI ? 'actual' : ''} data-e=${e.id}>${e.t}</li>`)}</ol>
     <div class="sr-pieza">
       ${seo ? html`<section class="pt-panel sr-vista so-vista">

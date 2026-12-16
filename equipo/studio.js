@@ -11,6 +11,7 @@ import { esSeo } from './studio-seo.js?v=202612111700';
 import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta, PlanTrimestral, CalendarioCliente, SeoCliente, ResumenCliente } from './studio-ficha.js?v=202612111700';
 import { puenteActivo } from './studio-redes.js?v=202612111700';
 import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
+import { ClienteHub, CrearPieza } from './studio-crear.js?v=202612111700';
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
 export const MENU_STUDIO = [
@@ -184,9 +185,13 @@ export function Studio({ ruta, ctx }) {
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
   // Bloque A (16 dic): cada área primero pide el cliente (#/studio/redes) y luego trabaja solo con él (#/studio/redes/<marca>).
   if (AREAS[sec] && !id) return html`<${Centro} key=${sec} area=${sec} ctx=${ctx} />`;
-  if (sec === 'redes') return html`<${Parrilla} key=${'redes' + id} marcaId=${id} ctx=${ctx} />`;
-  if (sec === 'video') return html`<${Parrilla} key=${'video' + id} marcaId=${id} ctx=${ctx} video />`;
-  if (sec === 'seo') return html`<${Parrilla} key=${'seo' + id} marcaId=${id} ctx=${ctx} seo />`;
+  // 16 dic: con cliente elegido, primero «¿Qué hacemos con…?»; el calendario vive en /calendario y el asistente en /crear.
+  if (['redes', 'video', 'seo', 'crear'].includes(sec) && id) {
+    const area = sec === 'crear' ? 'todo' : sec;
+    if (partes[4] === 'crear') return html`<${CrearPieza} key=${sec + id + (partes[5] || '')} area=${area} marcaId=${id} semilla=${partes[5]} ctx=${ctx} />`;
+    if (partes[4] === 'calendario' && sec !== 'crear') return html`<${Parrilla} key=${sec + id + (partes[5] || '')} marcaId=${id} ctx=${ctx} video=${sec === 'video'} seo=${sec === 'seo'} proponer=${partes[5] === 'proponer'} />`;
+    return html`<${ClienteHub} key=${sec + id} area=${area} marcaId=${id} ctx=${ctx} />`;
+  }
   if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'aprobar') return html`<${PorAprobar} ctx=${ctx} />`;
   if (sec === 'investigacion') return html`<${Investigacion} key=${id} marcaId=${id} ctx=${ctx} />`;
@@ -237,7 +242,7 @@ function InicioStudio({ ctx }) {
       ${I(a.ico)}<b>${a.t}</b><small>${a.hace}</small>${n > 0 && html`<em class="st-cuenta">${n} ${k === 'investigacion' ? 'por revisar' : 'por aprobar'}</em>`}</a>`; })}</div>
     <section class="pt-panel">
       <h2 class="pt-h">Clientes <span class="num">${marcas.length}</span><a class="st-h-acc" href="#/studio/marca/nueva">${I('mas')}Nuevo</a></h2>
-      ${marcas.length ? html`<div class="st-marcas-mini">${marcas.map((m) => html`<a key=${m.id} class="st-mm" href=${'#/studio/marca/' + m.id}><${Logo} m=${m} /><span>${m.nombre}</span></a>`)}</div>`
+      ${marcas.length ? html`<div class="st-marcas-mini">${marcas.map((m) => html`<a key=${m.id} class="st-mm" href=${'#/studio/crear/' + m.id}><${Logo} m=${m} /><span>${m.nombre}</span></a>`)}</div>`
         : html`<p class="pt-vacio">Empieza por el cliente: logo, colores, tono y perfiles.</p>`}
     </section>
     <section class="pt-panel">
@@ -361,7 +366,8 @@ function EditorMarca({ id, pest, ctx }) {
   return html`<${Cabecera} titulo=${m.nombre} sub=${db.clientes.find((c) => c.id === m.cliente)?.nombre || 'Marca'}>
       <a class="btn" href="#/studio/biblioteca" onClick=${() => guardarPrefs(yo, { studioMarca: m.id })}>${I('archivo')}Biblioteca</a>
       <button class="btn" disabled=${fichaEnCurso} onClick=${() => setLlenar(!llenar)}>${I('chat')}Llenar con Claude</button>
-      <button class="btn prim" onClick=${copiarKit}>${I('cadena')}Copiar kit para IA</button><//>
+      <button class="btn" onClick=${copiarKit}>${I('cadena')}Copiar kit para IA</button>
+      <a class="btn prim" href=${'#/studio/crear/' + m.id}>${I('mas')}Crear contenido</a><//>
     <div class="segmentado fi-pest" role="tablist" aria-label="Ficha del cliente">${PESTANAS.map((t) => t.proximo
       ? html`<button key=${t.id} disabled title="Próximo bloque">${t.t}</button>`
       : html`<button key=${t.id} role="tab" aria-pressed=${pest === t.id} onClick=${() => { location.hash = `#/studio/marca/${m.id}${t.id === 'resumen' ? '' : '/' + t.id}`; }}>${t.t}</button>`)}</div>

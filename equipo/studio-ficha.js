@@ -427,7 +427,7 @@ export function ResumenCliente({ m, db, area, formatos }) {
     <div class="fr-kpis">
       <a class="fr-kpi" href=${ir('trimestre')}><small>${triTxt(t)}</small><b>${plan ? Math.round((lis / plan) * 100) + ' %' : '—'}</b>
         ${plan ? html`<span class="fi-barra"><i class="cre" style=${`width:${Math.round((cre / plan) * 100)}%`}></i><i class="lis" style=${`width:${Math.round((lis / plan) * 100)}%`}></i></span><em>${lis} de ${plan} aprobadas · ${cre} creadas</em>` : html`<em>Sin plan del trimestre</em>`}</a>
-      <a class="fr-kpi" href=${'#/studio/redes/' + m.id}><small>Por revisar</small><b class=${revisar.length ? 'fr-ojo' : ''}>${revisar.length}</b><em>${revisar.filter((p) => p.estado === 'cambios').length} con cambios pedidos</em></a>
+      <a class="fr-kpi" href=${'#/studio/redes/' + m.id + '/calendario'}><small>Por revisar</small><b class=${revisar.length ? 'fr-ojo' : ''}>${revisar.length}</b><em>${revisar.filter((p) => p.estado === 'cambios').length} con cambios pedidos</em></a>
       <a class="fr-kpi" href=${ir('calendario')}><small>Atrasadas</small><b class=${atrasadas.length ? 'fr-mal' : ''}>${atrasadas.length}</b><em>fecha pasada sin aprobar${sinFecha ? ` · ${sinFecha} sin fecha` : ''}</em></a>
       <a class="fr-kpi" href=${ir(ficha.find((x) => !x[1])?.[2] || 'identidad')}><small>Ficha completa</small><b>${listos}/${ficha.length}</b>
         <span class="fi-barra"><i class="lis" style=${`width:${Math.round((listos / ficha.length) * 100)}%`}></i></span><em>${listos === ficha.length ? 'todo listo' : 'falta ' + ficha.filter((x) => !x[1]).slice(0, 2).map((x) => x[0].toLowerCase()).join(', ')}</em></a>

@@ -39,7 +39,7 @@ export function entender(texto, db) {
   // Nuevo cliente
   if (/nuevo cliente|da(r)? de alta|alta (de|a|del)|crea(r)? (un |el )?cliente|agrega(r)? (un |el )?cliente|registra(r)? (un |el |a )?cliente/.test(n)) {
     const url = texto.match(/(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?/i)?.[0] || '';
-    let nombre = texto.replace(url, '').replace(/^.*?(cliente|alta( de| a| del)?)\s*/i, '').replace(/\b(llamad[oa]|que se llama|con (el )?sitio|sitio|web|con)\b.*$/i, '').replace(/[:,.«»"]/g, '').trim();
+    let nombre = texto.replace(url, '').replace(/^.*?(cliente|alta( de| a| del)?)\s*/i, '').replace(/\b(llamad[oa]|que se llama|con (el )?sitio|sitio|web|con)\b.*$/i, '').replace(/^(un|una|el|la|a|al)?\s*(nuev[oa]\s+)?(cliente\s+)?(nuev[oa]\s+)?/i, '').replace(/[:,.«»"]/g, '').trim();
     return { texto: nombre ? `Doy de alta a «${nombre}». Revisa el nombre y, si tiene sitio, Claude llena su ficha (tono, públicos, pilares) para que la revises.` : '¿Cómo se llama el cliente? Escríbelo aquí abajo y, si tiene sitio, pega el enlace.', acciones: [{ t: 'cliente', nombre, sitio: url }] };
   }
   if (/por aprobar|pendientes de aprobar|que (me )?falta aprobar|revisar piezas/.test(n)) return { texto: 'Esto es lo que espera tu aprobación.', acciones: [{ t: 'ir', ruta: '#/studio/aprobar', texto: 'Ver por aprobar' }] };
@@ -49,7 +49,7 @@ export function entender(texto, db) {
   }
   if (/calendario|parrilla/.test(n) && m && !CREAR.test(n)) return { texto: `El calendario de ${m.nombre}.`, acciones: [{ t: 'ir', ruta: `#/studio/redes/${m.id}/calendario`, texto: 'Ver calendario' }] };
   const formato = PALABRAS.find(([re]) => re.test(n))?.[1];
-  if (CREAR.test(n) && formato) {
+  if (formato && !texto.includes('?') && (CREAR.test(n) || /^(un|una|unos|unas|otro|otra)\b/.test(n) || m || libre)) {
     const tema = temaEn(texto);
     const kw = formato === 'blog' || formato === 'google' ? tema.toLowerCase() : '';
     if (m || libre) return { texto: `Listo: ${fmtT(formato).toLowerCase()} para ${m ? m.nombre : 'contenido libre'}${tema ? ` sobre «${tema}»` : ''}. Abre el asistente: ya va lleno, solo revisa y genera.`, acciones: [{ t: 'crear', marca: m ? m.id : LIBRE, formato, tema, keyword: kw }] };

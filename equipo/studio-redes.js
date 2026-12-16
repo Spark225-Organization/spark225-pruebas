@@ -430,7 +430,6 @@ export function PiezaVista({ id, ctx }) {
             <button class="btn sr-sec" onClick=${() => cambiar({ estado: 'revision' })}>Regresar a revisión</button>`}
           ${p.estado === 'programada' && html`<button class="btn sr-sec" onClick=${() => cambiar({ estado: 'aprobada' })}>Quitar de programada</button>`}
         </div>
-        <${EstadoEncargo} e=${encMc} db=${db} /><${EstadoEncargo} e=${encWp} db=${db} />
         <div class="sr-coments">
           ${(p.comentarios || []).map((c, i) => html`<div key=${i} class=${'sr-com' + (c.sistema ? ' sis' : '') + (c.cambios ? ' cambios' : '')}>
             ${!c.sistema && html`<${Avatar} p=${db.personas.find((x) => x.id === c.quien)} />`}

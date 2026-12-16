@@ -1,11 +1,13 @@
-// Service worker mínimo: permite instalar la app y abrirla sin conexión.
-// Red primero para los archivos propios (así siempre ves la última versión publicada);
-// caché primero para fuentes y librerías con versión fija.
-const CACHE = 'ssam-equipo-202612170100';
-const BASE = ['./', './index.html', './styles.css', './app.js', './actividad.js', './store.js', './datos.js', './ui.js', './mecha.js', './widgets.js', './arrastre.js', './vistas.js', './chat.js', './tour.js', './login.js', './nube.js', './nube-config.js', './google.js', './pipeline.js', './archivero.js', './asistente.js', './bienvenida.js', './instalar.js', './avisos.js', './tablero.js', './rh.js', './perfil.js', './proyectos.js', './bases.js', './vistas-notion.js', './reportes.js', './reportes-datos.js', './ayuda.js', './ayuda-datos.js', './portal.css', './portal-nav.js', './inicio-portal.js', './mi-trabajo.js', './clientes-portal.js', './minuta-revision.js', './mi-desempeno.js', './admin.js', './bloques.js', './actividades-proyecto.js', './proyectos-carpetas.js', './estado-cuenta.js', './studio.js', './studio-redes.js', './studio-seo.js', './studio-investigacion.js', './studio-ficha.js', './studio-crear.js', './studio.css', './icons/iso.png', './icons/icon-192.png'];
+// Service worker: permite instalar la app y abrirla sin conexión.
+// 16 dic: los archivos propios salen al instante de la caché y se revisan en segundo plano (stale-while-revalidate).
+// Cada publicación cambia CACHE: el service worker nuevo baja todo fresco y la página se recarga sola una vez.
+// Fuentes y librerías con versión fija: caché primero.
+const CACHE = 'ssam-equipo-202612170300';
+const BASE = ['./', './index.html', './styles.css', './app.js', './actividad.js', './store.js', './datos.js', './ui.js', './mecha.js', './widgets.js', './arrastre.js', './vistas.js', './chat.js', './tour.js', './login.js', './nube.js', './nube-config.js', './google.js', './pipeline.js', './archivero.js', './asistente.js', './bienvenida.js', './instalar.js', './avisos.js', './tablero.js', './rh.js', './perfil.js', './proyectos.js', './bases.js', './vistas-notion.js', './reportes.js', './reportes-datos.js', './ayuda.js', './ayuda-datos.js', './portal.css', './portal-nav.js', './inicio-portal.js', './mi-trabajo.js', './clientes-portal.js', './minuta-revision.js', './mi-desempeno.js', './admin.js', './bloques.js', './actividades-proyecto.js', './proyectos-carpetas.js', './estado-cuenta.js', './studio.js', './studio-redes.js', './studio-seo.js', './studio-investigacion.js', './studio-ficha.js', './studio-crear.js', './studio-menu.js', './studio-encargos.js', './operacion.js', './medico.js', './studio.css', './icons/iso.png', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
+  // «reload»: sin pasar por la caché HTTP del navegador (GitHub Pages guarda 10 min).
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -15,8 +17,13 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const propio = url.origin === location.origin;
   if (propio) {
-    // «no-cache»: siempre pregunta al servidor si hay versión nueva (si no la hay, responde rápido con 304).
-    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); return r; }).catch(() => caches.match(e.request)));
+    // La versión la marca CACHE, así que «?v=» no importa: una sola copia por archivo, la de la caché precargada.
+    const clave = url.origin + url.pathname;
+    const red = fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok && r.type === 'basic') { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(clave, copia)); } return r; });
+    e.respondWith(caches.match(clave).then((m) => {
+      if (m) { e.waitUntil(red.catch(() => {})); return m; }
+      return red.catch(() => caches.match(e.request));
+    }));
   } else if (/unpkg\.com|fonts\.(googleapis|gstatic)\.com/.test(url.host)) {
     e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then((r) => { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); return r; })));
   }

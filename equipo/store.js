@@ -641,11 +641,39 @@ function tomarFoto() {
   fotoAjustes = JSON.stringify(ajustesPropios());
 }
 
-export async function conectarNube(perfil) {
-  const { perfiles, docs, ajustes } = await cargarTodo();
+// 16 dic · arranque rápido: lo confirmado por la nube se guarda en este navegador (IndexedDB) y al recargar se
+// muestra al instante; luego se baja solo lo que cambió desde la última vez (columna «actualizado»). Una vez al día
+// se baja todo para limpiar lo que ya no te toca ver. Se guarda la «foto» (lo que la nube confirmó), nunca ediciones sin subir.
+const CACHE_DB = 'portal-datos';
+const COMPLETA_CADA = 12 * 3600 * 1000;
+let enLote = false; let selloDatos = null; let ultimaCompleta = 0; let docsFM = []; let perfilesNube = []; let ajustesNube = {};
+const idbDatos = (modo, fn) => new Promise((ok, mal) => {
+  const r = indexedDB.open(CACHE_DB, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('cache');
+  r.onerror = () => mal(r.error);
+  r.onsuccess = () => { const db = r.result; const t = db.transaction('cache', modo); const q = fn(t.objectStore('cache')); t.oncomplete = () => { db.close(); ok(q?.result); }; t.onerror = () => { db.close(); mal(t.error); }; };
+});
+let guardadoCache = null;
+function guardarCacheLuego() {
+  clearTimeout(guardadoCache);
+  guardadoCache = setTimeout(() => {
+    if (!nube.activa || !nube.yo || soloLectura) return;
+    const docs = [...foto].map(([k, s]) => { const [coleccion, ...r] = k.split(':'); return [coleccion, r.join(':'), s]; });
+    idbDatos('readwrite', (st) => st.put({ v: 1, yo: nube.yo, sello: selloDatos, completa: ultimaCompleta, docs, fm: docsFM, perfiles: perfilesNube, ajustes: ajustesNube }, nube.yo)).catch(() => {});
+  }, 1500);
+}
+export function borrarCacheDatos() { return idbDatos('readwrite', (st) => st.clear()).catch(() => {}); }
+const maxSello = (rows, previo) => rows.reduce((m, r) => (r.actualizado && (!m || r.actualizado > m) ? r.actualizado : m), previo || null);
+const COL_FM = { fm_trimestres: 'trimestres', fm_prioridades: 'prioridades', fm_reportes: 'reportes', fm_ajustes: 'ajustes' };
+const focusmapDe = (rows) => {
+  const conId = (col) => rows.filter((d) => d.coleccion === col).map((d) => ({ ...d.datos, id: d.id }));
+  return { trimestres: conId('fm_trimestres'), prioridades: conId('fm_prioridades'), reportes: conId('fm_reportes'), ajustes: conId('fm_ajustes')[0] || null };
+};
+function montar(perfil, perfiles, docs, ajustes) {
   const por = (col) => docs.filter((d) => d.coleccion === col).map((d) => d.datos);
-  const conId = (col) => docs.filter((d) => d.coleccion === col).map((d) => ({ ...d.datos, id: d.id }));
   const y = perfil.id;
+  perfilesNube = perfiles; ajustesNube = ajustes || {};
+  docsFM = docs.filter((d) => COL_FM[d.coleccion]).map(({ coleccion, id, datos }) => ({ coleccion, id, datos }));
   const e = {
     version: 5, creado: hoyISO(), papeleraDias: 30, nube: true,
     // El médico (cuenta más limitada) no sale en las listas del equipo; solo se ve a sí mismo como persona.
@@ -660,7 +688,7 @@ export async function conectarNube(perfil) {
     studio_piezas: por('studio_piezas'), studio_encargos: por('studio_encargos'), studio_estudios: por('studio_estudios'),
     // Focus Map: solo lectura, para los reportes (se edita en su propia app).
     // (sus documentos guardan el id fuera de «datos», igual que la app original)
-    focusmap: { trimestres: conId('fm_trimestres'), prioridades: conId('fm_prioridades'), reportes: conId('fm_reportes'), ajustes: conId('fm_ajustes')[0] || null },
+    focusmap: focusmapDe(docsFM),
     chat: { canales: por('canales'), mensajes: por('mensajes').sort((a, b) => a.cuando.localeCompare(b.cuando)), leidos: ajustes.leidos ? { [y]: ajustes.leidos } : {} },
     layouts: ajustes.layout ? { [y]: ajustes.layout } : {},
     personal: ajustes.personal ? { [y]: ajustes.personal } : {},
@@ -671,10 +699,65 @@ export async function conectarNube(perfil) {
   tomarFoto();
   detenerEscucha();
   dejarDeEscuchar = escucharCambios(aplicarRemoto);
-  addEventListener('online', subirAhora);
-  oyentes.forEach((f) => f(estado));
-  avisarNube();
+  removeEventListener('online', subirAhora); addEventListener('online', subirAhora);
+}
+export async function conectarNube(perfil) {
+  const y = perfil.id;
+  let cache = null;
+  try { cache = await idbDatos('readonly', (st) => st.get(y)); } catch (_) { cache = null; }
+  if (cache?.v === 1 && cache.yo === y && cache.sello && cache.docs?.length) {
+    // Al instante con lo guardado; la nube se pone al día en segundo plano.
+    const docs = cache.docs.map(([coleccion, id, s]) => ({ coleccion, id, datos: JSON.parse(s) })).concat(cache.fm || []);
+    montar(perfil, cache.perfiles || [perfil], docs, cache.ajustes || {});
+    selloDatos = cache.sello; ultimaCompleta = cache.completa || 0;
+    nube.estado = 'sincronizando';
+    oyentes.forEach((f) => f(estado)); avisarNube();
+    ponerseAlDia(Date.now() - ultimaCompleta > COMPLETA_CADA);
+    return estado;
+  }
+  const { perfiles, docs, ajustes } = await cargarTodo();
+  montar(perfil, perfiles, docs, ajustes);
+  selloDatos = maxSello(docs); ultimaCompleta = Date.now();
+  oyentes.forEach((f) => f(estado)); avisarNube();
+  guardarCacheLuego();
   return estado;
+}
+// Baja lo que cambió (o todo, si toca la revisión completa) y lo aplica como si llegara en tiempo real:
+// si tienes una edición sin subir de un documento, gana la tuya.
+let alDia = null;
+export function ponerseAlDia(completa = false) {
+  if (alDia || !nube.activa) return alDia;
+  const desde = !completa && selloDatos ? new Date(new Date(selloDatos).getTime() - 120000).toISOString() : null;
+  alDia = cargarTodo(desde).then(({ perfiles, docs, ajustes }) => {
+    if (!nube.activa) return;
+    perfilesNube = perfiles; refrescarPersonas(perfiles);
+    enLote = true;
+    try {
+    if (!desde) {
+      // Revisión completa: lo que ya no llega (borrado o ya no visible para ti) se quita, salvo lo nuevo tuyo sin subir.
+      const llegan = new Set(docs.map((d) => d.coleccion + ':' + d.id));
+      for (const k of [...foto.keys()]) if (!llegan.has(k)) { const [coleccion, ...r] = k.split(':'); aplicarRemoto({ coleccion, id: r.join(':'), borrado: true }); }
+      ultimaCompleta = Date.now();
+    }
+    for (const d of docs) aplicarRemoto(d);
+    } finally { enLote = false; }
+    // Ajustes (widgets, preferencias): solo si no los cambiaste en este rato.
+    if (JSON.stringify(ajustesPropios()) === fotoAjustes) {
+      const y = nube.yo; ajustesNube = ajustes || {};
+      if (ajustes.layout) estado.layouts = { ...estado.layouts, [y]: ajustes.layout };
+      if (ajustes.personal) estado.personal = { ...estado.personal, [y]: ajustes.personal };
+      if (ajustes.prefs) estado.prefs = { ...estado.prefs, [y]: ajustes.prefs };
+      if (ajustes.leidos) estado.chat = { ...estado.chat, leidos: { ...estado.chat.leidos, [y]: ajustes.leidos } };
+      fotoAjustes = JSON.stringify(ajustesPropios());
+    }
+    selloDatos = maxSello(docs, selloDatos);
+    if (nube.estado === 'sincronizando') nube.estado = 'listo';
+    oyentes.forEach((f) => f(estado)); avisarNube();
+    guardarCacheLuego();
+  }).catch((err) => {
+    if (nube.estado === 'sincronizando') { nube.estado = 'listo'; nube.ultimoError = 'No se pudo actualizar: ' + String(err?.message || err); avisarNube(); }
+  }).finally(() => { alDia = null; });
+  return alDia;
 }
 function detenerEscucha() { if (dejarDeEscuchar) { dejarDeEscuchar(); dejarDeEscuchar = null; } }
 function detenerNube() {
@@ -734,6 +817,7 @@ async function subirAhora() {
     filas.forEach((f) => (f._s === null ? foto.delete(f._k) : foto.set(f._k, f._s)));
     fotoAjustes = aj;
     reintento = 0; nube.estado = 'listo'; nube.pendientes = 0; nube.ultimoError = ''; errorGuardado = false;
+    guardarCacheLuego();
   } catch (err) {
     // Sin internet o error del servidor: se reintenta solo, sin perder nada de lo que está en pantalla.
     reintento = Math.min(reintento + 1, 6);
@@ -751,8 +835,15 @@ function aplicarRemoto(fila) {
   if (!fila || !nube.activa) return;
   const { coleccion: col, id, datos, borrado } = fila;
   const k = col + ':' + id;
+  if (fila.actualizado) selloDatos = maxSello([fila], selloDatos);
+  if (!borrado && datos && foto.get(k) === JSON.stringify(datos)) return; // ya lo tengo igual
   const actual = documentos().find(([c, d]) => c === col && d.id === id)?.[1];
   if (actual && JSON.stringify(actual) !== foto.get(k)) return; // tengo cambios propios pendientes: ganan los míos al subir
+  if (COL_FM[col]) { // Focus Map: solo lectura
+    docsFM = docsFM.filter((d) => !(d.coleccion === col && d.id === id));
+    if (!borrado) docsFM.push({ coleccion: col, id, datos });
+    estado.focusmap = focusmapDe(docsFM); guardarCacheLuego(); if (!enLote) oyentes.forEach((f) => f(estado)); return;
+  }
   const lista = col === 'canales' ? estado.chat.canales : col === 'mensajes' ? estado.chat.mensajes : estado[col];
   if (!lista) return;
   const i = lista.findIndex((d) => d.id === id);
@@ -762,7 +853,8 @@ function aplicarRemoto(fila) {
   if (col === 'canales') estado.chat = { ...estado.chat, canales: nueva };
   else if (col === 'mensajes') estado.chat = { ...estado.chat, mensajes: nueva };
   else estado[col] = nueva;
-  oyentes.forEach((f) => f(estado));
+  guardarCacheLuego();
+  if (!enLote) oyentes.forEach((f) => f(estado));
 }
 
 // ---------- Correo real (Gmail): se muestra, no se guarda en la nube ----------

@@ -4,7 +4,7 @@ import { ESTATUS, CAPACIDAD_SEMANA, hoyISO, sumarDias } from './datos.js?v=20261
 import {
   store, vigentes, participa, siguienteEstatus, cambiarEstatus, ponerEnEspera, alternarFoco, archivar, restaurar, tienePoder, conPoderes, ponerSoloLectura,
   borrarDefinitivo, marcarAvisosLeidos, horasEstimadas, esAdmin, mover, visiblePara, actualizar, prefsDe, sinLeerChat, historialGlobal, errorGuardado,
-  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE, ponerModoUI } from './store.js?v=202612111700';
+  conectarNube, nube, escucharNube, reintentarSubida, refrescarPersonas, enFiltroInicio, reasignarTareas, mantenimiento as mantenimientoActivo, uiActiva, TEMA_BASE, ponerModoUI, borrarCacheDatos, ponerseAlDia } from './store.js?v=202612111700';
 import { I, Anillo, Avatar, fechaRelativa, haceCuanto } from './ui.js?v=202612111700';
 import { CajonActividad, HojaMotivo } from './actividad.js?v=202612111700';
 import { AltaRapida } from './mecha.js?v=202612111700';
@@ -38,7 +38,16 @@ import { Operacion } from './operacion.js?v=202612111700';
 import { ClientesLista, ClienteDetalle, PipelinePreventa } from './clientes-portal.js?v=202612111700';
 import { ProyectosPortal } from './proyectos-carpetas.js?v=202612111700';
 import { AppMedico } from './medico.js?v=202612111700';
-import { Studio, DockStudio, enStudio } from './studio.js?v=202612111700';
+import { DockStudio, enStudio } from './studio-menu.js?v=202612111700';
+// Spark Studio se descarga solo al entrar (16 dic); mientras, una pantalla de carga.
+let moduloStudio = null;
+function Studio(props) {
+  const [m, setM] = useState(moduloStudio);
+  const [fallo, setFallo] = useState('');
+  useEffect(() => { if (!m) import('./studio.js?v=202612111700').then((x) => { moduloStudio = x; setM(x); }).catch((e) => setFallo(String(e?.message || e))); }, []);
+  if (fallo) return html`<section class="pt-panel"><p class="pt-vacio">No se pudo abrir Spark Studio: ${fallo}</p><button class="btn" onClick=${() => location.reload()}>Recargar</button></section>`;
+  return m ? html`<${m.Studio} ...${props} />` : html`<div class="carga-vista" role="status"><span class="carga-giro"></span>Abriendo Spark Studio…</div>`;
+}
 
 function useStore() {
   const [, set] = useState(0);
@@ -186,7 +195,7 @@ function App() {
     return alCambiarSesion((ev, s) => {
       if (ev === 'PASSWORD_RECOVERY') setFase('clave');
       else if (ev === 'SIGNED_IN' && faseRef.current !== 'nube' && faseRef.current !== 'clave') iniciar(s);
-      else if (ev === 'SIGNED_OUT') { store.modoDemo(); setFase('login'); }
+      else if (ev === 'SIGNED_OUT') { borrarCacheDatos(); store.modoDemo(); setFase('login'); }
     });
   }, []);
 
@@ -323,7 +332,7 @@ function App() {
         <${NavHistorial} />
         ${vista === 'dia' && vistaCal === 'dia' ? html`<${Dias} fecha=${fecha} setFecha=${setFecha} db=${db} persona=${persona} yo=${yo} />` : html`<div class="dias titulo-top">${{ equipo: 'Equipo', papelera: 'Papelera', historial: 'Historial', studio: 'Spark Studio' }[vista] || ''}</div>`}
         <div class="top-der">
-          ${enNube && estNube.estado !== 'listo' && html`<button class=${'sync ' + estNube.estado} onClick=${reintentarSubida} title=${estNube.ultimoError || ''}>${estNube.estado === 'error' ? html`${I('alerta')}<span>Sin guardar · reintentar</span>` : html`<i></i><span>Guardando</span>`}</button>`}
+          ${enNube && estNube.estado !== 'listo' && html`<button class=${'sync ' + estNube.estado} onClick=${reintentarSubida} title=${estNube.ultimoError || ''}>${estNube.estado === 'error' ? html`${I('alerta')}<span>Sin guardar · reintentar</span>` : html`<i></i><span>${estNube.estado === 'sincronizando' ? 'Actualizando' : 'Guardando'}</span>`}</button>`}
           <button class="icon-btn" onClick=${() => setChat({})} aria-label=${`Chat${chatSinLeer ? `, ${chatSinLeer} sin leer` : ''}`} data-tour="chat">${I('chat')}${chatSinLeer ? html`<em class="top-badge num">${chatSinLeer}</em>` : null}</button>
           <button class="icon-btn" onClick=${() => setPaleta(true)} aria-label="Buscar" data-tour="buscar">${I('buscar')}</button>
           <a class="icon-btn" href="#/historial" aria-label="Historial" title="Historial">${I('historial')}</a>
@@ -711,6 +720,8 @@ render(html`<${App} />`, raiz);
 
 // Solo en HTTPS: en local se desactiva para no quedarse con versiones viejas en caché.
 // Al publicar una versión nueva, el Portal la toma solo: busca actualización al abrir y recarga una vez.
+// Al volver a la pestaña después de un rato, se baja lo que cambió (por si se perdió algún aviso en tiempo real).
+document.addEventListener('visibilitychange', () => { if (!document.hidden && nube.activa) ponerseAlDia(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const habia = !!navigator.serviceWorker.controller;
   let recargado = false;

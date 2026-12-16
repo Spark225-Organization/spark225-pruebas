@@ -7,7 +7,7 @@ const MENU_BASE_ETQ = Object.fromEntries(MENU_BASE.map((m) => [m.id, m.etq]));
 import { hoyISO } from './datos.js?v=202612111700';
 import { Interruptores, MODOS } from './admin.js?v=202612111700';
 import { Composicion } from './bloques.js?v=202612111700';
-import { Espacios, ItemsStudio, enStudio } from './studio.js?v=202612111700';
+import { Espacios, ItemsStudio, enStudio } from './studio-menu.js?v=202612111700';
 
 // Las 5 áreas de la estructura de Dirección. Mientras la base Team no llegue al Portal, el equipo se lee del puesto de cada quien.
 export const AREAS_PORTAL = [

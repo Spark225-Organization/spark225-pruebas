@@ -45,10 +45,8 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
-export function puedeAprobar(m, yo) { return m?.aprueba ? mismaPersona(m.aprueba, yo) : esAdmin(yo); }
-export function porAprobarDe(db, yo) {
-  return (db.studio_piezas || []).filter((p) => p.estado === 'revision' && puedeAprobar(marcaDe(db, p.marca), yo));
-}
+import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612111700';
+export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
 // Puente de Claude en la Mac (bloque 2b): deja un latido cada 2 min en studio_encargos/puente-latido.
 export function puenteActivo(db) {
@@ -59,7 +57,7 @@ const encargoDe = (db, f) => (db.studio_encargos || []).filter(f).sort((a, b) =>
 const enCurso = (e) => e && (e.estado === 'pendiente' || e.estado === 'trabajando');
 function EstadoEncargo({ e, db }) {
   if (!e) return null;
-  if (enCurso(e)) return html`<p class="sr-encargo"><i></i>${e.estado === 'trabajando' ? 'Claude está trabajando…' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`;
+  if (enCurso(e)) return html`<p class="sr-encargo"><i></i>${e.estado === 'trabajando' ? (e.paso || 'Claude está trabajando…') : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`;
   if (e.estado === 'error') return html`<p class="sr-encargo error">Claude no pudo: ${e.error}</p>`;
   return null;
 }

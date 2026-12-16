@@ -524,3 +524,30 @@
 .cr-resumen p { margin: 4px 0 0; font-size: 13.5px; }
 .cr-hara { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 0; padding: 12px; border-radius: 12px; border: 1px solid var(--trazo); font-size: 13.5px; line-height: 1.5; }
 .cr-hara .i { width: 18px; height: 18px; color: var(--chispa); flex-shrink: 0; margin-top: 2px; }
+
+/* ---------- 16 dic · cargas y progreso de encargos ---------- */
+@keyframes giro { to { transform: rotate(360deg); } }
+.carga-giro { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--chispa) 25%, transparent); border-top-color: var(--chispa); animation: giro .8s linear infinite; flex-shrink: 0; }
+.carga-vista { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40vh; color: var(--tinta-3); font-size: 14px; }
+.carga-vista .carga-giro { width: 22px; height: 22px; }
+.pg-pila { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 36px)); }
+.pg-tarjeta { display: flex; gap: 10px; align-items: flex-start; padding: 12px 12px 12px 14px; border-radius: 14px; border: 1px solid var(--trazo); background: var(--carbon); color: var(--tinta); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); animation: pg-entra .25s ease-out; }
+@keyframes pg-entra { from { transform: translateY(8px); opacity: 0; } }
+.pg-tarjeta.trabajando { border-color: color-mix(in srgb, var(--chispa) 60%, transparent); }
+.pg-tarjeta.listo { border-color: #2E9E6A; }
+.pg-tarjeta.error { border-color: #C0453A; }
+.pg-ico { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; }
+.pg-ico .i { width: 18px; height: 18px; }
+.pg-tarjeta.listo .pg-ico { color: #2E9E6A; }
+.pg-tarjeta.error .pg-ico { color: #C0453A; }
+.pg-cuerpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.pg-cuerpo b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-cuerpo b span { font-weight: 500; color: var(--tinta-3); }
+.pg-cuerpo small { font-size: 12.5px; color: var(--tinta-3); line-height: 1.35; }
+.pg-barra { display: block; height: 4px; margin-top: 4px; border-radius: 4px; background: var(--trazo); overflow: hidden; }
+.pg-barra i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #F5C245, #E47739); transition: width 1s linear; }
+.pg-tarjeta.pendiente .pg-barra i { width: 30% !important; animation: pg-fila 1.6s ease-in-out infinite; }
+@keyframes pg-fila { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+.pg-tiempo { font-variant-numeric: tabular-nums; }
+.pg-acc { display: flex; gap: 4px; align-items: center; }
+@media (max-width: 760px) { .pg-pila { bottom: 84px; right: 12px; } }

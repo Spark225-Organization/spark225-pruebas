@@ -124,15 +124,28 @@ export async function miPerfil(uid) {
   if (error) throw error;
   return data;
 }
-export async function cargarTodo() {
-  const docs = [];
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await sb.from('docs').select('coleccion,id,datos').eq('borrado', false).range(desde, desde + 999);
+// «desde» (ISO): solo lo que cambió después, incluidos los borrados (para quitarlos). Sin «desde»: todo lo vigente.
+// Las páginas de 1000 se piden de 4 en 4 al mismo tiempo (antes iban una tras otra).
+export async function cargarTodo(desde) {
+  const pagina = async (a) => {
+    let q = sb.from('docs').select('coleccion,id,datos,borrado,actualizado');
+    q = desde ? q.gt('actualizado', desde) : q.eq('borrado', false);
+    const { data, error } = await q.order('coleccion').order('id').range(a, a + 999);
     if (error) throw error;
-    docs.push(...data);
-    if (data.length < 1000) break;
-  }
-  const [p, a] = await Promise.all([sb.from('perfiles').select('*').order('creado'), sb.from('ajustes').select('*')]);
+    return data;
+  };
+  const [docs, p, a] = await Promise.all([
+    (async () => {
+      const todos = []; const lote = desde ? 1 : 4;
+      for (let a = 0; ; a += lote * 1000) {
+        const ps = await Promise.all(Array.from({ length: lote }, (_, i) => pagina(a + i * 1000)));
+        ps.forEach((x) => todos.push(...x));
+        if (ps[ps.length - 1].length < 1000) break;
+      }
+      return todos;
+    })(),
+    sb.from('perfiles').select('*').order('creado'), sb.from('ajustes').select('*'),
+  ]);
   if (p.error) throw p.error;
   if (a.error) throw a.error;
   return { perfiles: p.data, docs, ajustes: a.data[0]?.datos || {} };

@@ -49,7 +49,9 @@ export function entender(texto, db) {
   }
   if (/calendario|parrilla/.test(n) && m && !CREAR.test(n)) return { texto: `El calendario de ${m.nombre}.`, acciones: [{ t: 'ir', ruta: `#/studio/redes/${m.id}/calendario`, texto: 'Ver calendario' }] };
   const formato = PALABRAS.find(([re]) => re.test(n))?.[1];
-  if (formato && !texto.includes('?') && (CREAR.test(n) || /^(un|una|unos|unas|otro|otra)\b/.test(n) || m || libre)) {
+  // Lo que pide texto o una opinión (ganchos, títulos, consejos, preguntas) lo contesta Claude, aunque mencione un formato.
+  const pideTexto = texto.includes('?') || /\b(ganchos?|hooks?|titulos?|titulares|frases?|consejos?|ejemplos?|opciones|lluvia|dame|dime|explica|cual|como|por que|que opinas|sugiere|sugerencias?|revisa|mejora|corrige)\b/.test(n);
+  if (formato && !pideTexto && (CREAR.test(n) || /^(un|una|unos|unas|otro|otra)\b/.test(n))) {
     const tema = temaEn(texto);
     const kw = formato === 'blog' || formato === 'google' ? tema.toLowerCase() : '';
     if (m || libre) return { texto: `Listo: ${fmtT(formato).toLowerCase()} para ${m ? m.nombre : 'contenido libre'}${tema ? ` sobre «${tema}»` : ''}. Abre el asistente: ya va lleno, solo revisa y genera.`, acciones: [{ t: 'crear', marca: m ? m.id : LIBRE, formato, tema, keyword: kw }] };

@@ -1,12 +1,13 @@
 // Portal Studio (14 dic 2026): espacio de creación de contenido con IA dentro del mismo Portal.
 // Bloque 1: Marcas (branding y perfiles por cliente) y Biblioteca (subir, ver y descargar recursos).
-// Los bloques 2–5 (Redes, Video, SEO y anuncios, Investigación) se muestran como «Próximo».
+// Bloques 2–5: Redes, Video, SEO y anuncios (studio-redes.js, studio-seo.js) e Investigación (studio-investigacion.js).
 // Nada de datos reales aquí: el branding de cada cliente vive en la base (studio_marcas), no en el código.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I } from './ui.js?v=202612111700';
 import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurso, nuevoIdStudio, nube, prefsDe, guardarPrefs, esAdmin, store, personasUnicas } from './store.js?v=202612111700';
 import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
 import { Parrilla, PiezaVista, PorAprobar, porAprobarDe } from './studio-redes.js?v=202612111700';
+import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612111700';
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
 export const MENU_STUDIO = [
@@ -17,10 +18,10 @@ export const MENU_STUDIO = [
   { id: 'aprobar', etq: 'Por aprobar', href: '#/studio/aprobar', ico: 'check' },
   { id: 'video', etq: 'Video', href: '#/studio/video', ico: 'video' },
   { id: 'seo', etq: 'SEO y anuncios', href: '#/studio/seo', ico: 'documento' },
-  { id: 'investigacion', etq: 'Investigación', href: '#/studio/investigacion', ico: 'brujula', proximo: true },
+  { id: 'investigacion', etq: 'Investigación', href: '#/studio/investigacion', ico: 'brujula' },
 ];
 export const enStudio = (ruta) => ruta === '/studio' || ruta.startsWith('/studio/');
-const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return s === 'marca' ? 'marcas' : s === 'pieza' ? 'redes' : s; };
+const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return s === 'marca' ? 'marcas' : s === 'pieza' ? 'redes' : s === 'estudio' ? 'investigacion' : s; };
 
 // Selector de espacio: Portal | Studio. Va arriba del menú (escritorio) y arriba de cada pantalla de Studio (celular).
 export function Espacios({ studio }) {
@@ -181,12 +182,13 @@ export function Studio({ ruta, ctx }) {
   if (sec === 'seo') return html`<${Parrilla} key="seo" ctx=${ctx} seo />`;
   if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'aprobar') return html`<${PorAprobar} ctx=${ctx} />`;
+  if (sec === 'investigacion') return html`<${Investigacion} ctx=${ctx} />`;
+  if (sec === 'estudio') return html`<${EstudioVista} key=${id} id=${id} ctx=${ctx} />`;
   if (PROXIMOS[sec]) return html`<${Proximo} p=${PROXIMOS[sec]} />`;
   return html`<${InicioStudio} ctx=${ctx} />`;
 }
 
 const PROXIMOS = {
-  investigacion: { t: 'Investigación', ico: 'brujula', bloque: 5, hace: 'Mercado, competencia, rendimiento y reportes', con: ['Semrush', 'Metricool', 'Claude'] },
 };
 function Proximo({ p }) {
   return html`<${Cabecera} titulo=${p.t} sub=${p.hace} />
@@ -213,7 +215,7 @@ function InicioStudio({ ctx }) {
         : html`<p class="pt-vacio">Aún no hay recursos.</p>`}
     </section>
     <h2 class="pt-h pt-h-suelto">Crear</h2>
-    <div class="st-bloques"><a class="st-bloque-card activo" href="#/studio/redes">${I('diseno')}<b>Redes</b><small>Parrilla, piezas y aprobación</small></a><a class="st-bloque-card activo" href="#/studio/video">${I('video')}<b>Video</b><small>Edición, animación, HeyGen e IA</small></a><a class="st-bloque-card activo" href="#/studio/seo">${I('documento')}<b>SEO y anuncios</b><small>Blog con Semrush, Meta, Google y landings</small></a>${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
+    <div class="st-bloques"><a class="st-bloque-card activo" href="#/studio/redes">${I('diseno')}<b>Redes</b><small>Parrilla, piezas y aprobación</small></a><a class="st-bloque-card activo" href="#/studio/video">${I('video')}<b>Video</b><small>Edición, animación, HeyGen e IA</small></a><a class="st-bloque-card activo" href="#/studio/seo">${I('documento')}<b>SEO y anuncios</b><small>Blog con Semrush, Meta, Google y landings</small></a><a class="st-bloque-card activo" href="#/studio/investigacion">${I('brujula')}<b>Investigación</b><small>Competencia, redes, evidencia médica y reporte mensual</small></a>${Object.entries(PROXIMOS).map(([k, p]) => html`<a key=${k} class="st-bloque-card" href=${'#/studio/' + k}>${I(p.ico)}<b>${p.t}</b><small>${p.con.join(' · ')}</small><em class="st-prox">Bloque ${p.bloque}</em></a>`)}</div>`;
 }
 
 // ---------- Marcas ----------

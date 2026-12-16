@@ -38,7 +38,7 @@ export function promptSeo(p, m, db) {
 }
 
 // Markdown sencillo → HTML (encabezados, listas, negritas y párrafos) para descargar el artículo.
-function mdAHtml(md) {
+export function mdAHtml(md) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const linea = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>');
   const out = []; let lista = null;

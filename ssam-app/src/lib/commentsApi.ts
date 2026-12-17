@@ -51,6 +51,7 @@ export const commentsApi = {
     if (payload.tipo === "duda") {
       dbPayload.tipo = "duda";
       dbPayload.visibilidad = "interno";
+      dbPayload.estado = "abierto"; // explícito: la demo no tiene el default de la base
     }
     if (payload.dirigido_a != null) dbPayload.dirigido_a = payload.dirigido_a;
     const { data, error } = await supabase

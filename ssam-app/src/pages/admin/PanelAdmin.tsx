@@ -2,6 +2,7 @@
 // accesos y la revisión mensual. Bloque 3: materiales (atorados, en grupo,
 // decisiones y papelera), solicitudes, anuncio y mantenimiento.
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck, Megaphone } from "lucide-react";
 import { toast } from "sonner";
 import { Bitacora } from "@/components/poderes/Bitacora";
@@ -80,6 +81,10 @@ const SECCIONES = [
 
 export default function PanelAdmin() {
   const [sec, setSec] = useState<string>("personas");
+  // ?alta=1 (botón «Registrar cliente» del encabezado) abre Personas y accesos.
+  const [params] = useSearchParams();
+  const alta = params.get("alta");
+  useEffect(() => { if (alta) setSec("personas"); }, [alta]);
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-5">

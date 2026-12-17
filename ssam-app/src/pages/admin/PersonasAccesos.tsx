@@ -3,6 +3,7 @@
 // La ficha de cada persona concentra sus llaves: rol, poderes, trabajo, «ver como»
 // y suspender. Toda acción pide motivo y queda en la bitácora; la base la hace cumplir.
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Search, UserPlus, ShieldCheck, Wand2, X, Eye, Ban, RotateCcw, ArrowRightLeft, Check, Clock, Mail, KeyRound, Copy, Link2 } from "lucide-react";
 import { useAuth, ROLE_LABELS, type Role } from "@/lib/auth";
@@ -55,6 +56,15 @@ export default function PersonasAccesos() {
   const [accion, setAccion] = useState<Accion | null>(null);
   // Enlace recién creado: se muestra una sola vez para copiarlo.
   const [enlace, setEnlace] = useState<{ url: string; para: string; tipo: "alta" | "nueva_contrasena" } | null>(null);
+  // Llegó desde «Registrar cliente» (?alta=1): abre el diálogo y limpia la dirección.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("alta")) {
+      setAccion({ tipo: "invitar" });
+      params.delete("alta");
+      setParams(params, { replace: true });
+    }
+  }, [params, setParams]);
 
   useEffect(() => {
     let vivo = true;

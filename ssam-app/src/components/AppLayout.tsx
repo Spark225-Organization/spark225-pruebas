@@ -1,7 +1,8 @@
 import { useConfigActiva } from "@/lib/config";
 import React, { Suspense } from "react";
 import { Sidebar } from "./Sidebar";
-import { Bell, Search, LogOut } from "lucide-react";
+import { Bell, Search, LogOut, UserPlus } from "lucide-react";
+import { usePoderes } from "@/lib/poderes";
 import { Marca } from "./Marca";
 import { BuscadorGlobal } from "./BuscadorGlobal";
 import { ContactoFlotante } from "./portal/ContactoFlotante";
@@ -128,6 +129,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <BotonRegistrarCliente />
             {/* Tag SSAM oficial */}
             <div className="hidden items-center gap-2 rounded-full border border-[#DBDBDB] bg-[#F8F9FA] px-3 py-1 md:flex">
               <span className="h-2 w-2 rounded-full bg-[#E37439]" />
@@ -259,5 +261,23 @@ function MenuCliente({ paginas, enlaces }: { paginas: { slug: string; titulo: st
         </div>
       )}
     </aside>
+  );
+}
+
+// Atajo del equipo Spark: crear el enlace de registro de un cliente desde
+// cualquier pantalla. Solo con el poder de administrador; la base además exige
+// cuenta @spark225.com para crear el enlace.
+function BotonRegistrarCliente() {
+  const { tiene } = usePoderes();
+  if (!tiene("administrador")) return null;
+  return (
+    <Link
+      to="/admin?alta=1"
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E37439] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#C45B24] active:scale-[0.97]"
+      title="Crear un enlace para que un cliente cree su cuenta"
+    >
+      <UserPlus className="h-4 w-4" />
+      <span className="hidden lg:inline">Registrar cliente</span>
+    </Link>
   );
 }

@@ -145,6 +145,11 @@ export interface Comment {
   // Adjunto que el cliente sube con su comentario (URL en Storage/externa).
   adjunto_url?: string | null;
   adjunto_name?: string | null;
+  // Dudas de contenido internas (SQL 20): tipo 'duda' y a quién va.
+  tipo?: "duda" | null;
+  dirigido_a?: string | null;
+  resuelto_por?: string | null;
+  resuelto_at?: string | null;
 }
 
 // Registro inmutable de cada decisión (aprobar / solicitar cambios) sobre una

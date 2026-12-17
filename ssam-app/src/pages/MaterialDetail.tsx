@@ -31,7 +31,8 @@ import { FechaRequeridaClienteCard } from "@/components/material/FechaRequeridaC
 import { CodigosClienteCard } from "@/components/material/CodigosClienteCard";
 import { PaqueteFinalCard } from "@/components/material/PaqueteFinalCard";
 import { StageStrip, DependenciaBadge } from "@/components/material/StageStrip";
-import { CommitmentHistory } from "@/components/material/CommitmentHistory";
+import { DudasContenido, esDuda } from "@/components/material/DudasContenido";
+import { HistorialMaterial } from "@/components/material/HistorialMaterial";
 import { RevisionClienteCard } from "@/components/material/RevisionClienteCard";
 import { CorreccionesClienteCard } from "@/components/material/CorreccionesClienteCard";
 import { EnviarAlCliente } from "@/components/material/EnviarAlCliente";
@@ -133,6 +134,9 @@ const MaterialDetail = () => {
     );
   }
 
+  // Las dudas de contenido van en su propia tarjeta.
+  const comentarios = comments.filter((c) => !esDuda(c));
+
   const sendComment = async () => {
     if (!comment.trim() || !user) return;
     const body = comment.trim();
@@ -209,11 +213,17 @@ const MaterialDetail = () => {
         )}
       </div>
 
-      <StageStrip material={material} client={client} />
+      <StageStrip material={material} client={client} durations={data.durations} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           <CorreccionesClienteCard material={material} onCambio={data.reload} />
+          <DudasContenido
+            materialId={material.id}
+            comments={comments}
+            team={data.team}
+            onCambio={loadComments}
+          />
           <FechaComprometidaCard material={material} onDone={data.reload} />
           {can("captureFechaRequerida") && (
             <FechaRequeridaClienteCard
@@ -260,12 +270,12 @@ const MaterialDetail = () => {
                       <Skeleton className="h-16 rounded-lg" />
                       <Skeleton className="h-16 rounded-lg" />
                     </div>
-                  ) : comments.length === 0 ? (
+                  ) : comentarios.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">
                       Aún no hay comentarios en este material.
                     </p>
                   ) : (
-                    comments.map((c) => (
+                    comentarios.map((c) => (
                       <div key={c.id} className="flex gap-3">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E37439] font-bold text-white text-xs">
                           {c.author_name.substring(0, 2).toUpperCase()}
@@ -392,17 +402,14 @@ const MaterialDetail = () => {
             </CardContent>
           </Card>
 
-          <Card className="border-none shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <History className="h-4 w-4 text-[#E37439]" />
-                Cambios de Fecha Comprometida
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CommitmentHistory materialId={material.id} />
-            </CardContent>
-          </Card>
+          {/* Historial: versiones con su motivo, etapas, fechas y dudas resueltas */}
+          <HistorialMaterial
+            materialId={material.id}
+            client={client}
+            comments={comments}
+            durations={data.durations}
+            team={data.team}
+          />
 
           {/* Revisión del cliente (historial de aprobaciones + comentarios) */}
           <RevisionClienteCard materialId={material.id} />

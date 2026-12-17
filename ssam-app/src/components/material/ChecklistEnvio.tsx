@@ -59,6 +59,8 @@ export function ChecklistEnvio({
   const [puntos, setPuntos] = useState<Punto[] | null>(null);
   const [marcas, setMarcas] = useState<Record<string, Estado>>({});
   const [enviando, setEnviando] = useState(false);
+  // Dudas de contenido abiertas (retro del área médica): con alguna abierta no se manda al cliente.
+  const [dudas, setDudas] = useState(0);
   const tipo = tipoPara(destino);
   const formato = String((material as any).formato_material ?? "");
   const clienteId = (material as any).cliente_id ?? material.client_id ?? null;
@@ -89,6 +91,24 @@ export function ChecklistEnvio({
   }, [tipo, formato, clienteId, incluir.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (!esCliente(destino)) return;
+    let vivo = true;
+    (async () => {
+      // Si la base aún no tiene las dudas (SQL 20), la consulta falla y no bloquea.
+      const { data, error } = await (supabase as any)
+        .from("comments")
+        .select("id, parent_id")
+        .eq("material_id", material.id)
+        .eq("tipo", "duda")
+        .eq("estado", "abierto");
+      if (vivo && !error) setDudas((data ?? []).filter((c: any) => !c.parent_id).length);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [destino, material.id]);
+
+  useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
@@ -96,7 +116,7 @@ export function ChecklistEnvio({
 
   const resueltos = useMemo(() => (puntos ?? []).filter((p) => marcas[p.id] && (marcas[p.id].estado === "cumple" || marcas[p.id].motivo?.trim())).length, [puntos, marcas]);
   const total = puntos?.length ?? 0;
-  const completo = total > 0 && resueltos === total;
+  const completo = total > 0 && resueltos === total && dudas === 0;
   const pct = total ? Math.round((resueltos / total) * 100) : 0;
 
   const marcar = (id: string, estado: Estado["estado"]) =>
@@ -153,6 +173,11 @@ export function ChecklistEnvio({
         </div>
 
         <ol className="flex-1 space-y-2 overflow-y-auto px-6 py-4">
+          {dudas > 0 && (
+            <li className="rounded-2xl border border-[#D99A12]/40 bg-[#FFFAEE] p-3.5 text-sm text-[#7A4B00]">
+              <span className="font-semibold">Hay {dudas} duda{dudas === 1 ? "" : "s"} de contenido sin resolver.</span> Resuélvelas en la ficha del material antes de enviarlo al cliente.
+            </li>
+          )}
           {puntos === null && (
             <li className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-[#E37439]" /></li>
           )}
@@ -189,7 +214,7 @@ export function ChecklistEnvio({
         </ol>
 
         <div className="flex items-center justify-between gap-3 border-t border-[#EEF0F2] px-6 py-4">
-          <p className="text-xs text-[#7A8590]">{completo ? "Todo revisado." : `Faltan ${total - resueltos} por revisar.`}</p>
+          <p className="text-xs text-[#7A8590]">{completo ? "Todo revisado." : dudas > 0 && resueltos === total ? "Faltan dudas por resolver." : `Faltan ${total - resueltos} por revisar.`}</p>
           <div className="flex gap-2">
             <button type="button" onClick={onCerrar} className="rounded-xl px-4 py-2 text-sm font-semibold text-[#4E5964] hover:bg-[#F3F4F6]">Cancelar</button>
             <button type="button" onClick={enviar} disabled={!completo || enviando} className="inline-flex items-center gap-1.5 rounded-xl bg-[#E37439] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C45B24] disabled:opacity-40">

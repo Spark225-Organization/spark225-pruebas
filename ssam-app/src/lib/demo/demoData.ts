@@ -265,10 +265,11 @@ export function crearBase(): Base {
     // Archivos: a partir del desarrollo hay al menos una pieza.
     if (etapa >= 1) {
       const fileId = nuevoId("a");
-      const nVers = 1;
+      const nVers = etapa >= 3 ? 2 : 1;
+      const NOTAS = ["", "Se corrigió la cita del estudio en la lámina 3, a pedido del médico."];
       archivos.push({ id: fileId, material_id: id, nombre: `${formato.replace(/ /g, "_")}_${prod.nombre.split(" ")[0]}.pdf`, tipo: "application/pdf", created_by: resp.id, created_at: iso(masDias(solicitado, 2)) });
       for (let v = 1; v <= nVers; v++) {
-        versiones.push({ id: nuevoId("b"), file_id: fileId, version_number: v, storage_path: `demo/${id}/${fileId}/v${v}.pdf`, tamano_bytes: 480000 + v * 91000, visibilidad: "visible_para_cliente", es_final: v === nVers, subido_por: resp.id, fecha_carga: iso(masDias(solicitado, 2 + v * 4)) });
+        versiones.push({ id: nuevoId("b"), file_id: fileId, version_number: v, storage_path: `demo/${id}/${fileId}/v${v}.pdf`, tamano_bytes: 480000 + v * 91000, visibilidad: "visible_para_cliente", es_final: v === nVers, subido_por: resp.id, fecha_carga: iso(masDias(solicitado, 2 + v * 4)), nota: NOTAS[v - 1] || null });
       }
       if (etapa >= 4) {
         const imgId = nuevoId("a");
@@ -280,6 +281,15 @@ export function crearBase(): Base {
     // Conversación: notas internas y comentarios con el cliente.
     if (CON_HISTORIAL && etapa >= 2) {
       comentarios.push({ id: nuevoId("c"), material_id: id, texto: "Referencias revisadas; falta validar la cita del estudio en la lámina 3.", autor_id: internos[0].id, visibilidad: "interno", parent_id: null, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 5)) });
+    }
+    // Dudas de contenido (retro del área médica, 17 dic 2026): resuelta en los que ya avanzaron,
+    // abierta en algunos que siguen en diseño.
+    if (CON_HISTORIAL && etapa >= 1) {
+      const medico = internos.find((p) => p.rol === "medical") ?? internos[0];
+      const abierta = etapa <= 3 && i % 2 === 0;
+      const duda = { id: nuevoId("c"), material_id: id, tipo: "duda", dirigido_a: medico.id, texto: abierta ? "¿La dosis de la lámina 2 va con la indicación nueva o con la anterior?" : "¿El estudio pivotal se cita con el año de publicación o con el de la IPP?", autor_id: resp.id, visibilidad: "interno", parent_id: null, version_id: null, requiere_cambio: false, estado: abierta ? "abierto" : "resuelto", resuelto_por: abierta ? null : medico.id, resuelto_at: abierta ? null : iso(masDias(solicitado, 4)), created_at: iso(masDias(solicitado, 3)) };
+      comentarios.push(duda);
+      if (!abierta) comentarios.push({ id: nuevoId("c"), material_id: id, tipo: "duda", texto: "Con el año de publicación, y la IPP en la referencia aparte.", autor_id: medico.id, visibilidad: "interno", parent_id: duda.id, version_id: null, requiere_cambio: false, estado: "resuelto", created_at: iso(masDias(solicitado, 4)) });
     }
     if (CON_HISTORIAL && etapa >= 3) {
       const par = CONVERSACIONES[(convDe[cli.id] = (convDe[cli.id] ?? -1) + 1) % CONVERSACIONES.length];

@@ -3,7 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { Material, Client } from "@/lib/api-types";
+import type { Material, Client, StageDuration } from "@/lib/api-types";
 import {
   MATERIAL_STATUSES,
   STATUS_INDEX,
@@ -13,14 +13,34 @@ import {
   type MaterialStatus,
 } from "@/lib/statusModel";
 
+/** Mediana de días de una etapa entre los materiales que ya la terminaron. */
+function mediana(xs: number[]) {
+  if (xs.length < 3) return null; // con menos de 3 casos no es «típico»
+  const o = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 ? o[m] : Math.round((o[m - 1] + o[m]) / 2);
+}
+
 export const StageStrip = ({
   material,
   client,
+  durations = [],
 }: {
   material: Material;
   client: Client | null;
+  /** v_stage_durations: si viene, cada etapa muestra sus días (retro del área médica, punto 5). */
+  durations?: StageDuration[];
 }) => {
   const currentIdx = STATUS_INDEX[material.status as MaterialStatus];
+  // Días en cada etapa de este material (si una etapa se repitió, se suman).
+  const dias: Record<string, number> = {};
+  for (const d of durations) {
+    if (d.material_id !== material.id || d.dias == null) continue;
+    dias[d.status] = (dias[d.status] ?? 0) + d.dias;
+  }
+  // Tiempo típico de cada etapa con todos los materiales terminados.
+  const tipico = (status: string) =>
+    mediana(durations.filter((d) => d.status === status && !d.en_curso && d.dias != null).map((d) => d.dias as number));
   return (
     <Card className="border-none shadow-sm overflow-hidden">
       <div className="flex border-b overflow-x-auto">
@@ -63,6 +83,22 @@ export const StageStrip = ({
                 >
                   {statusLabel(status, client)}
                 </span>
+                {durations.length > 0 && (isCompleted || isCurrent) && dias[status] != null && (() => {
+                  const t = tipico(status);
+                  const tarde = isCurrent && t != null && dias[status] > t;
+                  return (
+                    <span
+                      className={cn(
+                        "text-[10px] tabular-nums leading-tight",
+                        tarde ? "font-semibold text-[#B45309]" : isCurrent ? "font-semibold text-[#E37439]" : "text-muted-foreground",
+                      )}
+                      title={t != null ? `Típico: ${t} día${t === 1 ? "" : "s"}` : undefined}
+                    >
+                      {isCurrent ? `Día ${Math.max(1, dias[status])}` : `${dias[status]} d`}
+                      {isCurrent && t != null ? ` de ~${t}` : ""}
+                    </span>
+                  );
+                })()}
               </div>
               {isCurrent && (
                 <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E37439]" />

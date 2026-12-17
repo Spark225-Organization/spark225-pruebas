@@ -51,8 +51,14 @@ export function SubirVersion({ material, onCerrar, onListo, preguntarEnvio = tru
     return () => window.removeEventListener("keydown", k);
   }, [onCerrar]);
 
+  // Una versión nueva de una pieza que ya existe lleva su motivo (historial del material).
+  const pideNota = pieza !== "nueva";
   const subir = async () => {
     if (!archivo || !user) return;
+    if (pideNota && !nota.trim()) {
+      toast.error("Escribe qué cambió y por qué.");
+      return;
+    }
     setSubiendo(true);
     try {
       const base = piezas.find((p) => p.id === pieza);
@@ -148,14 +154,14 @@ export function SubirVersion({ material, onCerrar, onListo, preguntarEnvio = tru
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-muted-foreground">Qué cambió (opcional)</span>
+            <span className="mb-1 block text-xs font-semibold text-muted-foreground">{pideNota ? "¿Qué cambió y por qué?" : "Qué cambió (opcional)"}</span>
             <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} placeholder="Ej.: se corrigió la referencia 1 y el color del logo" className="w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-[#E37439] focus:ring-2 focus:ring-[#E37439]/20" />
           </label>
         </div>
 
         <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
           <button type="button" onClick={onCerrar} className="rounded-xl px-4 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted">Cancelar</button>
-          <button type="button" onClick={subir} disabled={!archivo || subiendo} className="inline-flex items-center gap-1.5 rounded-xl bg-[#E37439] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C45B24] disabled:opacity-40">
+          <button type="button" onClick={subir} disabled={!archivo || subiendo || (pideNota && !nota.trim())} className="inline-flex items-center gap-1.5 rounded-xl bg-[#E37439] px-4 py-2 text-sm font-semibold text-white hover:bg-[#C45B24] disabled:opacity-40">
             {subiendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Subir
           </button>
         </div>

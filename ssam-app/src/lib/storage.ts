@@ -123,9 +123,7 @@ const supabaseDriver: StorageDriver = {
     if (version > 1) {
       await supabase.from("file_versions").update({ es_final: false }).eq("file_id", fileId);
     }
-    const { data: v, error: vError } = await supabase
-      .from("file_versions")
-      .insert({
+    const fila: Record<string, unknown> = {
         file_id: fileId,
         version_number: version,
         storage_path: storagePath,
@@ -135,9 +133,15 @@ const supabaseDriver: StorageDriver = {
         // La evidencia que sube el cliente la ven él y el equipo; las piezas del
         // equipo quedan internas hasta que se envían al cliente (o se piden visibles).
         visibilidad: opts.stage === "cambios_cliente" || opts.visibleCliente ? "visible_para_cliente" : "interno",
-      })
-      .select("id, fecha_carga")
-      .single();
+      };
+    // Qué cambió y por qué (file_versions.nota, SQL 20). Si la base aún no tiene
+    // la columna, se guarda la versión sin la nota en vez de fallar.
+    if (opts.notes) fila.nota = opts.notes;
+    let { data: v, error: vError } = await supabase.from("file_versions").insert(fila as any).select("id, fecha_carga").single();
+    if (vError && opts.notes && /nota/.test(vError.message || "")) {
+      delete fila.nota;
+      ({ data: v, error: vError } = await supabase.from("file_versions").insert(fila as any).select("id, fecha_carga").single());
+    }
     if (vError || !v) throw vError || new Error("No se pudo registrar la versión");
 
     let cloudUrl: string | undefined;
@@ -166,13 +170,13 @@ const supabaseDriver: StorageDriver = {
   },
 
   async list(materialId) {
-    const { data, error } = await supabase
-      .from("files")
-      .select(
-        "id, material_id, nombre, tipo, created_at, created_by, file_versions(id, version_number, storage_path, tamano_bytes, visibilidad, es_final, subido_por, fecha_carga)",
-      )
-      .eq("material_id", materialId)
-      .order("created_at", { ascending: false });
+    const columnas = (conNota: boolean) =>
+      `id, material_id, nombre, tipo, created_at, created_by, file_versions(id, version_number, storage_path, tamano_bytes, visibilidad, es_final, subido_por, fecha_carga${conNota ? ", nota" : ""})`;
+    const leer = (conNota: boolean) =>
+      supabase.from("files").select(columnas(conNota)).eq("material_id", materialId).order("created_at", { ascending: false });
+    // Con la nota de versión (SQL 20); si la base aún no la tiene, sin ella.
+    let { data, error } = await leer(true);
+    if (error && /nota/.test(error.message || "")) ({ data, error } = await leer(false));
     if (error) throw new Error(error.message);
     if (!data) return [];
 
@@ -197,6 +201,7 @@ const supabaseDriver: StorageDriver = {
           externalUrl: link ? v.storage_path : undefined,
           cloudUrl: link ? undefined : v.storage_path,
           visibleCliente: v.visibilidad === "visible_para_cliente",
+          notes: v.nota || undefined,
         });
       });
     }

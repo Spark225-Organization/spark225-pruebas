@@ -47,6 +47,12 @@ export const commentsApi = {
       dbPayload.adjunto_name = payload.adjunto_name;
     if (payload.adjunto_url != null)
       dbPayload.adjunto_url = payload.adjunto_url;
+    // Dudas de contenido: siempre internas (nunca las ve el cliente).
+    if (payload.tipo === "duda") {
+      dbPayload.tipo = "duda";
+      dbPayload.visibilidad = "interno";
+    }
+    if (payload.dirigido_a != null) dbPayload.dirigido_a = payload.dirigido_a;
     const { data, error } = await supabase
       .from("comments")
       .insert(dbPayload)
@@ -64,6 +70,19 @@ export const commentsApi = {
       } as Comment,
       error: null,
     };
+  },
+
+  /** Marca una duda de contenido como resuelta (o la reabre). */
+  async resolverDuda(id: string, resuelta: boolean, por: string) {
+    const { error } = await supabase
+      .from("comments")
+      .update(
+        resuelta
+          ? { estado: "resuelto", resuelto_por: por, resuelto_at: new Date().toISOString() }
+          : { estado: "abierto", resuelto_por: null, resuelto_at: null },
+      )
+      .eq("id", id);
+    return { error: error?.message ?? null };
   },
 
   /** Lectura ligera de TODOS los comentarios (RLS-scoped) para el badge

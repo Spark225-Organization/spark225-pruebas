@@ -139,6 +139,11 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
       toast({ title: "Ingresa una URL válida", variant: "destructive" });
       return;
     }
+    // Cada versión nueva lleva su motivo: qué cambió y por qué.
+    if (newVersionOf && !notes.trim()) {
+      toast({ title: "Escribe qué cambió y por qué", description: "Queda en el historial del material.", variant: "destructive" });
+      return;
+    }
 
     setUploading(true);
 
@@ -311,9 +316,9 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
         </Tabs>
 
         <div className="space-y-2">
-          <Label>Notas (opcional)</Label>
+          <Label>{newVersionOf ? "¿Qué cambió y por qué?" : "Notas (opcional)"}</Label>
           <Textarea
-            placeholder="Descripción del archivo, cambios en esta versión..."
+            placeholder={newVersionOf ? "Ej.: se corrigió la referencia 2 a pedido del médico" : "Descripción del archivo..."}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
@@ -402,7 +407,7 @@ const VersionHistoryDialog: React.FC<VersionHistoryProps> = ({
                       </Badge>
                       {i === history.length - 1 && (
                         <Badge className="text-xs bg-primary/10 text-primary border-primary/20">
-                          Actual
+                          Vigente
                         </Badge>
                       )}
                     </div>
@@ -487,8 +492,8 @@ const FileRow: React.FC<FileRowProps> = ({
           <p className="text-sm font-semibold truncate max-w-[200px]">
             {file.name}
           </p>
-          <Badge variant="outline" className="text-[10px] font-bold shrink-0">
-            v{file.version}
+          <Badge className="text-[10px] font-bold shrink-0 bg-[#2E9E5B]/10 text-[#2E9E5B] border-[#2E9E5B]/20 hover:bg-[#2E9E5B]/10">
+            Vigente · v{file.version}
           </Badge>
           <Badge variant="outline" className="text-[10px] shrink-0">
             {CATEGORY_LABELS[file.category]}

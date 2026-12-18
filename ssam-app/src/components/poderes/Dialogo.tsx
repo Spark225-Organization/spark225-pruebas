@@ -15,6 +15,7 @@ export function DialogoMotivo({
   motivoOpcional = false,
   sinMotivo = false,
   listo = true,
+  amplio = false,
   onConfirmar,
   onCerrar,
 }: {
@@ -28,6 +29,8 @@ export function DialogoMotivo({
   sinMotivo?: boolean;
   /** Los campos del diálogo están completos. */
   listo?: boolean;
+  /** Más ancho y con desplazamiento (formularios por bloques). */
+  amplio?: boolean;
   onConfirmar: (motivo: string) => Promise<string | null>;
   onCerrar: () => void;
 }) {
@@ -48,7 +51,7 @@ export function DialogoMotivo({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !enviando && onCerrar()}>
-      <DialogContent className="ssam-ficha max-w-md gap-0 rounded-2xl border-border bg-card p-0 text-foreground">
+      <DialogContent className={cn("ssam-ficha gap-0 rounded-2xl border-border bg-card p-0 text-foreground", amplio ? "max-h-[92vh] max-w-xl overflow-y-auto" : "max-w-md")}>
         <div className="px-6 pb-2 pt-5 pr-12">
           <DialogTitle className="text-lg font-bold leading-tight">{titulo}</DialogTitle>
           {detalle ? <DialogDescription className="mt-1 text-sm text-muted-foreground">{detalle}</DialogDescription> : <DialogDescription className="sr-only">{titulo}</DialogDescription>}

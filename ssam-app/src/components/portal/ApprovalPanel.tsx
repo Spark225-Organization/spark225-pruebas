@@ -1,3 +1,5 @@
+import { puedeDecidir } from "@/lib/alcanceCliente";
+import { useAuth } from "@/lib/auth";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Undo2, AlertTriangle } from "lucide-react";
@@ -43,7 +45,9 @@ export const ApprovalPanel = ({
   const [vigente, setVigente] = useState<StoredFile | null>(null);
   const [versionEstado, setVersionEstado] = useState<"cargando" | "ok" | "sin_archivos" | "error">("cargando");
 
-  const canDecide = isClienteAprobacion(material.status);
+  const { user: yoAuth } = useAuth();
+  // SQL 22: solo un aprobador de esta etapa decide (la base también lo impide).
+  const canDecide = isClienteAprobacion(material.status) && (yoAuth?.role !== "client" || puedeDecidir(yoAuth.nivelCliente ?? "aprobador_total", material.status));
 
   // Resuelve la versión vigente (mayor versión) al abrir el panel.
   const openDialog = async (decision: "aprobado" | "cambios") => {

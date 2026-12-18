@@ -5,6 +5,7 @@ import { normalizeRol, type Role } from "@/lib/auth";
 import { invalidateOperacion } from "@/data/operacion";
 import { avisarCambio } from "@/lib/pulso";
 import type { Evento } from "@/lib/poderes";
+import { columnasAlcance, type Alcance } from "@/lib/alcanceCliente";
 
 export type Perfil = {
   id: string;
@@ -17,6 +18,11 @@ export type Perfil = {
   suspendido?: boolean | null;
   tipo_contacto?: "aprueba" | "solo_ve" | null;
   created_at?: string | null;
+  /** SQL 22: alcance de la cuenta de cliente. */
+  alcance_unidades?: string[] | null;
+  alcance_productos?: string[] | null;
+  nivel_cliente?: string | null;
+  puede_solicitar?: boolean | null;
 };
 export type Invitacion = {
   id: string;
@@ -32,6 +38,10 @@ export type Invitacion = {
   /** SQL 18: alta (crear cuenta) o nueva_contrasena. */
   tipo?: TipoEnlace | null;
   expira_at?: string | null;
+  alcance_unidades?: string[] | null;
+  alcance_productos?: string[] | null;
+  nivel_cliente?: string | null;
+  puede_solicitar?: boolean | null;
 };
 export type TipoEnlace = "alta" | "nueva_contrasena";
 export type MaterialMin = { id: string; folio: number | null; titulo: string; status: string; cliente_id: string | null; responsable_principal_id: string | null };
@@ -60,11 +70,13 @@ export function valorRol(rol: Role, perfiles: Perfil[]): string {
 }
 
 export async function cargarPersonas() {
-  const [p, c, m, i] = await Promise.all([
+  const [p, c, m, i, u, pr] = await Promise.all([
     supabase.from("profiles").select("*"),
     supabase.from("clients").select("id, nombre"),
     supabase.from("materials").select("id, folio, titulo, status, cliente_id, responsable_principal_id"),
     (supabase.from("invitaciones") as any).select("*"),
+    supabase.from("business_units").select("id, nombre"),
+    supabase.from("products").select("id, nombre"),
   ]);
   return {
     perfiles: ((p.data ?? []) as Perfil[]).sort((a, b) => (a.nombre ?? a.email ?? "").localeCompare(b.nombre ?? b.email ?? "", "es")),
@@ -74,6 +86,9 @@ export async function cargarPersonas() {
     // Las caducadas ya no sirven: no se muestran.
     invitaciones: ((i.error ? [] : i.data ?? []) as Invitacion[]).filter((x) => x.estado === "pendiente" && (!x.expira_at || new Date(x.expira_at).getTime() > Date.now())),
     error: p.error?.message ?? null,
+    // Nombres de sectores y productos, para el resumen del alcance de cada contacto.
+    unidades: new Map(((u.data ?? []) as { id: string; nombre: string }[]).map((x) => [x.id, x.nombre])),
+    productos: new Map(((pr.data ?? []) as { id: string; nombre: string }[]).map((x) => [x.id, x.nombre])),
   };
 }
 
@@ -140,7 +155,7 @@ export const urlEnlace = (token: string) => `${window.location.origin}${import.m
  */
 export async function crearEnlace(
   tipo: TipoEnlace,
-  datos: { email: string; nombre?: string | null; rol?: string | null; cliente_id?: string | null; tipo_contacto?: string | null; motivo?: string | null },
+  datos: { email: string; nombre?: string | null; rol?: string | null; cliente_id?: string | null; tipo_contacto?: string | null; motivo?: string | null; alcance?: Alcance | null },
   registrar: Registrar,
 ): Promise<{ error: string | null; url?: string }> {
   const email = datos.email.trim().toLowerCase();
@@ -155,7 +170,25 @@ export async function crearEnlace(
   });
   if (error) return { error: error.message as string };
   if (!data) return { error: "La base no devolvió el enlace." };
-  const despues = { email, tipo, rol: datos.rol ?? null, cliente_id: datos.cliente_id ?? null, tipo_contacto: datos.tipo_contacto ?? null };
+  // SQL 22: el enlace lleva el alcance (sector, productos y nivel) a la cuenta nueva.
+  const a = tipo === "alta" && datos.cliente_id ? datos.alcance ?? null : null;
+  // Todo el laboratorio, aprueba todo y puede solicitar = lo de siempre: no hace falta guardarlo aparte.
+  const esTotal = !!a && !a.unidades && !a.productos && a.nivel === "aprobador_total" && a.puede_solicitar;
+  if (a && !esTotal) {
+    const f = await (supabase as any).rpc("fijar_alcance_enlace", {
+      p_email: email,
+      p_unidades: a.unidades ?? [],
+      p_productos: a.productos ?? [],
+      p_nivel: a.nivel,
+      p_puede_solicitar: a.puede_solicitar,
+    });
+    if (f.error) {
+      // Sin alcance el enlace daría acceso a todo el laboratorio: mejor cancelarlo.
+      await (supabase.from("invitaciones") as any).update({ estado: "cancelada" }).eq("email", email).eq("estado", "pendiente").eq("tipo", "alta");
+      return { error: /fijar_alcance_enlace/.test(f.error.message) ? "Falta activar los accesos por sector en la base (SQL 22). El enlace no se creó." : f.error.message };
+    }
+  }
+  const despues = { email, tipo, rol: datos.rol ?? null, cliente_id: datos.cliente_id ?? null, tipo_contacto: datos.tipo_contacto ?? null, ...(a ? columnasAlcance(a) : {}) };
   const e = await registrar({ accion: tipo === "alta" ? "invitar" : "enlace_contrasena", objeto: email, cliente_id: datos.cliente_id ?? null, despues, motivo: datos.motivo ?? null });
   listo();
   return { error: e, url: urlEnlace(String(data)) };

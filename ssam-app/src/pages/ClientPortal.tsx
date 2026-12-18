@@ -448,7 +448,8 @@ const ClientPortal = () => {
     </>
   );
 
-  const botonPedir = (
+  // SQL 22: sin «puede solicitar», no pide materiales (la base también lo impide).
+  const botonPedir = user?.puedeSolicitar === false ? null : (
     <button type="button" data-tour="pedir" onClick={() => setPidiendo(true)} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97]", porRevisar.length ? "border border-[#E3E6EA] bg-white text-[#0E1E2A] hover:border-[#E37439] hover:text-[#E37439]" : "bg-[#E37439] text-white shadow-[0_6px_18px_rgba(227,116,57,0.25)] hover:bg-[#C45B24]")}>
       <Plus className="h-4 w-4" /> {tx("portal.pedir")}
     </button>

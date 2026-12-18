@@ -11,9 +11,11 @@ import { usePoderes } from "@/lib/poderes";
 import { usePulso } from "@/lib/pulso";
 import {
   cargarPersonas, cambiarPerfil, reasignar, crearEnlace, cancelarInvitacion, grupoDe, rolDe, esContacto, valorRol, activo,
-  ROLES_INTERNOS, TIPO_CONTACTO, type Perfil, type Invitacion, type MaterialMin, type Grupo,
+  ROLES_INTERNOS, type Perfil, type Invitacion, type MaterialMin, type Grupo,
 } from "@/lib/personas";
 import { DialogoMotivo, Campo, campoClase } from "@/components/poderes/Dialogo";
+import { AlcanceCliente } from "@/components/poderes/AlcanceCliente";
+import { ALCANCE_TOTAL, alcanceDe, columnasAlcance, nivelDe, nombreNivel, resumenAlcance, tipoContactoDe, esAprobador, type Alcance } from "@/lib/alcanceCliente";
 import { iniciarVerComo, verComoDisponible } from "@/components/poderes/VerComo";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -129,9 +131,9 @@ export default function PersonasAccesos() {
             return (
               <div key={c.id}>
                 <h3 className="mb-1.5 flex items-baseline gap-2 px-1 text-xs font-bold uppercase tracking-wider text-[#4E5964] dark:text-white/60">
-                  {c.nombre} <span className="font-normal normal-case tracking-normal text-muted-foreground">{gente.filter((p) => p.tipo_contacto !== "solo_ve").length} aprueba · {gente.filter((p) => p.tipo_contacto === "solo_ve").length} solo ve</span>
+                  {c.nombre} <span className="font-normal normal-case tracking-normal text-muted-foreground">{gente.filter((p) => esAprobador(nivelDe(p))).length} aprueban · {gente.filter((p) => !esAprobador(nivelDe(p))).length} ven o comentan</span>
                 </h3>
-                <Filas personas={gente} sel={selId} onSel={setSelId} trabajo={trabajo} lab={lab} />
+                <Filas personas={gente} sel={selId} onSel={setSelId} trabajo={trabajo} lab={lab} alcance={(p) => resumenAlcance(alcanceDe(p), d.unidades, d.productos)} />
               </div>
             );
           })}
@@ -175,7 +177,7 @@ export default function PersonasAccesos() {
                         {inv.tipo === "nueva_contrasena"
                           ? "Nueva contraseña"
                           : inv.cliente_id
-                            ? `${lab.get(inv.cliente_id) ?? "Cliente"} · ${TIPO_CONTACTO[(inv.tipo_contacto as "aprueba" | "solo_ve") ?? "aprueba"]}`
+                            ? `${lab.get(inv.cliente_id) ?? "Cliente"} · ${resumenAlcance(alcanceDe(inv), d.unidades, d.productos)} · ${nombreNivel(nivelDe(inv))}`
                             : ROLE_LABELS[(rolDe({ rol: inv.rol } as Perfil) ?? "veeva") as Role]}
                         {inv.expira_at && ` · caduca el ${new Date(inv.expira_at).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`}
                       </p>
@@ -192,7 +194,7 @@ export default function PersonasAccesos() {
         <>{lista.length ? <Filas personas={lista} sel={selId} onSel={setSelId} trabajo={trabajo} lab={lab} /> : <Vacio />}</>
       )}
 
-      {sel && <Ficha p={sel} yo={user?.id ?? ""} lab={lab} trabajo={trabajo.get(sel.id) ?? []} onCerrar={() => setSelId(null)} onAccion={setAccion} />}
+      {sel && <Ficha p={sel} yo={user?.id ?? ""} lab={lab} alcance={resumenAlcance(alcanceDe(sel), d.unidades, d.productos)} trabajo={trabajo.get(sel.id) ?? []} onCerrar={() => setSelId(null)} onAccion={setAccion} />}
 
       {/* ── Diálogos ── */}
       {accion?.tipo === "rol" && (
@@ -240,7 +242,7 @@ export default function PersonasAccesos() {
           onGuardar={(x, motivo) =>
             cambiarPerfil(
               accion.p,
-              x.cliente_id ? { rol: valorRol("client", d.perfiles), cliente_id: x.cliente_id, tipo_contacto: x.tipo_contacto } : { rol: valorRol(x.rol!, d.perfiles) },
+              x.cliente_id ? { rol: valorRol("client", d.perfiles), cliente_id: x.cliente_id, ...columnasAlcance(x.alcance ?? ALCANCE_TOTAL) } : { rol: valorRol(x.rol!, d.perfiles) },
               "aprobar_alta",
               motivo,
               reg,
@@ -267,7 +269,7 @@ export default function PersonasAccesos() {
           onGuardar={async (x, motivo) => {
             const r = await crearEnlace(
               "alta",
-              { email: x.email!, nombre: x.nombre || null, rol: x.cliente_id ? "cliente" : valorRol(x.rol!, d.perfiles), cliente_id: x.cliente_id ?? null, tipo_contacto: x.tipo_contacto ?? null, motivo },
+              { email: x.email!, nombre: x.nombre || null, rol: x.cliente_id ? "cliente" : valorRol(x.rol!, d.perfiles), cliente_id: x.cliente_id ?? null, tipo_contacto: x.cliente_id ? tipoContactoDe((x.alcance ?? ALCANCE_TOTAL).nivel) : null, alcance: x.cliente_id ? x.alcance ?? ALCANCE_TOTAL : null, motivo },
               reg,
             );
             if (r.url) setEnlace({ url: r.url, para: x.email!.trim().toLowerCase(), tipo: "alta" });
@@ -293,13 +295,13 @@ export default function PersonasAccesos() {
       {accion?.tipo === "aplicarInv" && (
         <DialogoMotivo
           titulo={`Aplicar la invitación de ${accion.p.email}`}
-          detalle={accion.inv.cliente_id ? `Contacto de ${lab.get(accion.inv.cliente_id) ?? "cliente"} · ${TIPO_CONTACTO[(accion.inv.tipo_contacto as "aprueba" | "solo_ve") ?? "aprueba"]}` : `Equipo · ${accion.inv.rol}`}
+          detalle={accion.inv.cliente_id ? `Contacto de ${lab.get(accion.inv.cliente_id) ?? "cliente"} · ${resumenAlcance(alcanceDe(accion.inv), d.unidades, d.productos)} · ${nombreNivel(nivelDe(accion.inv))}` : `Equipo · ${accion.inv.rol}`}
           boton="Dar acceso"
           motivoOpcional
           onCerrar={() => setAccion(null)}
           onConfirmar={async (motivo) => {
             const i = accion.inv;
-            const e = await cambiarPerfil(accion.p, i.cliente_id ? { rol: valorRol("client", d.perfiles), cliente_id: i.cliente_id, tipo_contacto: (i.tipo_contacto as any) ?? "aprueba" } : { rol: i.rol }, "aprobar_alta", motivo || "Invitación", reg);
+            const e = await cambiarPerfil(accion.p, i.cliente_id ? { rol: valorRol("client", d.perfiles), cliente_id: i.cliente_id, ...columnasAlcance(alcanceDe(i)) } : { rol: i.rol }, "aprobar_alta", motivo || "Invitación", reg);
             if (e) return e;
             await (supabase.from("invitaciones") as any).update({ estado: "aceptada" }).eq("id", i.id);
             toast.success("Acceso dado con su invitación");
@@ -339,8 +341,8 @@ function Llaves({ p }: { p: Perfil }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       {esContacto(p) ? (
-        <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", p.tipo_contacto === "solo_ve" ? "bg-muted text-muted-foreground" : "bg-[#2E9E5B]/12 text-[#1E7D47] dark:text-[#6FD39B]")}>
-          {TIPO_CONTACTO[p.tipo_contacto ?? "aprueba"]}
+        <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", !esAprobador(nivelDe(p)) ? "bg-muted text-muted-foreground" : "bg-[#2E9E5B]/12 text-[#1E7D47] dark:text-[#6FD39B]")}>
+          {nombreNivel(nivelDe(p))}
         </span>
       ) : r ? (
         <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-foreground/80">{ROLE_LABELS[r].split(" /")[0]}</span>
@@ -351,7 +353,7 @@ function Llaves({ p }: { p: Perfil }) {
   );
 }
 
-function Filas({ personas, sel, onSel, trabajo, lab }: { personas: Perfil[]; sel: string | null; onSel: (id: string) => void; trabajo: Map<string, MaterialMin[]>; lab: Map<string, string> }) {
+function Filas({ personas, sel, onSel, trabajo, lab, alcance }: { personas: Perfil[]; sel: string | null; onSel: (id: string) => void; trabajo: Map<string, MaterialMin[]>; lab: Map<string, string>; alcance?: (p: Perfil) => string }) {
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {personas.map((p) => {
@@ -362,7 +364,7 @@ function Filas({ personas, sel, onSel, trabajo, lab }: { personas: Perfil[]; sel
               <Avatar p={p} chico />
               <span className="min-w-0 flex-1">
                 <span className={cn("block truncate text-sm font-semibold", p.suspendido && "text-muted-foreground")}>{nombreSinLab(p.nombre) || p.email}</span>
-                <span className="block truncate text-xs text-muted-foreground">{p.email}{p.suspendido && p.cliente_id ? ` · ${lab.get(p.cliente_id) ?? ""}` : ""}</span>
+                <span className="block truncate text-xs text-muted-foreground">{p.email}{p.suspendido && p.cliente_id ? ` · ${lab.get(p.cliente_id) ?? ""}` : ""}{alcance && esContacto(p) ? ` · ${alcance(p)}` : ""}</span>
               </span>
               {!esContacto(p) && n > 0 && <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">{n} activos</span>}
               <Llaves p={p} />
@@ -374,7 +376,7 @@ function Filas({ personas, sel, onSel, trabajo, lab }: { personas: Perfil[]; sel
   );
 }
 
-function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: string; lab: Map<string, string>; trabajo: MaterialMin[]; onCerrar: () => void; onAccion: (a: Accion) => void }) {
+function Ficha({ p, yo, lab, alcance, trabajo, onCerrar, onAccion }: { p: Perfil; yo: string; lab: Map<string, string>; alcance: string; trabajo: MaterialMin[]; onCerrar: () => void; onAccion: (a: Accion) => void }) {
   const contacto = esContacto(p);
   const soyYo = p.id === yo;
   const fila = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45";
@@ -387,7 +389,7 @@ function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: str
             <SheetTitle className="text-base font-bold leading-tight">{nombreSinLab(p.nombre) || p.email}</SheetTitle>
             <SheetDescription className="truncate text-xs text-muted-foreground">{p.email}</SheetDescription>
             <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              {contacto && <span className="font-semibold text-foreground">{lab.get(p.cliente_id!) ?? "Cliente"}</span>}
+              {contacto && <span className="font-semibold text-foreground">{lab.get(p.cliente_id!) ?? "Cliente"} · {alcance}</span>}
               <Llaves p={p} />
               {p.suspendido && <span className="rounded-md bg-[#C43D3D]/12 px-1.5 py-0.5 text-[11px] font-semibold text-[#B23A3A]">Suspendido</span>}
             </p>
@@ -397,7 +399,7 @@ function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: str
         <div className="flex-1 space-y-1 px-2 py-3">
           <button type="button" className={fila} onClick={() => onAccion({ tipo: "rol", p })} disabled={!!p.suspendido}>
             <ShieldCheck className="h-4 w-4 text-[#4E5964] dark:text-white/70" />
-            <span className="flex-1">{contacto ? "Cambiar qué puede hacer" : "Cambiar rol"}</span>
+            <span className="flex-1">{contacto ? "Cambiar qué ve y qué puede hacer" : "Cambiar rol"}</span>
           </button>
           {!contacto && (
             <button type="button" className={fila} onClick={() => onAccion({ tipo: "poderes", p })} disabled={!!p.suspendido}>
@@ -457,19 +459,21 @@ function Ficha({ p, yo, lab, trabajo, onCerrar, onAccion }: { p: Perfil; yo: str
 function DialogoRol({ p, perfiles, onCerrar, onGuardar }: { p: Perfil; perfiles: Perfil[]; onCerrar: () => void; onGuardar: (c: Partial<Perfil>, motivo: string, accion: string) => Promise<string | null> }) {
   const contacto = esContacto(p);
   const [rol, setRol] = useState<Role>(rolDe(p) ?? "veeva");
-  const [tipo, setTipo] = useState<"aprueba" | "solo_ve">(p.tipo_contacto ?? "aprueba");
-  const cambio = contacto ? tipo !== (p.tipo_contacto ?? "aprueba") : rol !== rolDe(p);
+  const inicial = alcanceDe(p);
+  const [alc, setAlc] = useState<Alcance>(inicial);
+  const cambio = contacto ? JSON.stringify(columnasAlcance(alc)) !== JSON.stringify(columnasAlcance(inicial)) : rol !== rolDe(p);
   return (
     <DialogoMotivo
-      titulo={contacto ? "Qué puede hacer" : "Cambiar rol"}
+      titulo={contacto ? "Qué ve y qué puede hacer" : "Cambiar rol"}
+      amplio={contacto}
       detalle={nombreSinLab(p.nombre)}
       boton="Guardar"
       listo={cambio}
       onCerrar={onCerrar}
-      onConfirmar={(motivo) => (contacto ? onGuardar({ tipo_contacto: tipo }, motivo, "cambiar_tipo") : onGuardar({ rol: valorRol(rol, perfiles) }, motivo, "cambiar_rol"))}
+      onConfirmar={(motivo) => (contacto ? onGuardar(columnasAlcance(alc) as Partial<Perfil>, motivo, "cambiar_alcance") : onGuardar({ rol: valorRol(rol, perfiles) }, motivo, "cambiar_rol"))}
     >
       {contacto ? (
-        <Opciones valor={tipo} onCambio={setTipo} opciones={[["aprueba", "Aprueba", "Revisa, pide cambios y aprueba"], ["solo_ve", "Solo ve", "Ve materiales y avance; no decide"]]} />
+        <AlcanceCliente clienteId={p.cliente_id!} valor={alc} onCambio={setAlc} desde={1} />
       ) : (
         <Opciones valor={rol} onCambio={setRol} opciones={ROLES_INTERNOS.map((r) => [r, ROLE_LABELS[r], ""] as [Role, string, string])} />
       )}
@@ -549,10 +553,10 @@ function DialogoReasignar({ p, materiales, perfiles, onCerrar, onGuardar }: { p:
   );
 }
 
-type Acceso = { email?: string; nombre?: string; rol?: Role; cliente_id?: string; tipo_contacto?: "aprueba" | "solo_ve" };
+type Acceso = { email?: string; nombre?: string; rol?: Role; cliente_id?: string; alcance?: Alcance };
 function DialogoAcceso({ titulo, clientes, conCorreo, onCerrar, onGuardar }: { titulo: string; clientes: { id: string; nombre: string }[]; conCorreo: boolean; onCerrar: () => void; onGuardar: (x: Acceso, motivo: string) => Promise<string | null> }) {
   const [tipo, setTipo] = useState<"interno" | "cliente">("cliente");
-  const [x, setX] = useState<Acceso>({ rol: "creative", tipo_contacto: "aprueba" });
+  const [x, setX] = useState<Acceso>({ rol: "creative", alcance: ALCANCE_TOTAL });
   const correoOk = !conCorreo || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email ?? "");
   const listo = correoOk && (tipo === "interno" ? !!x.rol : !!x.cliente_id);
   return (
@@ -561,9 +565,10 @@ function DialogoAcceso({ titulo, clientes, conCorreo, onCerrar, onGuardar }: { t
       detalle={conCorreo ? "Se crea un enlace personal: sirve una sola vez, caduca en 7 días y solo funciona con este correo. Al usarlo, la persona elige su contraseña y entra con este acceso." : undefined}
       boton={conCorreo ? "Crear enlace" : "Dar acceso"}
       motivoOpcional={conCorreo}
+      amplio
       listo={listo}
       onCerrar={onCerrar}
-      onConfirmar={(m) => onGuardar(tipo === "interno" ? { email: x.email, nombre: x.nombre, rol: x.rol } : { email: x.email, nombre: x.nombre, cliente_id: x.cliente_id, tipo_contacto: x.tipo_contacto }, m)}
+      onConfirmar={(m) => onGuardar(tipo === "interno" ? { email: x.email, nombre: x.nombre, rol: x.rol } : { email: x.email, nombre: x.nombre, cliente_id: x.cliente_id, alcance: x.alcance }, m)}
     >
       {conCorreo && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -580,13 +585,13 @@ function DialogoAcceso({ titulo, clientes, conCorreo, onCerrar, onGuardar }: { t
       </div>
       {tipo === "cliente" ? (
         <>
-          <Campo etiqueta="Laboratorio">
-            <select value={x.cliente_id ?? ""} onChange={(e) => setX({ ...x, cliente_id: e.target.value })} className={campoClase}>
+          <Campo etiqueta="1 · Laboratorio">
+            <select value={x.cliente_id ?? ""} onChange={(e) => setX({ ...x, cliente_id: e.target.value, alcance: { ...(x.alcance ?? ALCANCE_TOTAL), unidades: null, productos: null } })} className={campoClase}>
               <option value="">Elige el laboratorio</option>
               {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
           </Campo>
-          <Opciones valor={x.tipo_contacto ?? "aprueba"} onCambio={(v) => setX({ ...x, tipo_contacto: v })} opciones={[["aprueba", "Aprueba", ""], ["solo_ve", "Solo ve", ""]]} />
+          {x.cliente_id && <AlcanceCliente clienteId={x.cliente_id} valor={x.alcance ?? ALCANCE_TOTAL} onCambio={(a) => setX({ ...x, alcance: a })} />}
         </>
       ) : (
         <Campo etiqueta="Rol">

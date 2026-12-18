@@ -1,3 +1,4 @@
+import { puedeComentar } from "@/lib/alcanceCliente";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { esPunto } from "@/lib/correcciones";
 import { usePulso } from "@/lib/pulso";
@@ -136,7 +137,7 @@ export const CommentThread = ({ materialId }: { materialId: string }) => {
         )}
       </div>
 
-      {can("comment") && (
+      {can("comment") && (user?.role !== "client" || puedeComentar(user.nivelCliente ?? "aprobador_total")) && (
         <div className="border-t border-[#DBDBDB] pt-3 space-y-2">
           <Textarea
             placeholder="Escriba su comentario o duda…"

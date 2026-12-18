@@ -6,6 +6,7 @@
 
 import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX, type Base, type Fila } from "./demoData";
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, esVistaPrevia, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
+import { alcanceDe, nivelDe, productoEnAlcance, puedeDecidir } from "@/lib/alcanceCliente";
 
 const CLAVE_BASE = "ssam-demo-base-v18"; // v18: dudas de contenido y notas de versión (17 dic 2026); v17: sin mensajes repetidos por laboratorio; v16: conversaciones distintas por material (10 dic 2026); v15: «Ayuda visual» (8 dic 2026); v14: logotipos, entregados y planeación (4 dic 2026); // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
@@ -89,6 +90,11 @@ const yo = () => verComoActivo()?.perfil ?? quienEntro();
 const miPerfil = () => db.profiles.find((p) => p.id === yo());
 const soyCliente = () => miPerfil()?.rol === "cliente" || (!miPerfil() && rolDemo() === "client");
 const miEmpresa = () => (miPerfil()?.cliente_id as string) ?? laboratorioDemo().empresa;
+// Alcance de la cuenta de cliente (SQL 22): sector, productos y nivel. Igual que en_mi_alcance().
+const miNivel = () => nivelDe(miPerfil());
+const enMiAlcance = (productoId: string | null | undefined) =>
+  !soyCliente() || productoEnAlcance(alcanceDe(miPerfil()), db.products.find((x) => x.id === productoId));
+const alcanceTotal = () => { const a = alcanceDe(miPerfil()); return !a.unidades && !a.productos; };
 const SOLO_LECTURA = "Vista de solo lectura («ver como»): no se guarda nada.";
 const esAdminDeRol = () => ["admin", "administrador"].includes(String(miPerfil()?.rol ?? ""));
 
@@ -109,6 +115,7 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
     if ((cambia("suspendido") || (op === "insert" && carga.suspendido)) && !tienePoder("administrador")) return "Solo quien tiene poder de administrador suspende o reactiva.";
     if (cambia("suspendido") && filas.some((f) => f.id === yo())) return "Nadie se puede suspender a sí mismo.";
     if (["rol", "cliente_id", "estado", "tipo_contacto"].some(cambia) && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador cambia rol, laboratorio o estado.";
+    if (["alcance_unidades", "alcance_productos", "nivel_cliente", "puede_solicitar"].some(cambia) && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador cambia el alcance de una cuenta.";
   }
   if (t === "invitaciones" && !tienePoder("administrador")) return "Solo quien tiene poder de administrador invita.";
   if (t === "ssam_config" && !tienePoder("programador")) return "Solo quien tiene poder de programador cambia textos y reglas.";
@@ -124,6 +131,9 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
     if (t === "calificaciones" && (filasNuevas.some((x: Fila) => (x.cliente_id && x.cliente_id !== miEmpresa()) || (x.por && x.por !== yo())) || filas.some((f) => f.por && f.por !== yo()))) return "Solo puedes calificar a tu nombre.";
     if (t === "calificaciones" && filasNuevas.some((x: Fila) => x.material_id && !db.materials.some((m) => m.id === x.material_id && m.cliente_id === miEmpresa()))) return "Ese material no es de tu laboratorio.";
     if ((t === "decision_detalle" || t === "aperturas_version") && filasNuevas.some((x: Fila) => x.por && x.por !== yo())) return "Solo a tu nombre.";
+    // SQL 22: «consulta» no comenta ni sube archivos; sin «puede solicitar» no pide materiales.
+    if (op === "insert" && (t === "comments" || t === "files") && miNivel() === "consulta") return "Su cuenta es de consulta: no puede comentar ni subir archivos.";
+    if (op === "insert" && t === "solicitudes" && (miPerfil()?.puede_solicitar === false || filasNuevas.some((x: Fila) => x.producto_id && !enMiAlcance(x.producto_id)))) return "Su cuenta no puede solicitar materiales de ese producto.";
   }
   if (["materials", "file_versions", "files"].includes(t) && carga && ("eliminado_at" in carga || "eliminado_por" in carga)) return "La papelera se usa con mandar_a_papelera() y restaurar().";
   return null;
@@ -145,21 +155,22 @@ function baseVisible(): Base {
     };
   const empresa = miEmpresa();
   const mios = new Set(
-    base.materials.filter((m) => m.cliente_id === empresa && m.visible_para_cliente).map((m) => m.id),
+    base.materials.filter((m) => m.cliente_id === empresa && m.visible_para_cliente && enMiAlcance(m.producto_id)).map((m) => m.id),
   );
+  const productosMios = db.products.filter((p) => p.cliente_id === empresa && enMiAlcance(p.id));
   const archivosMios = new Set(base.files.filter((f) => mios.has(f.material_id)).map((f) => f.id));
   const porMaterial = (t: Fila[]) => t.filter((x) => mios.has(x.material_id));
   return {
     ...db,
     clients: db.clients.filter((c) => c.id === empresa),
-    business_units: db.business_units.filter((u) => u.cliente_id === empresa),
-    products: db.products.filter((p) => p.cliente_id === empresa),
+    business_units: db.business_units.filter((u) => u.cliente_id === empresa && (alcanceTotal() || productosMios.some((p) => p.unidad_id === u.id))),
+    products: productosMios,
     // Un cliente ve a su gente y al equipo de Spark225 (autores de mensajes), nunca a contactos de otro laboratorio.
     // Un cliente ve a su laboratorio y al equipo de Spark225; nunca a otros registros (igual que profiles_privacidad del SQL 10).
     profiles: db.profiles.filter((p) => p.cliente_id === empresa || (!p.cliente_id && p.rol && p.rol !== "cliente")).map(({ poderes, suspendido, ...p }) => p),
     invitaciones: [],
-    solicitudes: (db.solicitudes ?? []).filter((x) => x.cliente_id === empresa),
-    calificaciones: (db.calificaciones ?? []).filter((x) => x.cliente_id === empresa),
+    solicitudes: (db.solicitudes ?? []).filter((x) => x.cliente_id === empresa && (alcanceTotal() || x.solicitado_por === yo() || (x.producto_id && enMiAlcance(x.producto_id)))),
+    calificaciones: (db.calificaciones ?? []).filter((x) => x.cliente_id === empresa && (alcanceTotal() || x.por === yo() || mios.has(x.material_id))),
     decision_detalle: (db.decision_detalle ?? []).filter((x) => mios.has(x.material_id)),
     aperturas_version: [],
     anuncios: (db.anuncios ?? []).filter((a) => a.activo && (a.alcance === "todos" || (a.alcance === "cliente" && a.cliente_id === empresa))),
@@ -542,6 +553,21 @@ function rpc(nombre: string, p: Fila): Res {
       guardar();
       return { data: token, error: null };
     }
+    case "fijar_alcance_enlace": {
+      if (!tienePoder("administrador")) return { data: null, error: { message: "Solo un administrador con correo @spark225.com crea enlaces." } };
+      const email = String(p.p_email ?? "").trim().toLowerCase();
+      const i = [...(db.invitaciones ?? [])].reverse().find((x: Fila) => x.email === email && x.tipo === "alta" && x.estado === "pendiente" && x.cliente_id);
+      if (!i) return { data: null, error: { message: "No encontré el enlace de alta de ese correo." } };
+      Object.assign(i, {
+        alcance_unidades: p.p_unidades?.length ? p.p_unidades : null,
+        alcance_productos: p.p_productos?.length ? p.p_productos : null,
+        nivel_cliente: p.p_nivel,
+        puede_solicitar: p.p_puede_solicitar !== false,
+        tipo_contacto: String(p.p_nivel).startsWith("aprobador") ? "aprueba" : "solo_ve",
+      });
+      guardar();
+      return { data: null, error: null };
+    }
     case "ver_enlace": {
       const i = (db.invitaciones ?? []).find((x: Fila) => x.token_demo === p.p_token);
       if (!i) return { data: [], error: null };
@@ -577,6 +603,7 @@ function rpc(nombre: string, p: Fila): Res {
       db.candado_events.push({ id: nuevoId("k"), material_id: m!.id, status_desde: m!.status, status_hacia: p.p_status_destino, status_destino: p.p_status_destino, mensaje: p.p_mensaje, usuario: yo(), created_at: iso(new Date()) });
       break;
     case "client_decision": {
+      if (soyCliente() && !puedeDecidir(miNivel(), m!.status)) return { data: null, error: { message: "Su cuenta no puede aprobar ni devolver en esta etapa. Lo hace otra persona de su equipo." } };
       db.approvals.push({ id: nuevoId("p"), material_id: m!.id, stage: m!.status, decision: p.p_decision, motivo: p.p_motivo ?? null, approver_id: yo(), comentario: p.p_comentario ?? null, version_id: p.p_version_id ?? null, created_at: iso(new Date()) });
       const i = IDX[m!.status];
       if (p.p_decision === "aprobado") moverA(m!, estadosOrden[Math.min(i + 1, estadosOrden.length - 1)]);

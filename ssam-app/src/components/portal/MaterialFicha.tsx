@@ -2,6 +2,7 @@
 // Izquierda: la pieza en grande, lista para verse sin descargar, con sus
 // versiones. Derecha: en qué va, lo que le toca (aprobar / rechazar),
 // fechas y la conversación con Spark225.
+import { puedeComentar, puedeDecidir } from "@/lib/alcanceCliente";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Download, FileText, ImageIcon, Check, MessageSquare, CalendarClock, ExternalLink, Sparkles, Columns2, X } from "lucide-react";
@@ -266,7 +267,15 @@ export function MaterialFicha({ material, onClose, onCambio }: { material: Mater
               ),
               revision: (
                 <>
-          {momento(material) === "revisar" && <RevisionCliente material={material} vigente={vigentePieza} onDone={() => { setRecarga((n) => n + 1); onCambio(); }} />}
+          {momento(material) === "revisar" &&
+            (quien?.role !== "client" || puedeDecidir(quien.nivelCliente ?? "aprobador_total", material.status) ? (
+              <RevisionCliente material={material} vigente={vigentePieza} onDone={() => { setRecarga((n) => n + 1); onCambio(); }} />
+            ) : (
+              <div className="rounded-2xl border border-[#E3E6EA] bg-[#F7F8FA] p-4 text-sm text-[#4E5964]">
+                <p className="font-semibold text-[#0E1E2A]">En revisión de su equipo</p>
+                <p className="mt-1 text-xs">Esta etapa la aprueba otra persona de su laboratorio. Usted puede consultar el material{puedeComentar(quien.nivelCliente ?? "consulta") ? " y dejar comentarios" : ""}.</p>
+              </div>
+            ))}
                 </>
               ),
               etapas: (

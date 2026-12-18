@@ -6,6 +6,7 @@ import React, {
   useCallback,
   ReactNode,
 } from "react";
+import { nivelDe, type Nivel } from "@/lib/alcanceCliente";
 import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
@@ -234,6 +235,9 @@ export interface User {
   clientId: string | null;
   /** Poderes aparte del rol: "administrador" y/o "programador" (SQL 09). */
   poderes: string[];
+  /** Cuentas de cliente (SQL 22): nivel y si puede pedir materiales. La base lo hace cumplir. */
+  nivelCliente?: Nivel;
+  puedeSolicitar?: boolean;
 }
 
 interface ProfileRow {
@@ -263,6 +267,8 @@ function mapUser(su: SupabaseUser, profile: ProfileRow | null): User {
     avatar: initials(name, email),
     clientId: profile?.cliente_id ?? null,
     poderes: [],
+    nivelCliente: role === "client" ? nivelDe(profile as any) : undefined,
+    puedeSolicitar: role === "client" ? (profile as any)?.puede_solicitar !== false : undefined,
   };
 }
 

@@ -3,7 +3,7 @@
 // decisiones y papelera), solicitudes, anuncio y mantenimiento.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck, Megaphone } from "lucide-react";
+import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck, Megaphone, UserRoundCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Bitacora } from "@/components/poderes/Bitacora";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +13,7 @@ import { grupoDe, type Perfil } from "@/lib/personas";
 import { cn } from "@/lib/utils";
 
 const PersonasAccesos = lazy(() => import("./PersonasAccesos"));
+const AsignacionRapida = lazy(() => import("./AsignacionRapida"));
 const MaterialesAdmin = lazy(() => import("./MaterialesAdmin"));
 const SolicitudesAdmin = lazy(() => import("./SolicitudesAdmin"));
 const AvisosAdmin = lazy(() => import("./AvisosAdmin"));
@@ -70,6 +71,7 @@ function RevisionAccesos({ irA }: { irA: (s: string) => void }) {
 }
 
 const SECCIONES = [
+  { id: "asignar", nombre: "Asignación rápida", icono: UserRoundCheck, bloque: null },
   { id: "personas", nombre: "Personas y accesos", icono: Users, bloque: null },
   { id: "bitacora", nombre: "Bitácora", icono: ScrollText, bloque: null },
   { id: "materiales", nombre: "Materiales y papelera", icono: Layers, bloque: null },
@@ -84,7 +86,10 @@ export default function PanelAdmin() {
   // ?alta=1 (botón «Registrar cliente» del encabezado) abre Personas y accesos.
   const [params] = useSearchParams();
   const alta = params.get("alta");
+  // ?asignar=1 (enlace para Dirección) abre el cuestionario de asignación.
+  const asignar = params.get("asignar");
   useEffect(() => { if (alta) setSec("personas"); }, [alta]);
+  useEffect(() => { if (asignar) setSec("asignar"); }, [asignar]);
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-5">
@@ -119,6 +124,7 @@ export default function PanelAdmin() {
         <div className="min-w-0">
           {sec === "bitacora" && <Bitacora />}
           <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
+            {sec === "asignar" && <AsignacionRapida />}
             {sec === "personas" && <PersonasAccesos />}
             {sec === "materiales" && <MaterialesAdmin />}
             {sec === "solicitudes" && <SolicitudesAdmin />}

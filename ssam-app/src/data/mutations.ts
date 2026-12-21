@@ -25,6 +25,19 @@ export async function mutateChangeStatus(
   return res;
 }
 
+/** Devolución con motivo (Control 3): regresa el material y deja el motivo en el historial. */
+export async function mutateDevolver(materialId: string, destino: string, motivo: string, detalle: string) {
+  const { supabase } = await import("@/lib/supabase");
+  const { error } = await (supabase as any).rpc("change_material_status", {
+    p_material_id: materialId,
+    p_new_status: destino,
+    p_motivo: motivo,
+    p_motivo_detalle: detalle,
+  });
+  if (!error) await invalidateOperacion();
+  return { error: error?.message ?? null };
+}
+
 export async function mutateSetFecha(
   materialId: string,
   fecha: string,

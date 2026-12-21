@@ -3,6 +3,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * Driver: Supabase Storage (Cloud Persistence)
  */
+import { huellaArchivo } from "@/lib/versionExacta";
 import { supabase } from "./supabase";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -137,10 +138,18 @@ const supabaseDriver: StorageDriver = {
     // Qué cambió y por qué (file_versions.nota, SQL 20). Si la base aún no tiene
     // la columna, se guarda la versión sin la nota en vez de fallar.
     if (opts.notes) fila.nota = opts.notes;
+    // Huella SHA-256 (SQL 23): prueba de que lo que sale es exactamente lo aprobado.
+    if (opts.file) {
+      const h = await huellaArchivo(opts.file);
+      if (h) fila.sha256 = h;
+    }
     let { data: v, error: vError } = await supabase.from("file_versions").insert(fila as any).select("id, fecha_carga").single();
-    if (vError && opts.notes && /nota/.test(vError.message || "")) {
-      delete fila.nota;
-      ({ data: v, error: vError } = await supabase.from("file_versions").insert(fila as any).select("id, fecha_carga").single());
+    // Si la base aún no tiene alguna columna nueva, se guarda la versión sin ella.
+    for (const col of ["sha256", "nota"]) {
+      if (vError && col in fila && new RegExp(col).test(vError.message || "")) {
+        delete fila[col];
+        ({ data: v, error: vError } = await supabase.from("file_versions").insert(fila as any).select("id, fecha_carga").single());
+      }
     }
     if (vError || !v) throw vError || new Error("No se pudo registrar la versión");
 

@@ -34,6 +34,7 @@ import {
 import { useClientAgg } from "@/components/report/Insights";
 import { RechazosPorCategoria } from "@/components/report/RechazosPorCategoria";
 import { TiemposReport } from "@/components/report/TiemposReport";
+import { ResumenRetrabajo } from "@/components/material/Devoluciones";
 
 const Reports = () => {
   const { state: filters } = useFilters();
@@ -184,6 +185,7 @@ const Reports = () => {
         </TabsContent>
 
         <TabsContent value="calidad" className="space-y-6">
+          <ResumenRetrabajo />
           <div className="flex justify-end">
             <Button
               variant="outline"

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mutateChangeStatus } from "@/data/operacion";
+import { registrarVistoBueno } from "@/lib/versionExacta";
 import { ChecklistEnvio, pideChecklist } from "@/components/material/ChecklistEnvio";
 import type { Material, Client } from "@/lib/api-types";
 import {
@@ -37,6 +38,8 @@ export const AdvanceStageButton = ({
       toast.error(res.error);
       return;
     }
+    // Control 2: el visto bueno de la etapa queda ligado a la versión vigente.
+    void registrarVistoBueno(material.id, material.status);
     toast.success(`Avanzado a: ${statusLabel(next, client)}`);
     onDone();
   };
@@ -51,7 +54,10 @@ export const AdvanceStageButton = ({
         onCerrar={() => setChecklist(false)}
         onEnviar={async () => {
           const r = await mutateChangeStatus(material.id, next);
-          if (!r.error) onDone();
+          if (!r.error) {
+            void registrarVistoBueno(material.id, material.status);
+            onDone();
+          }
           return { error: r.error ?? null };
         }}
       />

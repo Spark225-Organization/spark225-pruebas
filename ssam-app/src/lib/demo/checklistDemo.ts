@@ -25,4 +25,18 @@ export const CHECKLIST_DEMO = [
   {"tipo": "pre_envio_medico", "orden": 30, "item": "Indicación textual conforme a la IPP", "detalle": "La indicación va tal cual aparece en la IPP vigente, sin parafrasear.", "formatos": "todos"},
   {"tipo": "pre_envio_medico", "orden": 40, "item": "Terminología, siglas y escalas oficiales", "detalle": "Términos clínicos, siglas y nombres de escalas validados (ej. infusión vs perfusión, MAFLD vs MASLD, nombre of", "formatos": "todos"},
   {"tipo": "pre_envio_medico", "orden": 50, "item": "Datos y fuentes vigentes", "detalle": "Cifras epidemiológicas y de eficacia con la fuente más reciente aceptada por el cliente (ej. Globocan 2022), c", "formatos": "todos"},
+  // Pases del SQL 23 (borrador a validar con Medical).
+  {"tipo": "pre_envio_medico", "orden": 25, "item": "Cifras, dosis y signos iguales a la fuente", "detalle": "Cada cifra, dosis, signo, unidad, población y comparador coincide con la fuente y con el Word validado.", "formatos": "todos", "pase": "medico"},
+  {"tipo": "entrega_diseno", "orden": 5, "item": "PDF exportado contra el Word validado", "detalle": "Se revisó el PDF exportado, no el archivo de trabajo: cifras, signos, flechas, ejes y orden.", "formatos": "todos", "pase": "produccion"},
+  {"tipo": "entrega_diseno", "orden": 6, "item": "Correcciones también en imágenes y gráficas", "detalle": "Lo que se corrigió en el texto también se corrigió en imágenes, tablas y gráficas.", "formatos": "todos", "pase": "produccion"},
+  {"tipo": "entrega_diseno", "orden": 70, "item": "Frente, vuelta y archivos separados", "detalle": "Frente y vuelta revisados; PDF de vista y archivo de imprenta separados; UV a registro en capa aparte.", "formatos": "tarjet, folder, díptico, diptico, tríptico, triptico, stand, banner, roll, impreso, brochure", "pase": "produccion"},
+  {"tipo": "entrega_diseno", "orden": 70, "item": "Prueba en el destino del mailing", "detalle": "Prueba de lectura en el correo o Veeva; rutas Sí/No en orden; HTML según el sistema del cliente.", "formatos": "mailing", "pase": "produccion"},
+  {"tipo": "pre_envio_grafico", "orden": 5, "item": "Segunda mirada al PDF exportado", "detalle": "Otra persona comparó el PDF exportado contra el Word validado.", "formatos": "todos", "pase": "produccion"},
+  {"tipo": "paquete_final", "orden": 95, "item": "Cada archivo con su pieza y versión", "detalle": "Nombrado con su pieza y versión y cotejado contra la lista: sin duplicados ni cruzados.", "formatos": "todos", "pase": "paquete"},
+];
+
+/** Tipos de pieza de ejemplo (igual que el SQL 23). */
+export const TIPOS_PIEZA_DEMO = [
+  "Tarjetón", "Impreso (folder, díptico, stand, banner)", "Mailing", "Infografía / gráfico / algoritmo", "Ayuda visual / CLM",
+  "Artículo / documento largo", "Adaptación / traducción", "Carga a plataforma", "Evento / invitación", "Logotipo / Branding", "Encuesta",
 ];

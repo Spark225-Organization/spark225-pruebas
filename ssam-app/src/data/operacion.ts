@@ -647,6 +647,7 @@ export {
   getApprovals,
   fetchProfiles,
   mutateClientDecision,
+  mutateDevolver,
 } from "./mutations";
 
 // Realtime + BroadcastChannel.

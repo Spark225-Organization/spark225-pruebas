@@ -8,7 +8,7 @@ import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX,
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, esVistaPrevia, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 import { alcanceDe, nivelDe, productoEnAlcance, puedeDecidir } from "@/lib/alcanceCliente";
 
-const CLAVE_BASE = "ssam-demo-base-v18"; // v18: dudas de contenido y notas de versión (17 dic 2026); v17: sin mensajes repetidos por laboratorio; v16: conversaciones distintas por material (10 dic 2026); v15: «Ayuda visual» (8 dic 2026); v14: logotipos, entregados y planeación (4 dic 2026); // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v20"; // v20: tipos de pieza, devoluciones, versión aprobada y asignación previa (17 dic 2026); v17: sin mensajes repetidos por laboratorio; v16: conversaciones distintas por material (10 dic 2026); v15: «Ayuda visual» (8 dic 2026); v14: logotipos, entregados y planeación (4 dic 2026); // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -191,6 +191,10 @@ function baseVisible(): Base {
     checklist_cliente: (db.checklist_cliente ?? []).filter((c) => c.activo !== false),
     tipos_pieza: (db.tipos_pieza ?? []).filter((x) => x.activo !== false),
     auditoria: [],
+    // SQL 23: devoluciones, vistos buenos y asignación previa son solo del equipo.
+    devoluciones: [],
+    vistos_buenos: [],
+    asignacion_previa: [],
   };
 }
 
@@ -325,6 +329,9 @@ class Consulta implements PromiseLike<Res> {
       for (const n of lista) {
         if (t === "auditoria") { n.actor_id = n.actor_id ?? yo(); n.at = n.at ?? n.created_at; }
         if (t === "comments" && !n.autor_id) n.autor_id = yo();
+        // SQL 23: como los default de la base.
+        if (t === "devoluciones" || t === "vistos_buenos" || t === "asignacion_previa") { n.at = n.at ?? n.created_at; n.por = n.por ?? yo(); }
+        if (t === "devoluciones") { n.causas = n.causas ?? []; n.hermanas = n.hermanas ?? []; n.severidad = n.severidad ?? "menor"; }
         if (t === "files" && !n.created_by) n.created_by = yo();
         if (t === "file_versions" && !n.fecha_carga) n.fecha_carga = n.created_at; // como el default de la base
         if (t === "materials" && !db[t].some((x) => x.id === n.id)) {
@@ -583,6 +590,21 @@ function rpc(nombre: string, p: Fila): Res {
         const tipo = p.p_new_status === "aprobacion_cliente_medico" ? "pre_envio_medico" : "pre_envio_grafico";
         const hecho = (db.pre_send_items ?? []).some((x: Fila) => x.material_id === m!.id && x.tipo === tipo && Date.now() - new Date(x.completado_at ?? 0).getTime() < 30 * 60000);
         if (!hecho) return { data: null, error: { message: "Falta el checklist final de envío. Use «Enviar al cliente» y complételo." } };
+      }
+      // SQL 23: la entrega de diseño exige su checklist.
+      if (p.p_new_status === "revision_direccion_grafico" && m!.status === "desarrollo_grafico") {
+        const hecho = (db.pre_send_items ?? []).some((x: Fila) => x.material_id === m!.id && x.tipo === "entrega_diseno" && Date.now() - new Date(x.completado_at ?? 0).getTime() < 30 * 60000);
+        if (!hecho) return { data: null, error: { message: "Candado: checklist de entrega de diseño incompleto." } };
+      }
+      // SQL 23: después de la aprobación gráfica del cliente solo sale la versión aprobada.
+      if (IDX[p.p_new_status] > IDX[m!.status] && ["sometimiento_final", "crc", "aprobado", "produccion"].includes(m!.status)) {
+        const fs = new Set((db.files ?? []).filter((f: Fila) => f.material_id === m!.id && !f.eliminado_at).map((f: Fila) => f.id));
+        const vigente = (db.file_versions ?? []).filter((v: Fila) => fs.has(v.file_id) && v.es_final && !v.eliminado_at && !v.es_evidencia_cliente).sort((a: Fila, b: Fila) => String(b.fecha_carga).localeCompare(String(a.fecha_carga)))[0]?.id;
+        const marcas = [
+          ...(db.approvals ?? []).filter((a: Fila) => a.material_id === m!.id && a.stage === "aprobacion_cliente_grafico" && ["aprobado", "approved"].includes(a.decision) && a.version_id).map((a: Fila) => ({ v: a.version_id, at: a.created_at })),
+          ...(db.vistos_buenos ?? []).filter((a: Fila) => a.material_id === m!.id && a.tipo === "cambio_menor" && a.version_id).map((a: Fila) => ({ v: a.version_id, at: a.at ?? a.created_at })),
+        ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        if (vigente && marcas[0] && marcas[0].v !== vigente) return { data: null, error: { message: "Candado: la versión vigente no es la que aprobó el cliente. Regrésela a revisión del cliente o justifique el cambio menor." } };
       }
       moverA(m!, p.p_new_status);
       break;

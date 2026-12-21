@@ -4,7 +4,7 @@
 // tableros se vean vivos.
 
 import { DEMO_ADMIN_ID, DEMO_CLIENTE_ID, DEMO_CLIENTE_EMPRESA, DEMO_DISENADOR_ID, DEMO_COORDINACION_ID } from "./demoState";
-import { CHECKLIST_DEMO } from "./checklistDemo";
+import { CHECKLIST_DEMO, TIPOS_PIEZA_DEMO } from "./checklistDemo";
 
 export type Fila = Record<string, any>;
 export type Base = Record<string, Fila[]>;
@@ -341,6 +341,7 @@ export function crearBase(): Base {
       item: c.item,
       detalle: c.detalle,
       formatos: c.formatos === "todos" ? null : String(c.formatos).split(", "),
+      pase: (c as any).pase ?? (c.tipo === "pre_envio_medico" ? "medico" : c.tipo === "paquete_final" ? "paquete" : "produccion"),
       orden: c.orden,
       activo: true,
       created_at: iso(masDias(hoy, -60)),
@@ -349,7 +350,8 @@ export function crearBase(): Base {
     // Bitácora de acciones con poderes (SQL 09). La llena la app; nadie la edita ni la borra.
     auditoria: [],
     // Invitaciones pendientes (SQL 10). Al entrar por primera vez, la persona recibe su rol o laboratorio.
-    invitaciones: [],
+    // Una persona del equipo con enlace pendiente, para probar la asignación previa.
+    invitaciones: [{ id: "i0000000-0000-4000-8000-000000000001", at: iso(masDias(hoy, -2)), email: "nuevo.creativo@ejemplo.com", nombre: "Creativo nuevo (demo)", rol: "creative", cliente_id: null, tipo_contacto: null, estado: "pendiente", tipo: "alta", motivo: "Demo", expira_at: iso(masDias(hoy, 5)) }],
     // Bloque 3 (SQL 11): solicitudes de los clientes, anuncios, mantenimiento y correcciones de decisiones.
     solicitudes: [
       { cli: 0, por: DEMO_CLIENTE_ID, prod: 1, ind: 1, tipo: "Folleto para paciente", titulo: "Folleto de inicio de tratamiento", brief: "Pieza para entregar en consulta: cómo tomar el medicamento la primera semana y qué esperar. Tono cercano, lenguaje sencillo.", dias: 21, hace: 1, estado: "nueva" },
@@ -395,7 +397,8 @@ export function crearBase(): Base {
     decision_detalle: [],
     aperturas_version: [],
     // Bloque 6 (SQL 13): tipos de pieza con su flujo. Vacía: la app usa los de siempre hasta que el administrador los guarde.
-    tipos_pieza: [],
+    // Catálogo de tipos de pieza (igual que el SQL 23).
+    tipos_pieza: TIPOS_PIEZA_DEMO.map((nombre, i) => ({ id: `7a000000-0000-4000-8000-${(i + 1).toString().padStart(12, "0")}`, nombre, orden: (i + 1) * 10, activo: true, etapas: [], revisores: {} })),
     // Checklist del cliente antes de aprobar (tabla propia, SQL 13). Vacía: se usan los 4 puntos de siempre.
     checklist_cliente: [],
     // Bloque 7 (SQL 14): textos y reglas del modo programador (borrador, publicado y versiones).

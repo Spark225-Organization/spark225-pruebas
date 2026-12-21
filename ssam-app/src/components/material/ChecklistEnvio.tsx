@@ -7,7 +7,7 @@
 // material. Cada punto se marca «Cumple» o «No aplica» (con motivo). Solo
 // cuando todo está resuelto se manda al cliente, y queda registro en
 // pre_send_items de quién lo revisó y cuándo.
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Check, Minus, X, Loader2, Send, ListChecks } from "lucide-react";
@@ -15,8 +15,15 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import type { Material } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
+import { versionVigente } from "@/lib/versionExacta";
 
-type Punto = { id: string; item: string; detalle: string | null; orden: number; formatos: string[] | null };
+type Punto = { id: string; item: string; detalle: string | null; orden: number; formatos: string[] | null; tipo?: string; pase?: string | null };
+/** Pases del checklist (SQL 23): quién revisa cada bloque. */
+const PASES: Record<string, string> = {
+  medico: "Pase A · Revisión médica",
+  produccion: "Pase B · Revisión de producción (diseño y segunda mirada)",
+  paquete: "Pase C · Paquete técnico",
+};
 type Estado = { estado: "cumple" | "no_aplica"; motivo?: string };
 
 export const ETAPAS_CLIENTE = ["aprobacion_cliente_medico", "aprobacion_cliente_grafico"] as const;
@@ -30,6 +37,7 @@ export const pideChecklist = (destino: string) => destino in TIPO_POR_DESTINO;
 const esCliente = (destino: string) => (ETAPAS_CLIENTE as readonly string[]).includes(destino);
 
 const tipoPara = (destino: string) => TIPO_POR_DESTINO[destino];
+const PASE_ORDEN = (p: { pase?: string | null }) => ["medico", "produccion", "paquete"].indexOf(p.pase ?? "") + 1;
 
 /** ¿El punto aplica a este formato? (formatos vacío = todos) */
 function aplica(p: Punto, formato: string) {
@@ -70,7 +78,7 @@ export function ChecklistEnvio({
     (async () => {
       const { data, error } = await (supabase as any)
         .from("checklist_templates")
-        .select("id, item, detalle, orden, formatos, cliente_id, activo, tipo")
+        .select("*")
         .in("tipo", [...incluir, tipo])
         .order("orden");
       if (!vivo) return;
@@ -82,7 +90,7 @@ export function ChecklistEnvio({
       const orden = [...incluir, tipo];
       const lista = (data ?? [])
         .filter((p: any) => p.activo !== false && (!p.cliente_id || p.cliente_id === clienteId) && aplica(p, formato))
-        .sort((a: any, b: any) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo) || a.orden - b.orden);
+        .sort((a: any, b: any) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo) || PASE_ORDEN(a) - PASE_ORDEN(b) || a.orden - b.orden);
       setPuntos(lista);
     })();
     return () => {
@@ -126,18 +134,25 @@ export function ChecklistEnvio({
     if (!completo || !user || !puntos) return;
     setEnviando(true);
     const ahora = new Date().toISOString();
+    // Control 2: el checklist queda ligado a la versión exacta que se revisó.
+    const vigente = await versionVigente(material.id);
     const filas = puntos.map((p) => ({
       material_id: material.id,
       tipo: (p as any).tipo ?? tipo,
       item: p.item,
       detalle: p.detalle,
       orden: p.orden,
-      estado: marcas[p.id].estado,
+      // La base guarda «ok» (cumple) o «no_aplica».
+      estado: marcas[p.id].estado === "cumple" ? "ok" : "no_aplica",
       motivo: marcas[p.id].estado === "no_aplica" ? marcas[p.id].motivo?.trim() ?? null : null,
       completado_por: user.id,
       completado_at: ahora,
+      version_id: vigente?.id ?? null,
     }));
-    const { error } = await (supabase as any).from("pre_send_items").insert(filas);
+    // Upsert: cuando el material regresa, la siguiente ronda actualiza los mismos puntos.
+    const guardar = (f: any[]) => (supabase as any).from("pre_send_items").upsert(f, { onConflict: "material_id,tipo,item" });
+    let { error } = await guardar(filas);
+    if (error && /version_id/.test(error.message || "")) ({ error } = await guardar(filas.map(({ version_id: _v, ...r }) => r)));
     if (error) {
       setEnviando(false);
       return toast.error("No se guardó el checklist: " + error.message);
@@ -188,8 +203,12 @@ export function ChecklistEnvio({
           )}
           {puntos?.map((p, i) => {
             const m = marcas[p.id];
+            const pase = p.pase ?? null;
+            const titulo = pase && pase !== puntos[i - 1]?.pase ? PASES[pase] : null;
             return (
-              <li key={p.id} className={cn("ssam-subir rounded-2xl border p-3.5 transition-colors", m?.estado === "cumple" ? "border-[#2E9E5B]/40 bg-[#F2FBF6]" : m?.estado === "no_aplica" ? "border-[#D99A12]/40 bg-[#FFFAEE]" : "border-[#E3E6EA]")} style={{ animationDelay: `${i * 35}ms` }}>
+              <Fragment key={p.id}>
+              {titulo && <li aria-hidden className="pt-2 text-[11px] font-bold uppercase tracking-wider text-[#7A8590]">{titulo}</li>}
+              <li className={cn("ssam-subir rounded-2xl border p-3.5 transition-colors", m?.estado === "cumple" ? "border-[#2E9E5B]/40 bg-[#F2FBF6]" : m?.estado === "no_aplica" ? "border-[#D99A12]/40 bg-[#FFFAEE]" : "border-[#E3E6EA]")} style={{ animationDelay: `${i * 35}ms` }}>
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 w-5 shrink-0 text-xs font-bold tabular-nums text-[#9AA4B2]">{i + 1}</span>
                   <div className="min-w-0 flex-1">
@@ -209,6 +228,7 @@ export function ChecklistEnvio({
                   </div>
                 </div>
               </li>
+              </Fragment>
             );
           })}
         </ol>

@@ -33,6 +33,8 @@ import { PaqueteFinalCard } from "@/components/material/PaqueteFinalCard";
 import { StageStrip, DependenciaBadge } from "@/components/material/StageStrip";
 import { DudasContenido, esDuda } from "@/components/material/DudasContenido";
 import { HistorialMaterial } from "@/components/material/HistorialMaterial";
+import { DevolverMaterial, DevolucionesCard } from "@/components/material/Devoluciones";
+import { VersionAprobada } from "@/components/material/VersionAprobada";
 import { RevisionClienteCard } from "@/components/material/RevisionClienteCard";
 import { CorreccionesClienteCard } from "@/components/material/CorreccionesClienteCard";
 import { EnviarAlCliente } from "@/components/material/EnviarAlCliente";
@@ -203,6 +205,7 @@ const MaterialDetail = () => {
                 <History className="h-4 w-4" /> Ir a Kanban
               </Link>
             </Button>
+            <DevolverMaterial material={material} materiales={data.materials} onDone={data.reload} />
             <EnviarAlCliente material={material} onDone={data.reload} />
             <AdvanceStageButton
               material={material}
@@ -217,7 +220,9 @@ const MaterialDetail = () => {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
+          <VersionAprobada material={material} recarga={material.status} />
           <CorreccionesClienteCard material={material} onCambio={data.reload} />
+          <DevolucionesCard material={material} materiales={data.materials} recarga={material.status} />
           <DudasContenido
             materialId={material.id}
             comments={comments}

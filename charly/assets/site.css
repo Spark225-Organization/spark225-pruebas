@@ -555,3 +555,70 @@ footer{padding-bottom:90px}
 .md-preg p{font-size:17px}
 }
 @media (max-width:860px){.cta-movil{transform:translateY(140%);transition:transform .3s}.cta-movil.ver{transform:none}}
+
+/* ================= Manual de identidad v1.0 · «Infinito CG» (22 dic, tarde) ================= */
+/* Logo principal: símbolo + divisor vertical naranja + logotipo (Manrope Bold) */
+.logo{gap:12px;color:#fff}
+.logo img{height:30px;width:auto;display:block}
+.logo i{width:2px;height:26px;background:var(--nar)}
+.logo b{font-weight:700;font-size:21px;letter-spacing:-.025em;color:#fff}
+footer .logo img{height:40px}footer .logo i{height:34px}footer .logo b{font-size:26px}
+
+/* Fragmentos de cinta en esquinas (recurso del manual) en lugar de mi curva dibujada */
+.navy:before{background:url(../img/marca/cinta-esquina.svg) no-repeat right top/contain;opacity:1;right:0;top:0;width:min(420px,40vw);height:215px}
+.ph{position:relative;overflow:hidden}
+.ph:after{content:"";position:absolute;right:0;top:0;width:min(440px,42vw);height:224px;background:url(../img/marca/cinta-esquina.svg) no-repeat right top/contain;pointer-events:none}
+.ph>.w{z-index:1}
+
+/* Portada */
+.hero2 .h-cinta{position:absolute;right:0;top:0;width:min(460px,38vw);z-index:0;pointer-events:none}
+.hero2 .h-lente{position:absolute;left:-60px;bottom:-40px;width:520px;opacity:.22;z-index:0;pointer-events:none;transform:scaleX(-1)}
+.hero2:before{display:none}
+.hero2 h1:before,.intro h2:before,.md-cab h2:before,.conf2 h2:before,.med-banda h2:before,.ph h1:before{content:"";display:block;width:64px;height:6px;border-radius:3px;background:var(--nar);margin-bottom:22px}
+.med-banda h2:before{width:44px;height:5px;margin-bottom:14px}
+.cinta-cg .c-traza{fill:none;stroke:url(#g-cinta);stroke-width:16;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:traza 1.8s cubic-bezier(.6,0,.2,1) .35s forwards}
+.cinta-cg .c-fin{fill:#fff}
+@media (prefers-reduced-motion:reduce){.cinta-cg .c-traza{stroke-dashoffset:0;animation:none}}
+
+/* Mini diagnóstico: fondo marfil con fragmento de cinta y lente */
+.mini-diag{position:relative;overflow:hidden}
+.mini-diag:before{content:"";position:absolute;right:0;top:0;width:280px;height:116px;background:url(../img/marca/cinta-fragmento.png) no-repeat right top/contain;transform:scaleX(1);pointer-events:none}
+.mini-diag .w{position:relative;z-index:1}
+.md-cab h2{padding-right:220px}
+
+/* Etiquetas en píldora marina (como en el manual) */
+.meta .cat{display:inline-block;background:var(--azul);color:#fff;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:600;font-family:Manrope,Inter,sans-serif}
+
+/* Acordeón: barra vertical naranja en el servicio abierto */
+.acordeon details{position:relative}
+.acordeon details[open]:before{content:"";position:absolute;left:-22px;top:30px;bottom:30px;width:4px;border-radius:2px;background:var(--nar)}
+
+/* Banda de médicos: subrayado de cinta */
+.med-banda{border-top:0;position:relative}
+.med-banda:before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#001E5A,#2F5FB3 40%,#B3D8F2 60%,#FF7900)}
+
+/* Patrón de marca (módulo infinito) en el newsletter */
+.banda{background-color:#001E5A;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='90' viewBox='0 0 180 90'><path d='M90 45c-22-30-62-30-62 0s40 30 62 0 62-30 62 0-40 30-62 0z' fill='none' stroke='%23B3D8F2' stroke-opacity='.08' stroke-width='9'/></svg>");background-size:180px 90px}
+
+/* Pie: banda marina con esquina naranja en diagonal, como el pie de página del manual */
+footer{position:relative;overflow:hidden}
+footer:after{content:"";position:absolute;right:0;bottom:0;width:180px;height:64px;background:var(--nar);clip-path:polygon(30% 0,100% 0,100% 100%,0 100%)}
+footer .legal{position:relative;z-index:1;padding-right:200px}
+
+/* Avatar en círculo (recorte circular del manual) para la conferencia */
+.conf2 .c-foto{position:relative}
+
+@media (max-width:860px){
+.hero2 .h-cinta{width:210px;opacity:.9}
+.hero2 .h-lente{display:none}
+.ph:after,.navy:before{width:200px;height:104px}
+.md-cab h2{padding-right:0}
+.mini-diag:before{width:150px;height:62px}
+.acordeon details[open]:before{left:-12px}
+.logo img{height:24px}.logo b{font-size:18px}
+footer .legal{padding-right:0;padding-bottom:70px}
+footer:after{width:120px;height:44px}
+}
+.top .cta{white-space:nowrap}
+.top .w{gap:18px}
+.hero2 h1{font-size:clamp(40px,4.6vw,68px);max-width:760px}

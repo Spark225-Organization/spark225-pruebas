@@ -377,8 +377,8 @@ export function PiezaVista({ id, ctx }) {
         ${!enCurso(enc) && html`<input class="control sr-ind" placeholder="Indicaciones para Claude (opcional)" value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
         <div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>
       </section>` : html`<section class="pt-panel sr-vista">
-        <h2 class="pt-h">${versiones.length ? `Versión ${vi + 1} de ${versiones.length}` : 'Versiones'}
-          ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)}>${i + 1}</button>`)}</span>`}
+        <h2 class="pt-h">${versiones.length ? `Versión ${vi + 1}${v?.etiqueta ? ' · propuesta ' + v.etiqueta : ''} de ${versiones.length}` : 'Versiones'}
+          ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)} title=${x.etiqueta ? 'Propuesta ' + x.etiqueta : ''}>${i + 1}${x.etiqueta || ''}</button>`)}</span>`}
           <button class="st-h-acc" onClick=${() => input.current?.click()}>${I('subir')}Subir versión</button></h2>
         <input ref=${input} type="file" multiple hidden accept="image/*,video/*,application/pdf" onChange=${(e) => { subir([...e.target.files]); e.target.value = ''; }} />
         ${subiendo > 0 && html`<p class="st-subiendo"><i></i>Subiendo ${subiendo}…</p>`}

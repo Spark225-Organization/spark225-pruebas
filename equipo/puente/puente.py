@@ -525,13 +525,22 @@ def trabajo_sesion_ia(b, e):
 REGLAS_HTML = """
 FORMATO DE RESPUESTA (obligatorio): responde SOLO con un objeto JSON, sin texto antes ni después:
 {"copy": "texto del post listo para publicar (si ya hay copy, mejóralo sin cambiar el sentido)",
- "laminas": ["<!DOCTYPE html>…", "…"]}
-Cada elemento de "laminas" es un documento HTML completo que se convierte en una imagen de exactamente %(w)d × %(h)d px:
+ "laminas": ["<!DOCTYPE html>…", "…"],
+ "version_b": "<!DOCTYPE html>…"}
+"laminas" es la versión A. "version_b" es una SEGUNDA PROPUESTA del mismo arte (misma idea, mismo texto y misma foto, otra composición:
+otro encuadre de la foto, otra jerarquía o acomodo del título, otro modo claro/oscuro u otro recurso gráfico), para que el equipo elija. %(b)s
+Cada documento HTML se convierte en una imagen de exactamente %(w)d × %(h)d px:
 - body sin márgenes, de %(w)dpx × %(h)dpx, overflow hidden; nada puede salirse del lienzo.
-- Solo HTML y CSS en línea (puedes usar Google Fonts con <link>). Sin JavaScript, sin imágenes externas.
+- Solo HTML y CSS en línea (puedes usar Google Fonts con <link>). Sin JavaScript, sin imágenes externas (sí los archivos locales de la carpeta).
 - %(logo)s
 - %(cuantas)s
 - Texto grande y legible en celular: títulos de 64 px o más, texto de 30 px o más.
+CALIDAD DE DISEÑO (que se vea producido, de agencia, nunca plano):
+- Profundidad por capas: degradados sutiles (radiales o lineales de 2–3 tonos de la paleta), sombras suaves y largas (box-shadow con mucho blur y poca opacidad), elementos que se superponen.
+- Textura fina en todo el lienzo: grano con un SVG feTurbulence en data URI (opacity .06–.12, mix-blend-mode overlay o soft-light) y, si aplica, brillo de lente o luz radial suave.
+- Detalles de acabado: tarjetas o etiquetas flotantes con borde de 1 px translúcido, una línea o trazo de acento, números grandes, íconos simples en SVG en línea, márgenes generosos y retícula clara.
+- Jerarquía tipográfica marcada: título pesado con interletra negativa, una palabra clave en el color de acento, texto secundario más ligero. Máximo 3 tamaños.
+- Sigue el ESTILO VISUAL DE LA MARCA al pie de la letra para que todas las piezas se vean de la misma familia.
 """
 
 
@@ -544,11 +553,16 @@ def trabajo_pieza(b, e):
     if not w:
         w, h = 1080, 1350
     carpeta = tempfile.mkdtemp(prefix='puente-')
-    logo = (m.get('logos') or [{}])[0].get('src')
-    if logo and logo.startswith('data:'):
-        ext = 'svg' if 'svg' in logo[:30] else 'webp' if 'webp' in logo[:30] else 'png'
-        open(os.path.join(carpeta, 'logo.' + ext), 'wb').write(base64.b64decode(logo.split(',', 1)[1]))
-        txt_logo = f'El logo de la marca está en el archivo «logo.{ext}» (misma carpeta): úsalo con <img src="logo.{ext}">, sin deformarlo ni cambiarle el color.'
+    archivos_logo = []
+    for i, lg in enumerate([x for x in (m.get('logos') or []) if (x.get('src') or '').startswith('data:')][:4]):
+        src = lg['src']
+        ext = 'svg' if 'svg' in src[:30] else 'webp' if 'webp' in src[:30] else 'png'
+        nombre = ('logo' if i == 0 else f'logo-{i + 1}') + '.' + ext
+        open(os.path.join(carpeta, nombre), 'wb').write(base64.b64decode(src.split(',', 1)[1]))
+        archivos_logo.append(f'«{nombre}» = {lg.get("nombre") or ("principal" if i == 0 else "variante")}')
+    if archivos_logo:
+        txt_logo = ('Archivos de marca en la misma carpeta (úsalos con <img src="…">, sin deformarlos ni cambiarles el color; elige la versión según el fondo): '
+                    + '; '.join(archivos_logo) + '. Usa solo estos logos: no dibujes ni inventes otro logotipo.')
     elif m.get('libre'):
         txt_logo = 'Pieza sin cliente: no pongas logo ni nombre de marca; diseño limpio y profesional con colores sobrios.'
     else:
@@ -556,7 +570,13 @@ def trabajo_pieza(b, e):
     carrusel = p.get('formato') == 'carrusel'
     cuantas = 'Entre 5 y 8 láminas: portada con gancho, una idea por lámina y cierre con llamada a la acción.' if carrusel else 'Una sola lámina.'
     prompt = (e.get('prompt') or '') + '\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n') if e.get('indicaciones') else '')
-    prompt += REGLAS_HTML % {'w': w, 'h': h, 'logo': txt_logo, 'cuantas': cuantas}
+    fe = m.get('feeling') or {}
+    if fe.get('visual'):
+        prompt += '\nESTILO VISUAL DE LA MARCA (obligatorio, para que todas las piezas se vean iguales): ' + fe['visual']
+        if fe.get('no'):
+            prompt += '\nEVITAR: ' + str(fe['no'])[:600]
+    prompt += REGLAS_HTML % {'w': w, 'h': h, 'logo': txt_logo, 'cuantas': cuantas,
+                             'b': 'En carrusel, "version_b" es solo otra PORTADA (la primera lámina); el resto se reusa.' if carrusel else ''}
     foto = e.get('foto') or p.get('foto')
     ruta_foto, persona, reusada = None, None, False
     rec_previo = b.doc('studio_recursos', p['foto_recurso']) if not e.get('foto') and p.get('foto') and p.get('foto_recurso') else None
@@ -603,6 +623,23 @@ def trabajo_pieza(b, e):
                                       'archivo': {'ruta': ruta, 'mime': 'image/png', 'tam': len(datos), 'nombre': f'lamina-{i}.png'},
                                       'miniatura': data_url(mini), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
         ids.append(rid)
+    # 22 dic · Segunda propuesta del mismo arte (versión B), para que el equipo elija.
+    ids_b = []
+    html_b = r.get('version_b') if isinstance(r.get('version_b'), str) and '<' in r.get('version_b') else None
+    if html_b:
+        try:
+            paso(b, e, 'Convirtiendo la versión B en imagen…')
+            png = png_de_html(html_b, w, h, carpeta, 'version-b')
+            rid = uid('rc')
+            ruta = f"{m['id']}/{rid}-claude-b.png"
+            datos = open(png, 'rb').read()
+            b.subir(ruta, datos, 'image/png')
+            b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'{base_nombre} · versión B', 'tipo': 'imagen', 'herramienta': 'Claude', 'nota': p.get('tema') or '',
+                                          'archivo': {'ruta': ruta, 'mime': 'image/png', 'tam': len(datos), 'nombre': 'version-b.png'},
+                                          'miniatura': data_url(jpg(png, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+            ids_b = [rid] + (ids[1:len(laminas)] if carrusel else [])
+        except Exception as x:
+            log('No salió la versión B:', x)
     paso(b, e, 'Guardando en la Biblioteca…')
     rid_foto = p.get('foto_recurso') if reusada else None
     if ruta_foto and not reusada:  # la foto sola también queda en la Biblioteca, marcada como hecha con IA
@@ -630,17 +667,21 @@ def trabajo_pieza(b, e):
     # Se relee la pieza justo antes de guardar, por si alguien la editó mientras Claude trabajaba.
     p = b.doc('studio_piezas', e['pieza']) or p
     versiones = p.get('versiones') or []
-    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude'})
+    n_ant = len(versiones)
+    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'A' if ids_b else ''})
+    if ids_b:
+        versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids_b, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'B'})
     p['versiones'] = versiones
     if r.get('copy') and not (p.get('copy') or '').strip():
         p['copy'] = r['copy']
-    nota = 'Claude hizo la versión %d' % len(versiones) + (f' con foto de {herr_foto}' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
+    nota = (f'Claude hizo dos propuestas (versiones {n_ant + 1} y {n_ant + 2}: A y B)' if ids_b else 'Claude hizo la versión %d' % len(versiones)) + (f' con foto de {herr_foto}' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
     if ruta_foto:
         p['ia'] = True  # al publicar, marcar el post como contenido hecho con IA
         p['foto'] = {k: v for k, v in dict(foto, motor=info_foto['motor'], chat=info_foto.get('chat') or foto.get('chat')).items() if k not in ('ajuste', 'nueva')}
         p['foto_recurso'] = rid_foto
-        versiones[-1]['foto'] = {'motor': info_foto['motor'], 'ajuste': foto.get('ajuste') or '', 'reusada': reusada, 'recurso': rid_foto}
+        for v in versiones[n_ant:]:
+            v['foto'] = {'motor': info_foto['motor'], 'ajuste': foto.get('ajuste') or '', 'reusada': reusada, 'recurso': rid_foto}
         if persona:
             p['personas'] = [persona['id']]
             p['comentarios'].append({'quien': e.get('por'), 'cuando': ahora(), 'sistema': True, 'texto': f"La foto muestra a {persona.get('nombre')} generado con IA: "
@@ -651,7 +692,7 @@ def trabajo_pieza(b, e):
     ruta = '#/studio/pieza/' + p['id']
     if p['estado'] == 'revision':
         b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
-    b.avisar(e.get('por'), f"Claude terminó la versión {len(versiones)} de «{p.get('tema') or 'pieza'}».", ruta)
+    b.avisar(e.get('por'), f"Claude terminó {'dos propuestas (A y B)' if ids_b else 'la versión ' + str(len(versiones))} de «{p.get('tema') or 'pieza'}».", ruta)
     return f'{len(ids)} archivo(s)'
 
 
@@ -837,7 +878,10 @@ def subir_video(b, e, m, p, ruta_mp4, carpeta):
 def cerrar_pieza(b, e, m, ids, nota, copy=None):
     p = b.doc('studio_piezas', e['pieza'])
     versiones = p.get('versiones') or []
-    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude'})
+    n_ant = len(versiones)
+    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'A' if ids_b else ''})
+    if ids_b:
+        versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids_b, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'B'})
     p['versiones'] = versiones
     if copy and not (p.get('copy') or '').strip():
         p['copy'] = copy
@@ -848,7 +892,7 @@ def cerrar_pieza(b, e, m, ids, nota, copy=None):
     ruta = '#/studio/pieza/' + p['id']
     if p['estado'] == 'revision':
         b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
-    b.avisar(e.get('por'), f"Claude terminó la versión {len(versiones)} de «{p.get('tema') or 'pieza'}».", ruta)
+    b.avisar(e.get('por'), f"Claude terminó {'dos propuestas (A y B)' if ids_b else 'la versión ' + str(len(versiones))} de «{p.get('tema') or 'pieza'}».", ruta)
 
 
 def trabajo_video(b, e):

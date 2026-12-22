@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 550">
+<title>Charly Gómez · símbolo CG</title>
+<defs>
+<linearGradient id="az" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C4489"/><stop offset=".45" stop-color="#0B275E"/><stop offset="1" stop-color="#021339"/></linearGradient>
+<linearGradient id="az2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#021339"/><stop offset=".5" stop-color="#13377A"/><stop offset="1" stop-color="#071D50"/></linearGradient>
+<linearGradient id="cl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3F0FB"/><stop offset=".55" stop-color="#B3D8F2"/><stop offset="1" stop-color="#7FA9D8"/></linearGradient>
+<linearGradient id="na" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#E0650A"/><stop offset=".45" stop-color="#FF8A1F"/><stop offset=".8" stop-color="#FFB050"/><stop offset="1" stop-color="#F59A3A"/></linearGradient>
+<linearGradient id="na2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A2A"/><stop offset=".6" stop-color="#F07418"/><stop offset="1" stop-color="#D45C08"/></linearGradient>
+<linearGradient id="som" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B04A05" stop-opacity=".95"/><stop offset="1" stop-color="#B84E06" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#az)" d="M310 458C220 492 50 440 22 278C22 150 120 42 250 42C360 42 440 95 500 170C560 250 610 340 680 380C740 410 800 400 840 330L830 470C780 495 690 495 630 470C560 440 520 380 470 300C440 250 420 225 400 200C360 160 300 145 250 146C180 146 135 210 135 275C135 340 175 392 245 395L310 458Z"/>
+<path fill="url(#az2)" d="M470 300C520 380 560 440 630 470C690 495 780 495 830 470L840 330C800 400 740 410 680 380C610 340 560 250 500 170Z" opacity=".9"/>
+<path fill="url(#cl)" d="M238 147C160 158 66 230 52 335C84 385 165 402 242 397C175 390 135 340 135 275C135 210 182 151 238 147Z"/>
+<path fill="url(#na)" d="M128 456C170 446 222 418 260 385C330 320 400 240 470 170C540 100 620 45 720 42C820 40 905 92 938 215L906 212C880 170 830 140 770 138C700 138 640 175 560 250C480 330 410 410 340 462C290 492 205 490 128 456Z"/>
+<path fill="url(#som)" d="M690 150C770 100 880 118 932 213L906 212C880 170 830 140 770 138C735 138 710 144 690 152Z"/>
+<path fill="url(#na2)" d="M705 237L940 237L940 300C935 400 870 482 770 492C735 497 712 494 690 488C735 474 760 450 795 410C825 375 835 345 836 308L705 308Z"/>
+</svg>

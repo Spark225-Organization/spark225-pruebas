@@ -20,7 +20,7 @@ export const MENU_STUDIO = [
 export const enStudio = (ruta) => ruta === '/studio' || ruta.startsWith('/studio/');
 // 22 dic · 4 áreas: Crear · Plan · Revisar · Clientes (las rutas viejas caen en su área nueva).
 // 22 dic (2.º rediseño): 3 opciones. Todo el trabajo del cliente vive en Inicio; Investigación y Conexiones van en Ajustes.
-const SECCION = { inicio: 'inicio', crear: 'inicio', plan: 'inicio', 'plan-semana': 'inicio', calendario: 'inicio', redes: 'inicio', video: 'inicio', seo: 'inicio', pieza: 'inicio', aprobar: 'inicio', revisar: 'inicio', marca: 'clientes', marcas: 'clientes', estudio: 'investigacion' };
+const SECCION = { inicio: 'inicio', crear: 'inicio', 'crear-avanzado': 'inicio', plan: 'inicio', 'plan-semana': 'inicio', calendario: 'inicio', redes: 'inicio', video: 'inicio', seo: 'inicio', pieza: 'inicio', aprobar: 'inicio', revisar: 'inicio', marca: 'clientes', marcas: 'clientes', estudio: 'investigacion' };
 const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return SECCION[s] || s; };
 
 // Selector de espacio: Portal | Studio. Va arriba del menú (escritorio) y arriba de cada pantalla de Studio (celular).

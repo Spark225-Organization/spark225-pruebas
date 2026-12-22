@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.8'
+VERSION = '2.9'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -970,7 +970,8 @@ def trabajo_parrilla(b, e):
     mezcla = {k: int(v) for k, v in (e.get('mezcla') or {}).items() if str(v).isdigit() and int(v) > 0}
     total = sum(mezcla.values()) or e.get('cuantas', 8)
     ya = [f"{p.get('fecha')} {p.get('red')}: {p.get('tema')}" for p in b.docs('studio_piezas') if p.get('marca') == m['id'] and desde <= (p.get('fecha') or '') <= hasta]
-    prompt = (e.get('prompt') or kit_texto(m)) + f"""
+    evid = evidencia_salud(m, e.get('indicaciones') or '')
+    prompt = (e.get('prompt') or kit_texto(m)) + evid + f"""
 
 TAREA: propone el contenido de esta marca del {desde} al {hasta}: {total} piezas repartidas en ese periodo
 (días hábiles, sin amontonar dos en el mismo día de la misma red).
@@ -979,7 +980,7 @@ TAREA: propone el contenido de esta marca del {desde} al {hasta}: {total} piezas
 {('YA PLANEADO (no repetir temas ni días): ' + ' | '.join(ya[:40])) if ya else ''}
 {('INDICACIONES, CAMPAÑAS Y FECHAS: ' + e['indicaciones']) if e.get('indicaciones') else ''}
 {('EVITAR: ' + e['evitar']) if e.get('evitar') else ''}
-Formatos válidos: post45 (post 4:5), post11 (post 1:1), carrusel, story, horizontal, infografia, texto, reel (video 9:16), video45, video11, video169, blog, meta (anuncio Meta), google (anuncio de búsqueda), landing.
+Formatos válidos: post45 (post 4:5), post11 (post 1:1), carrusel, story, horizontal, infografia, texto, reel (video 9:16), video45, video11, video169, blog, meta (anuncio Meta), google (anuncio de búsqueda), landing, banner_li (portada LinkedIn), portada_fb (portada Facebook), banner_yt (banner YouTube), perfil (foto de perfil).
 Responde SOLO con JSON, sin texto antes ni después:
 {{"piezas": [{{"fecha": "AAAA-MM-DD", "hora": "HH:MM", "red": "LinkedIn", "formato": "carrusel", "laminas": 6, "tema": "…", "brief": "ángulo y datos clave", "copy": "texto del post"}}]}}
 ("laminas" solo en carrusel, entre 4 y 10.)
@@ -999,16 +1000,21 @@ Responde SOLO con JSON, sin texto antes ni después:
              'versiones': [], 'comentarios': [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'La propuso Claude', 'sistema': True}],
              'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por'), 'de_plan': e['id']}
         # «Que también los diseñe»: solo imágenes (los videos y blogs se piden desde su pieza)
-        if e.get('disenar') and fmt in ('post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'):
+        if e.get('disenar') and fmt in VISUALES:
             p['estado'] = 'produccion'
+            # Médicos y clínicas: sale la foto real del médico (persona con fotos y autorización), si la hay.
+            per = next((x for x in (m.get('personas') or []) if (x.get('autorizacion') or {}).get('si') and x.get('fotos')), None)
+            foto = {'persona': per['id'], 'escena': ''} if per and es_salud(m) and 'geminiimg' not in APAGADAS and fmt not in ('banner_li', 'portada_fb', 'banner_yt') else None
+            if foto:
+                p['foto'] = foto
             b.guardar('studio_piezas', p)
-            b.guardar('studio_encargos', {'id': uid('en'), 'tipo': 'pieza', 'pieza': p['id'], 'marca': m['id'], 'prompt': prompt_pieza(p, m),
-                                          'indicaciones': '', 'estado': 'pendiente', 'por': e.get('por'), 'creado': ahora()})
+            b.guardar('studio_encargos', {'id': uid('en'), 'tipo': 'pieza', 'pieza': p['id'], 'marca': m['id'], 'prompt': prompt_pieza(p, m) + evid,
+                                          'indicaciones': '', 'estado': 'pendiente', 'por': e.get('por'), 'creado': ahora(), **({'foto': foto} if foto else {})})
             disenar += 1
         else:
             b.guardar('studio_piezas', p)
         n += 1
-    b.avisar(e.get('por'), f"Claude planeó {n} piezas para {m['nombre']}" + (f' y está diseñando {disenar}' if disenar else '') + '.', '#/studio/plan')
+    b.avisar(e.get('por'), f"Claude planeó {n} piezas para {m['nombre']}" + (f' y está diseñando {disenar}' if disenar else '') + '.', '#/studio/inicio/' + m['id'])
     return f'{n} piezas' + (f', {disenar} a diseñar' if disenar else '')
 
 
@@ -1316,6 +1322,47 @@ def pubmed(consultas, maximo=24):
     return arts
 
 
+# 22 dic · Studio enfocado en salud: médicos y clínicas llevan estas reglas en todo lo que se genera.
+def es_salud(m):
+    return (m.get('tipo') in ('medico', 'clinica')) or bool(m.get('medico'))
+
+
+def reglas_salud(m):
+    l = []
+    t = m.get('tipo')
+    if t in ('medico', 'clinica'):
+        quien = 'MÉDICO' if t == 'medico' else 'CLÍNICA'
+        l.append(f"TIPO DE CLIENTE: {quien}" + (f" · {m['especialidad']}" if m.get('especialidad') else '') + (f" · {m['ciudad']}" if m.get('ciudad') else ''))
+        l.append('PÚBLICO POR DEFECTO: pacientes y familiares de la zona; lenguaje claro, cálido y sin tecnicismos (si usas uno, explícalo).')
+        l.append('LLAMADA A LA ACCIÓN POR DEFECTO: «Agenda tu cita»' + (f" → {m['citas']}" if m.get('citas') else ' (por mensaje directo)') + '.')
+        l.append('REGLAS COFEPRIS (obligatorias): no prometas curación ni resultados garantizados; nada de antes y después ni testimonios de pacientes; '
+                 'sin datos ni fotos de pacientes; no recomiendes medicamentos por nombre ni dosis; no invites a automedicarse; '
+                 'cierra lo clínico con «Consulta a tu médico»; sin superlativos («el mejor», «el único»). '
+                 + (f"Incluye el aviso de publicidad COFEPRIS {m['cofepris']} en el copy. " if m.get('cofepris') else '')
+                 + 'Si un dato no está en la evidencia que se te da, no lo pongas o márcalo [DATO].')
+    elif t == 'farma':
+        l.append('TIPO DE CLIENTE: FARMACÉUTICA · contenido para profesionales de la salud; sin promoción de medicamentos de prescripción al público (COFEPRIS); datos con fuente.')
+    return l
+
+
+def evidencia_salud(m, tema=''):
+    """Busca en PubMed (directo, PMID reales) artículos recientes de la especialidad y el tema, para que Claude no invente datos."""
+    if not es_salud(m) or 'pubmed' in APAGADAS:
+        return ''
+    try:
+        q = json_de(preguntar_claude('Devuelve SOLO JSON {"consultas": ["...", "..."]} con 2 consultas de PubMed en inglés (palabras clave, sin comillas) '
+                                     f'para encontrar evidencia reciente útil para contenido de pacientes de {m.get("especialidad") or "medicina general"}'
+                                     + (f' sobre: {tema}' if tema else '') + '.', 3)).get('consultas') or []
+        arts = pubmed(q, 8)
+    except Exception as ex:
+        log('PubMed no respondió', ex)
+        return ''
+    if not arts:
+        return ''
+    return '\nEVIDENCIA (PubMed, úsala para los datos y cita el PMID en el brief; no inventes otros datos):\n' + '\n'.join(
+        f"- PMID {a['pmid']} · {a['titulo']} ({a['revista']}, {a['año']}): {a['resumen'][:500]}" for a in arts)
+
+
 def kit_texto(m):
     l = [f"MARCA: {m.get('nombre')}"]
     if m.get('tono'):
@@ -1328,6 +1375,7 @@ def kit_texto(m):
         l.append('REGLAS: ' + m['reglas'])
     if m.get('medico'):
         l.append('CONTENIDO MÉDICO: cumplir COFEPRIS; nada se publica sin el visto bueno del médico.')
+    l += reglas_salud(m)
     f, p = m.get('feeling') or {}, m.get('plan') or {}  # ficha del cliente (bloque B), igual que kitFicha en studio-ficha.js
     for k, t in (('personalidad', 'PERSONALIDAD'), ('arquetipo', 'ARQUETIPO'), ('emociones', 'CÓMO DEBE SENTIRSE LA GENTE'), ('si', 'PALABRAS QUE SÍ'),
                  ('no', 'PALABRAS QUE NO'), ('visual', 'ESTILO VISUAL'), ('diferenciador', 'DIFERENCIADOR')):
@@ -1610,6 +1658,14 @@ Entre 3 y 5 pilares que sumen 100."""
     m = b.doc('studio_marcas', e['marca']) or m
     datos = {k: r.get(k) for k in ('tono', 'publicos', 'reglas', 'feeling', 'plan')}
     m['propuestaFicha'] = {'cuando': ahora(), 'resumen': r.get('resumen'), 'fuentes': r.get('fuentes') or [], 'datos': datos}
+    if e.get('aplicar'):  # alta rápida: se aplica sola en lo que esté vacío (la persona puede editarlo en la ficha)
+        for k in ('tono', 'publicos', 'reglas'):
+            if datos.get(k) and not m.get(k):
+                m[k] = datos[k]
+        for k in ('feeling', 'plan'):
+            if isinstance(datos.get(k), dict):
+                m[k] = {**datos[k], **{x: y for x, y in (m.get(k) or {}).items() if y}}
+        m['propuestaFicha']['aplicada'] = True
     inv = m.get('investigacion') or {}
     if sitio and not inv.get('dominio'):
         inv['dominio'] = sitio
@@ -1618,7 +1674,7 @@ Entre 3 y 5 pilares que sumen 100."""
     m['investigacion'] = inv
     m['actualizado'] = ahora()
     b.guardar('studio_marcas', m)
-    b.avisar(e.get('por'), f"Claude propuso la ficha de {m['nombre']}: revísala.", '#/studio/marca/' + m['id'] + '/feeling')
+    b.avisar(e.get('por'), f"Claude llenó la ficha de {m['nombre']}." if e.get('aplicar') else f"Claude propuso la ficha de {m['nombre']}: revísala.", '#/studio/inicio/' + m['id'] if e.get('aplicar') else '#/studio/marca/' + m['id'] + '/feeling')
     return 'ficha lista'
 
 
@@ -2034,7 +2090,7 @@ def latido(b, estado='activo'):
 
 
 # 2.0 · Studio muestra en qué paso va cada encargo (tarjeta de progreso).
-PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las láminas con la marca…', 'copy': 'Claude escribe el copy…', 'parrilla': 'Claude arma la parrilla del mes…',
+PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las láminas con la marca…', 'copy': 'Claude escribe el copy…', 'parrilla': 'Claude piensa los temas y escribe…',
                 'ideas': 'Claude piensa ideas con la ficha del cliente…', 'seo': 'Claude investiga en Semrush y escribe…', 'seo_plan': 'Claude busca palabras en Semrush…',
                 'video_editar': 'Claude revisa y edita el video…', 'video_animar': 'Claude anima con la marca…', 'guion': 'Claude escribe el guion…',
                 'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…',

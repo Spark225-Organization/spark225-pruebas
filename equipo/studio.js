@@ -22,7 +22,7 @@ import { Crear } from './studio-crear2.js?v=202612111700';
 import { Plan } from './studio-plan.js?v=202612111700';
 import { Revisar } from './studio-revisar.js?v=202612111700';
 import { TodoCliente } from './studio-cliente.js?v=202612111700';
-import { InicioCliente, InicioGeneral, CalendarioVista } from './studio-inicio2.js?v=202612111700';
+import { InicioCliente, InicioGeneral, CalendarioVista, CrearRapido } from './studio-inicio2.js?v=202612111700';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
@@ -166,7 +166,9 @@ function VistaStudio({ ruta, ctx }) {
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
   if (sec === 'conexiones') return html`<${Conexiones} ctx=${ctx} />`;
   // 22 dic · rediseño en 4 áreas. Las rutas viejas (redes, video, seo, aprobar, …/crear) caen en Crear, Plan o Revisar.
-  if (sec === 'crear') return html`<${Crear} key=${'cr' + id + (partes[4] || '')} marcaId=${id} semilla=${partes[4]} ctx=${ctx} />`;
+  // 22 dic · Crear es una pantalla («¿de qué quieres hablar?»); el paso a paso completo queda en «Más opciones».
+  if (sec === 'crear' && !partes[4]) return html`<${CrearRapido} key=${'cq' + id} marcaId=${id} ctx=${ctx} />`;
+  if (sec === 'crear' || sec === 'crear-avanzado') return html`<${Crear} key=${'cr' + id + (partes[4] || '')} marcaId=${id} semilla=${partes[4]} ctx=${ctx} />`;
   if (['redes', 'video', 'seo'].includes(sec) && id && partes[4] === 'crear') return html`<${Crear} key=${'cr' + id + (partes[5] || '')} marcaId=${id} semilla=${partes[5]} ctx=${ctx} />`;
   // 22 dic (2.º rediseño): el calendario es solo para ver; el tablero con arrastre (Plan) queda en #/studio/plan-semana.
   if (sec === 'plan-semana') return html`<${Plan} key=${'pl' + id} marcaId=${id} ctx=${ctx} />`;

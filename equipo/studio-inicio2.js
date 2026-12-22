@@ -4,8 +4,9 @@
 // Sin datos reales aquí: todo sale de la base (studio_marcas, studio_piezas, studio_encargos, studio_recursos).
 import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I } from './ui.js?v=202612111700';
-import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio } from './store.js?v=202612111700';
-import { Cabecera, Logo, marcasDe } from './studio.js?v=202612111700';
+import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio, nube } from './store.js?v=202612111700';
+import { subirArchivoStudio } from './nube.js?v=202612111700';
+import { Cabecera, Logo, marcasDe, miniaturaDe } from './studio.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
 import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, mediosDe } from './studio-redes.js?v=202612111700';
 import { fechaCorta } from './studio-crear2.js?v=202612111700';
@@ -67,33 +68,62 @@ async function logoChico(f) {
   });
   URL.revokeObjectURL(u); return src;
 }
+export const TIPOS_CLIENTE = [['medico', 'Médico', 'persona'], ['clinica', 'Clínica u hospital', 'salud'], ['farma', 'Farmacéutica', 'documento'], ['otro', 'Otro', 'clientes']];
 export function NuevoCliente({ ctx, cerrar }) {
-  const { yo, toast } = ctx;
-  const [d, setD] = useState({ nombre: '', redes: ['LinkedIn', 'Instagram'], tono: '', publico: '', logo: null, medico: false });
-  const inLogo = useRef(null);
+  const { db, yo, toast } = ctx;
+  const [d, setD] = useState({ tipo: 'medico', nombre: '', especialidad: '', ciudad: '', redes: ['Instagram', 'Facebook'], citas: '', sitio: '', logo: null, fotos: [], autorizo: false, cofepris: '' });
+  const [creando, setCreando] = useState(false);
+  const inLogo = useRef(null); const inFotos = useRef(null);
   const cd = (c) => setD((x) => ({ ...x, ...c }));
-  const crear = () => {
-    if (!d.nombre.trim()) return toast('Escribe el nombre del cliente');
-    const m = guardarMarca({ nombre: d.nombre.trim(), cliente: null, logos: d.logo ? [{ id: nuevoIdStudio('lg'), nombre: 'Logo', src: d.logo }] : [], colores: [], tipos: {},
-      perfiles: d.redes.map((red) => ({ red, url: '' })), tono: d.tono.trim(), publicos: d.publico.trim(), medico: d.medico }, yo);
+  const salud = d.tipo === 'medico' || d.tipo === 'clinica';
+  const crear = async () => {
+    if (!d.nombre.trim()) return toast(d.tipo === 'medico' ? 'Escribe el nombre del médico' : 'Escribe el nombre');
+    if (d.fotos.length && !d.autorizo) return toast('Marca que tienes su autorización para usar sus fotos');
+    setCreando(true);
+    const id = nuevoIdStudio('mk');
+    // Fotos del médico: se suben al Storage privado y quedan como su «persona» (para que salga en las fotos con IA).
+    let personas = [];
+    if (d.fotos.length && nube.activa) {
+      const pid = nuevoIdStudio('pe'); const fotos = [];
+      for (const f of d.fotos) {
+        try { const ruta = `${id}/personas/${pid}/${nuevoIdStudio('f')}.${(f.name.split('.').pop() || 'jpg').toLowerCase()}`; await subirArchivoStudio(ruta, f); fotos.push({ ruta, mime: f.type, miniatura: await miniaturaDe(f) }); }
+        catch { toast(`No se pudo subir «${f.name}»`); }
+      }
+      if (fotos.length) personas = [{ id: pid, nombre: d.tipo === 'medico' ? d.nombre.trim() : 'Médico', rol: d.especialidad.trim(), medico: true, fotos, autorizacion: { si: true, fecha: new Date().toISOString(), por: yo } }];
+    }
+    const m = guardarMarca({ id, nombre: d.nombre.trim(), tipo: d.tipo, especialidad: d.especialidad.trim(), ciudad: d.ciudad.trim(), citas: d.citas.trim(), cofepris: d.cofepris.trim(),
+      medico: salud, cliente: null, logos: d.logo ? [{ id: nuevoIdStudio('lg'), nombre: 'Logo', src: d.logo }] : [], colores: [], tipos: {},
+      perfiles: d.redes.map((red) => ({ red, url: '' })), personas, investigacion: d.sitio.trim() ? { dominio: d.sitio.trim() } : {} }, yo);
+    // Claude llena tono, público, pilares y reglas solo (se puede editar en la ficha).
+    guardarStudio('studio_encargos', { tipo: 'ficha', marca: m.id, sitio: d.sitio.trim(), indicaciones: salud ? 'Cliente de salud: aplica las reglas COFEPRIS y piensa en pacientes de la zona.' : '', aplicar: true, estado: 'pendiente' }, yo);
     guardarPrefs(yo, { studioMarca: m.id });
-    toast('Cliente creado. En su ficha, «Llenar con Claude» completa lo demás');
-    cerrar(); location.hash = '#/studio/inicio/' + m.id;
+    toast(puenteActivo(db) ? 'Cliente creado. Claude está llenando su perfil (1–2 min)' : 'Cliente creado. Claude llena su perfil cuando el puente esté prendido');
+    setCreando(false); cerrar(); location.hash = '#/studio/inicio/' + m.id;
   };
   return html`<div class="st-velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}>
     <div class="pt-panel pq nc" role="dialog" aria-label="Nuevo cliente">
       <div class="pq-cab"><b>${I('mas')}Nuevo cliente</b><button class="gv-x oscuro" aria-label="Cerrar" onClick=${cerrar}>${I('x')}</button></div>
-      <label class="nc-campo"><span><em>1</em>¿Cómo se llama?</span><input class="control" autoFocus placeholder="Nombre del cliente o de la marca" value=${d.nombre} onInput=${(e) => cd({ nombre: e.target.value })} /></label>
-      <div class="nc-campo"><span><em>2</em>¿En qué redes publica?</span><div class="cz-chips">${REDES.map((r) => html`<button type="button" class=${'cz-chip' + (d.redes.includes(r) ? ' on' : '')} onClick=${() => cd({ redes: d.redes.includes(r) ? d.redes.filter((x) => x !== r) : [...d.redes, r] })}>${r}</button>`)}</div></div>
-      <label class="nc-campo"><span><em>3</em>¿Cómo habla y a quién le habla?</span>
-        <input class="control" placeholder="Tono: cercano y experto, formal, divertido…" value=${d.tono} onInput=${(e) => cd({ tono: e.target.value })} />
-        <input class="control" placeholder="Público: gerentes de marca, pacientes, médicos…" value=${d.publico} onInput=${(e) => cd({ publico: e.target.value })} /></label>
-      <div class="nc-campo"><span><em>4</em>Logo <small>(opcional)</small></span>
-        <div class="nc-logo">${d.logo ? html`<img src=${d.logo} alt="Logo" />` : null}
-          <button type="button" class="btn" onClick=${() => inLogo.current?.click()}>${I('subir')}${d.logo ? 'Cambiar logo' : 'Subir logo'}</button>
-          <label class="st-check"><input type="checkbox" checked=${d.medico} onChange=${(e) => cd({ medico: e.target.checked })} /><span>Es contenido médico (lo aprueba el médico)</span></label></div>
-        <input ref=${inLogo} type="file" accept="image/*" hidden onChange=${async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) cd({ logo: await logoChico(f) }); }} /></div>
-      <div class="pq-pie"><button class="btn" onClick=${cerrar}>Cancelar</button><button class="btn prim" onClick=${crear}>Crear cliente</button></div>
+      <div class="nc-tipos">${TIPOS_CLIENTE.map(([id, t, ico]) => html`<button key=${id} type="button" class=${'au-op' + (d.tipo === id ? ' on' : '')} onClick=${() => cd({ tipo: id })}>${I(ico)}<b>${t}</b></button>`)}</div>
+      <div class="nc-dos">
+        <label class="nc-campo"><span>${d.tipo === 'medico' ? 'Nombre del médico' : 'Nombre'}</span><input class="control" autoFocus placeholder=${d.tipo === 'medico' ? 'Dra. / Dr. …' : 'Nombre de la clínica o marca'} value=${d.nombre} onInput=${(e) => cd({ nombre: e.target.value })} /></label>
+        ${salud && html`<label class="nc-campo"><span>Especialidad</span><input class="control" placeholder="Ginecología, cirugía plástica, pediatría…" value=${d.especialidad} onInput=${(e) => cd({ especialidad: e.target.value })} /></label>`}
+        ${salud && html`<label class="nc-campo"><span>Ciudad</span><input class="control" placeholder="La Paz, Cancún…" value=${d.ciudad} onInput=${(e) => cd({ ciudad: e.target.value })} /></label>`}
+        ${salud && html`<label class="nc-campo"><span>WhatsApp o liga para agendar</span><input class="control" placeholder="wa.me/52… o liga de citas" value=${d.citas} onInput=${(e) => cd({ citas: e.target.value })} /></label>`}
+        <label class="nc-campo"><span>Sitio o perfil <small>(opcional: de ahí Claude saca su información)</small></span><input class="control" placeholder="sitio.com o instagram.com/…" value=${d.sitio} onInput=${(e) => cd({ sitio: e.target.value })} /></label>
+        ${salud && html`<label class="nc-campo"><span>Aviso COFEPRIS <small>(opcional)</small></span><input class="control" placeholder="Número de aviso de publicidad" value=${d.cofepris} onInput=${(e) => cd({ cofepris: e.target.value })} /></label>`}
+      </div>
+      <div class="nc-campo"><span>Redes</span><div class="cz-chips">${REDES.map((r) => html`<button key=${r} type="button" class=${'cz-chip' + (d.redes.includes(r) ? ' on' : '')} onClick=${() => cd({ redes: d.redes.includes(r) ? d.redes.filter((x) => x !== r) : [...d.redes, r] })}>${r}</button>`)}</div></div>
+      <div class="nc-media">
+        <div class="nc-campo"><span>Logo</span><div class="nc-logo">${d.logo ? html`<img src=${d.logo} alt="Logo" />` : null}
+          <button type="button" class="btn" onClick=${() => inLogo.current?.click()}>${I('subir')}${d.logo ? 'Cambiar' : 'Subir logo'}</button></div>
+          <input ref=${inLogo} type="file" accept="image/*" hidden onChange=${async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) cd({ logo: await logoChico(f) }); }} /></div>
+        ${salud && html`<div class="nc-campo"><span>Fotos del médico <small>(4 a 10, para que salga en las imágenes)</small></span>
+          <div class="nc-logo"><button type="button" class="btn" onClick=${() => inFotos.current?.click()}>${I('persona')}${d.fotos.length ? `${d.fotos.length} foto${d.fotos.length > 1 ? 's' : ''} · cambiar` : 'Subir fotos'}</button></div>
+          <input ref=${inFotos} type="file" accept="image/*" multiple hidden onChange=${(e) => { cd({ fotos: [...e.target.files].filter((f) => f.type.startsWith('image/')).slice(0, 10) }); e.target.value = ''; }} />
+          ${d.fotos.length > 0 && html`<label class="st-check"><input type="checkbox" checked=${d.autorizo} onChange=${(e) => cd({ autorizo: e.target.checked })} /><span>Tengo su autorización por escrito para usar su imagen</span></label>`}</div>`}
+      </div>
+      <p class="au-resumen">${I('chat')}<span>${salud ? 'Claude llena su perfil (tono, público, temas y reglas COFEPRIS) y todo lo que haga lleva «Agenda tu cita», datos con fuente y el visto bueno del médico antes de subir.' : 'Claude llena su perfil (tono, público y temas) con lo que encuentre.'}</span></p>
+      <div class="pq-pie"><button class="btn" onClick=${cerrar}>Cancelar</button><button class="btn prim" disabled=${creando} onClick=${crear}>${creando ? 'Subiendo fotos…' : 'Crear cliente'}</button></div>
     </div></div>`;
 }
 
@@ -116,7 +146,7 @@ export function Automatico({ ctx, m: m0, cerrar }) {
   const [mid, setMid] = useState(m0?.id || null);
   const m = marcas.find((x) => x.id === mid);
   const propias = m ? [...new Set((m.perfiles || []).map((p) => p.red).filter((r) => r && !['Sitio web', 'WhatsApp'].includes(r)))] : [];
-  const [d, setD] = useState({ periodo: 'semana', ritmo: 'normal', mezcla: mezclaDe('normal', 7), ajustar: false, redes: null, temas: '', disenar: true });
+  const [d, setD] = useState({ periodo: 'semana', ritmo: 'claude', mezcla: {}, ajustar: false, redes: null, temas: '', disenar: true, mas: false });
   const cd = (c) => setD((x) => ({ ...x, ...c }));
   const redes = d.redes || (propias.length ? propias : ['LinkedIn', 'Instagram']);
   const dias = PERIODOS.find((p) => p[0] === d.periodo)[2];
@@ -141,6 +171,8 @@ export function Automatico({ ctx, m: m0, cerrar }) {
       <div class="cz-marcas">${marcas.map((x) => html`<button key=${x.id} type="button" class=${'cz-marca' + (x.id === mid ? ' on' : '')} onClick=${() => { setMid(x.id); cd({ redes: null }); }}><${Logo} m=${x} /><span>${x.nombre}</span></button>`)}</div>
       <p class="au-etq">¿Para cuánto tiempo?</p>
       <div class="au-ops">${PERIODOS.map(([id, t, n]) => html`<button key=${id} type="button" class=${'au-op' + (d.periodo === id ? ' on' : '')} onClick=${() => pon({ periodo: id })}><b>${t}</b><small>${fechaCorta(mas(hoyIso(), 1))} → ${fechaCorta(mas(hoyIso(), n))}</small></button>`)}</div>
+      <button type="button" class="au-ajustar" onClick=${() => cd({ mas: !d.mas })}>${I(d.mas ? 'menos' : 'ajustes')}${d.mas ? 'Menos opciones' : 'Más opciones: cuánto, qué formatos, redes y temas'}</button>
+      ${d.mas && html`<div class="au-mas">
       <p class="au-etq">¿Cuánto contenido?</p>
       <div class="au-ops cuatro">${Object.entries(RITMOS).map(([id, r]) => html`<button key=${id} type="button" class=${'au-op' + (d.ritmo === id && !d.ajustar ? ' on' : '')} onClick=${() => pon({ ritmo: id, ajustar: false })}><b>${r.t}</b><small>${r.d}</small></button>`)}</div>
       <button type="button" class="au-ajustar" onClick=${() => cd({ ajustar: !d.ajustar })}>${I(d.ajustar ? 'menos' : 'ajustes')}${d.ajustar ? 'Volver a ligero, normal o intenso' : 'Ajustar cuántas de cada tipo'}</button>
@@ -152,9 +184,53 @@ export function Automatico({ ctx, m: m0, cerrar }) {
       <p class="au-etq">¿Algo en particular? <small>(opcional)</small></p>
       <textarea class="control" rows="2" placeholder="Fechas, lanzamientos, temas que sí o que no…" value=${d.temas} onInput=${(e) => cd({ temas: e.target.value })}></textarea>
       <label class="st-check"><input type="checkbox" checked=${d.disenar} onChange=${(e) => cd({ disenar: e.target.checked })} /><span>Que también diseñe los visuales (2 opciones de cada uno)</span></label>
+      </div>`}
       <p class="au-resumen">${I('chat')}<span>${m ? html`Para <b>${m.nombre}</b>, ` : 'Elige el cliente. '}Claude va a hacer <b>${decide ? 'unas ' : ''}${total} pieza${total === 1 ? '' : 's'}</b>${lista ? ` (${lista})` : ''} del <b>${fechaCorta(desde)}</b> al <b>${fechaCorta(hasta)}</b> en ${redes.join(' y ') || '—'}: temas, copy y fechas${d.disenar ? ', y los diseños en A y B' : ''}. Tú solo revisas y apruebas; nada se publica solo.</span></p>
       <div class="pq-pie"><button class="btn" onClick=${cerrar}>Cancelar</button><button class="btn prim" onClick=${ir}>${I('enviar')}Generar ${total} pieza${total === 1 ? '' : 's'}</button></div>
     </div></div>`;
+}
+
+// ---------- Crear en una pantalla: «¿de qué quieres hablar?» y Generar. Claude decide lo demás con el perfil del cliente ----------
+const FORMATOS_RAPIDO = [['', 'Que decida Claude'], ['post45', 'Post'], ['carrusel', 'Carrusel'], ['story', 'Story'], ['reel', 'Reel'], ['banner_li', 'Portada'], ['perfil', 'Foto de perfil']];
+export function CrearRapido({ marcaId, ctx }) {
+  const { db, yo, toast } = ctx;
+  const marcas = marcasDe(db).filter((x) => !x.archivada);
+  const [mid, setMid] = useState(marcaId && marcaId !== '_' && marcas.some((x) => x.id === marcaId) ? marcaId : null);
+  const m = marcas.find((x) => x.id === mid);
+  const [d, setD] = useState({ tema: '', formato: '', cuantas: 1 });
+  const cd = (c) => setD((x) => ({ ...x, ...c }));
+  const salud = m && (m.tipo === 'medico' || m.tipo === 'clinica' || m.medico);
+  const ideas = (m?.ideas?.lista || []).slice(0, 4).map((x) => x.tema).filter(Boolean);
+  const pilares = (m?.plan?.pilares || []).map((x) => x.nombre).filter(Boolean).slice(0, 4);
+  const elegir = (id) => { setMid(id); guardarPrefs(yo, { studioMarca: id }); };
+  const generar = () => {
+    if (!m) return toast('Elige el cliente');
+    const desde = mas(hoyIso(), 1); const hasta = mas(desde, Math.max(6, d.cuantas * 2));
+    const propias = [...new Set((m.perfiles || []).map((p) => p.red).filter((r) => r && !['Sitio web', 'WhatsApp', 'Blog'].includes(r)))];
+    const redes = d.formato === 'banner_li' ? ['LinkedIn'] : propias.length ? propias : ['Instagram', 'Facebook'];
+    const tema = d.tema.trim();
+    guardarStudio('studio_encargos', { tipo: 'parrilla', marca: m.id, mes: desde.slice(0, 7), desde, hasta, mezcla: d.formato ? { [d.formato]: d.cuantas } : {}, cuantas: d.cuantas, redes,
+      indicaciones: tema ? `TEMA OBLIGATORIO${d.cuantas > 1 ? ' (todas las piezas sobre esto, con ángulos distintos)' : ''}: ${tema}` : 'Elige tú el tema más útil y oportuno para su público ahora.',
+      evitar: '', disenar: true, rapido: true, estado: 'pendiente' }, yo);
+    toast(puenteActivo(db) ? `Claude ya está haciendo ${d.cuantas === 1 ? 'la pieza' : d.cuantas + ' piezas'}: te avisa cuando estén para revisar` : 'En fila: se hace cuando la Mac del puente esté prendida');
+    location.hash = '#/studio/inicio/' + m.id;
+  };
+  return html`<div class="solo-celular st-espacios-cel"><${Espacios} studio /></div>
+    <${BarraCliente} ctx=${ctx} m=${m} ruta="crear" />
+    <section class="pt-panel cr1">
+      ${!m && html`<p class="au-etq">¿Para qué cliente?</p><div class="cz-marcas">${marcas.map((x) => html`<button key=${x.id} type="button" class="cz-marca" onClick=${() => elegir(x.id)}><${Logo} m=${x} /><span>${x.nombre}</span></button>`)}</div>`}
+      <h2 class="cr1-t">¿De qué quieres hablar?</h2>
+      <textarea class="control cr1-tema" rows="3" autoFocus placeholder=${salud ? `Ej.: cuándo ir por primera vez con ${m.especialidad ? 'el especialista en ' + m.especialidad.toLowerCase() : 'el especialista'}. O déjalo vacío y Claude propone el tema.` : 'Escribe el tema, o déjalo vacío y Claude propone.'}
+        value=${d.tema} onInput=${(e) => cd({ tema: e.target.value })}></textarea>
+      ${(ideas.length > 0 || pilares.length > 0) && html`<div class="cz-sugs">${[...ideas, ...pilares].map((t) => html`<button key=${t} type="button" class=${'cz-chip' + (d.tema === t ? ' on' : '')} onClick=${() => cd({ tema: t })}>${I('foco')}${t}</button>`)}</div>`}
+      <div class="cr1-fila">
+        <div><p class="au-etq">Formato</p><div class="cz-chips">${FORMATOS_RAPIDO.map(([id, t]) => html`<button key=${id} type="button" class=${'cz-chip' + (d.formato === id ? ' on' : '')} onClick=${() => cd({ formato: id })}>${t}</button>`)}</div></div>
+        <div><p class="au-etq">¿Cuántas?</p><div class="cz-chips">${[1, 3, 5].map((n) => html`<button key=${n} type="button" class=${'cz-chip' + (d.cuantas === n ? ' on' : '')} onClick=${() => cd({ cuantas: n })}>${n}</button>`)}</div></div>
+      </div>
+      <p class="au-resumen">${I('chat')}<span>${!m ? 'Elige el cliente.' : html`Claude ${d.tema.trim() ? 'escribe' : 'elige el tema y escribe'} ${d.cuantas === 1 ? 'la pieza' : d.cuantas + ' piezas'}${d.formato ? '' : ' en el formato que mejor funcione'}, la diseña en 2 opciones (A y B)${salud ? ', con datos verificados en PubMed, reglas COFEPRIS, «Agenda tu cita»' + ((m.personas || []).some((x) => x.fotos?.length) ? ' y la foto del médico' : '') : ''}, y la deja con fecha para que solo la revises.`}</span></p>
+      <div class="cr1-pie"><a class="cr1-mas" href=${'#/studio/crear-avanzado/' + (m?.id || '_')}>Más opciones (foto, estilo, láminas, ejemplos…)</a>
+        <button class="btn prim cr1-go" onClick=${generar}>${I('enviar')}Generar</button></div>
+    </section>`;
 }
 
 // ---------- Inicio del cliente ----------

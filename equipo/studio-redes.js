@@ -120,6 +120,16 @@ export function promptVideo(p, m, db, tipo) {
 const COL_REDES = ['Facebook', 'Twitter/X', 'LinkedIn', 'GBP', 'Instagram', 'Pinterest', 'TikTok', 'YouTube', 'Threads', 'Bluesky'];
 const RED_A_COL = { Facebook: 'Facebook', X: 'Twitter/X', LinkedIn: 'LinkedIn', Instagram: 'Instagram', TikTok: 'TikTok', YouTube: 'YouTube' };
 // Enlaces privados firmados por 7 días de la última versión: Metricool los descarga (CSV o borrador directo).
+// 22 dic · ¿Se puede subir a Metricool como borrador? (red con API, fecha futura, no es portada ni blog/anuncio)
+const RED_MC = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Threads'];
+export function vaAMetricool(p) {
+  const f = FORMATOS.find((x) => x.id === p.formato) || {};
+  return RED_MC.includes(p.red) && !f.perfil && !['blog', 'landing', 'meta', 'google'].includes(p.formato)
+    && !!p.fecha && `${p.fecha}T${p.hora || '10:00'}` > new Date().toISOString().slice(0, 16);
+}
+export async function subirAMetricool(p, db, yo) {
+  guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: p.marca, medios: await mediosDe(p, db), estado: 'pendiente' }, yo);
+}
 export async function mediosDe(p, db) {
   const v = ultimaVersion(p);
   const recs = (v?.recursos || []).map((id) => recursoDe(db, id)).filter((r) => r?.archivo);

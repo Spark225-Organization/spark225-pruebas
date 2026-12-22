@@ -2,10 +2,10 @@
 // elegir una, aprobar o pedir cambios con comentario, y aprobar varias a la vez.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I } from './ui.js?v=202612111700';
-import { guardarStudio, avisoStudio, mismaPersona } from './store.js?v=202612111700';
+import { guardarStudio, avisoStudio, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612111700';
 import { Cabecera, Logo } from './studio.js?v=202612111700';
 import { porAprobarDe } from './studio-menu.js?v=202612111700';
-import { FORMATOS } from './studio-redes.js?v=202612111700';
+import { FORMATOS, vaAMetricool, subirAMetricool, puenteActivo } from './studio-redes.js?v=202612111700';
 import { ImgGrande, Visor } from './studio-galeria.js?v=202612111700';
 import { fechaCorta } from './studio-crear2.js?v=202612111700';
 
@@ -25,6 +25,7 @@ export function Revisar({ ctx, marcaId }) {
   const recsDe = (v) => (v?.recursos || []).map((id) => (db.studio_recursos || []).find((r) => r.id === id)).filter((r) => r && (r.archivo?.mime || '').startsWith('image/'));
   const parDe = (p) => { const vs = p.versiones || []; const n = vs.length; return n >= 2 && vs[n - 1].etiqueta === 'B' && vs[n - 2].etiqueta === 'A' ? [vs[n - 2], vs[n - 1]] : null; };
 
+  const autoMc = prefsDe(yo).studioAutoMc !== false;
   const aprobar = (p, silencioso) => {
     const m = (db.studio_marcas || []).find((x) => x.id === p.marca);
     if (m?.medico && !p.medicoOk) { if (!silencioso) toast('Falta el visto bueno del médico'); return false; }
@@ -35,6 +36,8 @@ export function Revisar({ ctx, marcaId }) {
     guardarStudio('studio_piezas', { ...p, elegida, estado: 'aprobada', aprobo: yo, aprobada: new Date().toISOString(),
       comentarios: [...(p.comentarios || []), { quien: yo, cuando: new Date().toISOString(), texto, ...(n ? {} : { sistema: true }) }] }, yo);
     if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, `${nombreDe(db, yo)} aprobó «${p.tema || 'pieza'}».`, '#/studio/pieza/' + p.id);
+    // 22 dic · aprobar = subir: queda como BORRADOR en Metricool con su fecha (ahí se revisa; nada se publica solo).
+    if (autoMc && vaAMetricool(p) && !p.metricool) subirAMetricool({ ...p, elegida, estado: 'aprobada' }, db, yo);
     return true;
   };
   const cambios = (p) => {
@@ -56,6 +59,7 @@ export function Revisar({ ctx, marcaId }) {
     ${todas.length > 0 && html`<div class="rv-barra">
       <div class="pl-marcas">${[['todas', 'Todos'], ...marcas.map((m) => [m.id, m.nombre, m])].map(([id, t, m]) => html`<button key=${id} type="button" class=${'cz-chip' + (filtro === id ? ' on' : '')} onClick=${() => setFiltro(id)}>${m && html`<${Logo} m=${m} />`}${t}</button>`)}</div>
       <label class="st-check"><input type="checkbox" checked=${lista.length > 0 && sel.length === lista.length} onChange=${(e) => setSel(e.target.checked ? lista.map((p) => p.id) : [])} /><span>Seleccionar todas</span></label>
+      <label class="st-check" title="Al aprobar, la pieza queda como borrador en Metricool con su fecha y hora"><input type="checkbox" checked=${autoMc} onChange=${(e) => guardarPrefs(yo, { studioAutoMc: e.target.checked })} /><span>Al aprobar, subir a Metricool (borrador)</span></label>
       <button class="btn prim" disabled=${!sel.length} onClick=${aprobarSel}>${I('check')}Aprobar ${sel.length || ''} seleccionada${sel.length === 1 ? '' : 's'}</button>
     </div>`}
     ${lista.length ? html`<div class="rv-lista">${lista.map((p) => {
@@ -79,7 +83,7 @@ export function Revisar({ ctx, marcaId }) {
           ${/\[DATO|\[FECHA|\[FUENTE/.test(p.copy || '') && html`<p class="cz-aviso">El copy tiene marcas como [DATO] por completar.</p>`}
           ${m?.medico && html`<label class="st-check"><input type="checkbox" checked=${!!p.medicoOk} onChange=${(e) => guardarStudio('studio_piezas', { ...p, medicoOk: e.target.checked }, yo)} /><span>Visto bueno del médico</span></label>`}
           <textarea class="control" rows="2" placeholder="Comentario, o qué cambiar" value=${notas[p.id] || ''} onInput=${(e) => setNotas((x) => ({ ...x, [p.id]: e.target.value }))}></textarea>
-          <div class="sr-acc"><button class="btn prim" onClick=${() => aprobar(p) && toast('Aprobada')}>${I('check')}Aprobar${par ? ' opción ' + ((p.versiones || []).find((x) => x.id === elegida)?.etiqueta || 'A') : ''}</button>
+          <div class="sr-acc"><button class="btn prim" onClick=${() => aprobar(p) && toast(autoMc && vaAMetricool(p) ? (puenteActivo(db) ? 'Aprobada · subiendo a Metricool como borrador' : 'Aprobada · se sube a Metricool cuando el puente esté prendido') : 'Aprobada')}>${I('check')}${autoMc && vaAMetricool(p) ? 'Aprobar y subir' : 'Aprobar'}${par ? ' opción ' + ((p.versiones || []).find((x) => x.id === elegida)?.etiqueta || 'A') : ''}</button>
             <button class="btn" onClick=${() => cambios(p)}>Pedir cambios</button><a class="btn sr-sec" href=${'#/studio/pieza/' + p.id}>Abrir</a></div>
         </div>
       </article>`;

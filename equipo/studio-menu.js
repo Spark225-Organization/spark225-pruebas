@@ -11,18 +11,18 @@ export function porAprobarDe(db, yo) {
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
 export const MENU_STUDIO = [
-  { id: 'inicio', etq: 'Inicio', href: '#/studio', ico: 'inicio' },
-  { id: 'marcas', etq: 'Marcas', href: '#/studio/marcas', ico: 'paleta' },
+  { id: 'crear', etq: 'Crear', href: '#/studio', ico: 'mas' },
+  { id: 'plan', etq: 'Plan', href: '#/studio/plan', ico: 'calendario' },
+  { id: 'revisar', etq: 'Revisar', href: '#/studio/revisar', ico: 'check' },
+  { id: 'clientes', etq: 'Clientes', href: '#/studio/marcas', ico: 'clientes' },
   { id: 'biblioteca', etq: 'Biblioteca', href: '#/studio/biblioteca', ico: 'archivo' },
-  { id: 'redes', etq: 'Redes', href: '#/studio/redes', ico: 'diseno' },
-  { id: 'aprobar', etq: 'Por aprobar', href: '#/studio/aprobar', ico: 'check' },
-  { id: 'video', etq: 'Video', href: '#/studio/video', ico: 'video' },
-  { id: 'seo', etq: 'SEO y anuncios', href: '#/studio/seo', ico: 'documento' },
   { id: 'investigacion', etq: 'Investigación', href: '#/studio/investigacion', ico: 'brujula' },
   { id: 'conexiones', etq: 'Conexiones', href: '#/studio/conexiones', ico: 'enlace' },
 ];
 export const enStudio = (ruta) => ruta === '/studio' || ruta.startsWith('/studio/');
-const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return s === 'marca' ? 'marcas' : s === 'pieza' ? 'redes' : s === 'estudio' ? 'investigacion' : s; };
+// 22 dic · 4 áreas: Crear · Plan · Revisar · Clientes (las rutas viejas caen en su área nueva).
+const SECCION = { inicio: 'crear', crear: 'crear', plan: 'plan', redes: 'plan', video: 'plan', seo: 'plan', pieza: 'plan', aprobar: 'revisar', revisar: 'revisar', marca: 'clientes', marcas: 'clientes', estudio: 'investigacion' };
+const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return SECCION[s] || s; };
 
 // Selector de espacio: Portal | Studio. Va arriba del menú (escritorio) y arriba de cada pantalla de Studio (celular).
 export function Espacios({ studio }) {
@@ -34,11 +34,10 @@ export function Espacios({ studio }) {
 export function ItemsStudio({ ruta, ctx }) {
   const s = seccion(ruta);
   const pend = ctx ? porAprobarDe(ctx.db, ctx.yo).length : 0;
-  const it = (m) => html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${s === m.id ? 'page' : null}>${I(m.ico)}<span>${m.etq}</span>${m.proximo && html`<em class="st-prox">Próximo</em>`}${m.id === 'aprobar' && pend > 0 && html`<em class="st-cuenta">${pend}</em>`}</a>`;
-  return html`<div class="ml-grupo">${MENU_STUDIO.filter((m) => ['inicio', 'marcas', 'biblioteca'].includes(m.id)).map(it)}</div>
-    <p class="ml-etq">Crear</p>
-    <div class="ml-grupo">${MENU_STUDIO.filter((m) => !['inicio', 'marcas', 'biblioteca', 'conexiones'].includes(m.id)).map(it)}</div>
-    <div class="ml-grupo">${MENU_STUDIO.filter((m) => m.id === 'conexiones').map(it)}</div>`;
+  const it = (m) => html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${s === m.id ? 'page' : null}>${I(m.ico)}<span>${m.etq}</span>${m.proximo && html`<em class="st-prox">Próximo</em>`}${m.id === 'revisar' && pend > 0 && html`<em class="st-cuenta">${pend}</em>`}</a>`;
+  return html`<div class="ml-grupo">${MENU_STUDIO.slice(0, 4).map(it)}</div>
+    <p class="ml-etq">Más</p>
+    <div class="ml-grupo">${MENU_STUDIO.slice(4).map(it)}</div>`;
 }
 // Celular: la barra de abajo muestra lo de Studio.
 export function DockStudio({ ruta }) {

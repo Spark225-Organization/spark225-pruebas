@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.6'
+VERSION = '2.7'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -203,10 +203,15 @@ class Base:
 
 
 # ---------- Claude ----------
-def preguntar_claude(prompt, minutos=8):
-    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--disallowed-tools',
-                        'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep', 'NotebookEdit', 'Task'],
-                       input=prompt, capture_output=True, text=True, timeout=minutos * 60, cwd=tempfile.gettempdir(), env=env_claude())
+def preguntar_claude(prompt, minutos=8, carpeta=None):
+    """Claude sin herramientas. Con carpeta, solo puede LEER (ver) los archivos de esa carpeta: ejemplos de estilo, foto y logos."""
+    if carpeta:
+        args = [CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--allowedTools', 'Read',
+                '--disallowed-tools', 'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'Glob', 'Grep', 'NotebookEdit', 'Task']
+    else:
+        args = [CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--disallowed-tools',
+                'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep', 'NotebookEdit', 'Task']
+    r = subprocess.run(args, input=prompt, capture_output=True, text=True, timeout=minutos * 60, cwd=carpeta or tempfile.gettempdir(), env=env_claude())
     if r.returncode != 0:
         raise RuntimeError('Claude no respondió: ' + (r.stderr or r.stdout)[-400:])
     salida = json.loads(r.stdout)
@@ -560,6 +565,54 @@ tapar la cara de una persona con texto, tarjetas o degradados (deja libre de la 
 """
 
 
+MODOS = {'claro': 'Modo claro (fondo claro).', 'oscuro': 'Modo oscuro (fondo oscuro de la marca).'}
+TEXTO_IMG = {'minimo': 'Muy poco texto en la imagen: solo un titular corto.', 'medio': 'Texto medio: titular y una línea de apoyo.',
+             'mucho': 'Se vale más texto (lista, pasos o datos), siempre legible.'}
+
+
+def brief_detalles(det):
+    """Lo que el equipo eligió en Crear (2.7): modo, cuánto texto, estilo, llamada a la acción e indicaciones."""
+    l = []
+    if det.get('modo') in MODOS:
+        l.append(MODOS[det['modo']])
+    if det.get('texto') in TEXTO_IMG:
+        l.append(TEXTO_IMG[det['texto']])
+    if det.get('estilo'):
+        l.append('Estilo pedido: ' + str(det['estilo']))
+    if det.get('cta'):
+        l.append('Llamada a la acción: ' + str(det['cta']))
+    if det.get('indicaciones'):
+        l.append('Indicaciones del equipo: ' + str(det['indicaciones'])[:1500])
+    return ('\nLO QUE PIDIÓ EL EQUIPO (obligatorio): ' + ' '.join(l)) if l else ''
+
+
+def bajar_ejemplos(b, m, det, carpeta):
+    """Baja a la carpeta los ejemplos de estilo: los que se subieron para esta pieza y los «me gusta / no me gusta» del cliente."""
+    lista = [(rid, 'si') for rid in (det.get('refs') or [])[:4]]
+    if det.get('gustos', True):
+        rs = [r for r in b.docs('studio_recursos') if r.get('marca') == m['id'] and r.get('gusto') in ('si', 'no') and not r.get('borrado')]
+        rs.sort(key=lambda r: r.get('creado') or '', reverse=True)
+        lista += [(r['id'], 'si') for r in rs if r['gusto'] == 'si'][:3] + [(r['id'], 'no') for r in rs if r['gusto'] == 'no'][:2]
+    nombres, vistos = [], set()
+    for i, (rid, tipo) in enumerate(lista, 1):
+        if rid in vistos:
+            continue
+        vistos.add(rid)
+        r = b.doc('studio_recursos', rid)
+        ruta = (r or {}).get('archivo', {}).get('ruta')
+        if not ruta or not (r['archivo'].get('mime') or '').startswith('image/'):
+            continue
+        try:
+            crudo = os.path.join(carpeta, f'ej-{i}.' + ruta.rsplit('.', 1)[-1])
+            open(crudo, 'wb').write(b.bajar(ruta))
+            final = os.path.join(carpeta, f'ejemplo-{"me-gusta" if tipo == "si" else "no-me-gusta"}-{i}.jpg')
+            shutil.copy(jpg(crudo, 1024, 82), final)
+            nombres.append(f'«{os.path.basename(final)}»' + (f' ({r.get("nota")})' if r.get('nota') else ''))
+        except Exception as x:
+            log('No se pudo bajar un ejemplo:', x)
+    return nombres
+
+
 def trabajo_pieza(b, e):
     p = b.doc('studio_piezas', e['pieza'])
     m = b.doc('studio_marcas', e['marca'])
@@ -584,13 +637,21 @@ def trabajo_pieza(b, e):
     else:
         txt_logo = 'No hay logo: escribe el nombre de la marca en tipografía de títulos.'
     carrusel = p.get('formato') == 'carrusel'
-    cuantas = 'Entre 5 y 8 láminas: portada con gancho, una idea por lámina y cierre con llamada a la acción.' if carrusel else 'Una sola lámina.'
+    det = p.get('detalles') or {}
+    n_lam = int(det.get('laminas') or 0)
+    cuantas = (f'Exactamente {n_lam} láminas' if n_lam else 'Entre 5 y 8 láminas') + ': portada con gancho, una idea por lámina y cierre con llamada a la acción.' if carrusel else 'Una sola lámina.'
     prompt = (e.get('prompt') or '') + '\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n') if e.get('indicaciones') else '')
     fe = m.get('feeling') or {}
     if fe.get('visual'):
         prompt += '\nESTILO VISUAL DE LA MARCA (obligatorio, para que todas las piezas se vean iguales): ' + fe['visual']
         if fe.get('no'):
             prompt += '\nEVITAR: ' + str(fe['no'])[:600]
+    prompt += brief_detalles(det)
+    ejemplos = bajar_ejemplos(b, m, det, carpeta)
+    if ejemplos:
+        prompt += ('\nEJEMPLOS DE ESTILO (en la misma carpeta; ANTES de diseñar ábrelos con la herramienta Read y míralos): '
+                   + '; '.join(ejemplos) + '. Toma de los «me gusta» la composición, el acabado y la jerarquía; evita lo de los «no me gusta». '
+                   'No copies sus textos, logos ni marcas: la pieza es de esta marca.')
     prompt += REGLAS_HTML % {'w': w, 'h': h, 'logo': txt_logo, 'cuantas': cuantas,
                              'b': 'En carrusel, "version_b" es solo otra PORTADA (la primera lámina); el resto se reusa.' if carrusel else ''}
     foto = e.get('foto') or p.get('foto')
@@ -619,8 +680,8 @@ def trabajo_pieza(b, e):
                    'sin deformarla ni taparle la cara a la persona; pon el texto en la zona más limpia, con un degradado o bloque de color de la marca para que se lea.')
         paso(b, e, 'Claude diseña la pieza sobre la foto…')
     log('Claude diseña', p.get('tema') or p['id'])
-    r = json_de(preguntar_claude(prompt))
-    laminas = [x for x in r.get('laminas') or [] if isinstance(x, str) and '<' in x][:10]
+    r = json_de(preguntar_claude(prompt, 12 if ejemplos else 8, carpeta if ejemplos else None))
+    laminas = [x for x in r.get('laminas') or [] if isinstance(x, str) and '<' in x][:12]
     if not laminas:
         raise RuntimeError('Claude no regresó láminas')
     ids, jpgs = [], []
@@ -903,31 +964,51 @@ def trabajo_parrilla(b, e):
     m = b.doc('studio_marcas', e['marca'])
     if not m:
         raise RuntimeError('La marca ya no existe')
-    mes = e['mes']  # AAAA-MM
-    prompt = (e.get('prompt') or '') + f"""
+    mes = e.get('mes') or (e.get('desde') or '')[:7]  # AAAA-MM
+    desde, hasta = e.get('desde') or mes + '-01', e.get('hasta') or mes + '-31'
+    mezcla = {k: int(v) for k, v in (e.get('mezcla') or {}).items() if str(v).isdigit() and int(v) > 0}
+    total = sum(mezcla.values()) or e.get('cuantas', 8)
+    ya = [f"{p.get('fecha')} {p.get('red')}: {p.get('tema')}" for p in b.docs('studio_piezas') if p.get('marca') == m['id'] and desde <= (p.get('fecha') or '') <= hasta]
+    prompt = (e.get('prompt') or kit_texto(m)) + f"""
 
-TAREA: propone la parrilla de contenido de {mes} para esta marca: {e.get('cuantas', 8)} piezas repartidas en el mes
-(días hábiles, sin amontonar dos en el mismo día de la misma red), en las redes de sus perfiles.
-{('INDICACIONES: ' + e['indicaciones']) if e.get('indicaciones') else ''}
+TAREA: propone el contenido de esta marca del {desde} al {hasta}: {total} piezas repartidas en ese periodo
+(días hábiles, sin amontonar dos en el mismo día de la misma red).
+{('MEZCLA EXACTA (formato: cantidad): ' + json.dumps(mezcla)) if mezcla else ''}
+{('REDES: ' + ', '.join(e['redes'])) if e.get('redes') else 'Redes: las de sus perfiles.'}
+{('YA PLANEADO (no repetir temas ni días): ' + ' | '.join(ya[:40])) if ya else ''}
+{('INDICACIONES, CAMPAÑAS Y FECHAS: ' + e['indicaciones']) if e.get('indicaciones') else ''}
+{('EVITAR: ' + e['evitar']) if e.get('evitar') else ''}
 Formatos válidos: post45 (post 4:5), post11 (post 1:1), carrusel, story, horizontal, infografia, texto, reel (video 9:16), video45, video11, video169, blog, meta (anuncio Meta), google (anuncio de búsqueda), landing.
 Responde SOLO con JSON, sin texto antes ni después:
-{{"piezas": [{{"fecha": "{mes}-DD", "hora": "HH:MM", "red": "LinkedIn", "formato": "carrusel", "tema": "…", "brief": "ángulo y datos clave", "copy": "texto del post"}}]}}
+{{"piezas": [{{"fecha": "AAAA-MM-DD", "hora": "HH:MM", "red": "LinkedIn", "formato": "carrusel", "laminas": 6, "tema": "…", "brief": "ángulo y datos clave", "copy": "texto del post"}}]}}
+("laminas" solo en carrusel, entre 4 y 10.)
 """
     log('Claude propone parrilla', m['nombre'], mes)
     r = json_de(preguntar_claude(prompt))
     n = 0
-    for x in (r.get('piezas') or [])[:31]:
-        f = str(x.get('fecha') or '')
-        if not f.startswith(mes):
+    disenar = 0
+    for x in (r.get('piezas') or [])[:40]:
+        f = str(x.get('fecha') or '')[:10]
+        if not (desde <= f <= hasta):
             continue
-        b.guardar('studio_piezas', {'id': uid('pz'), 'marca': m['id'], 'red': x.get('red') or 'LinkedIn', 'fecha': f[:10], 'hora': x.get('hora') or '10:00',
-                                    'formato': x.get('formato') if x.get('formato') in FORMATOS else 'post45', 'tema': x.get('tema') or '',
-                                    'brief': x.get('brief') or '', 'copy': x.get('copy') or '', 'motor': 'Claude', 'estado': 'idea',
-                                    'versiones': [], 'comentarios': [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'La propuso Claude', 'sistema': True}],
-                                    'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+        fmt = x.get('formato') if x.get('formato') in FORMATOS else 'post45'
+        p = {'id': uid('pz'), 'marca': m['id'], 'red': x.get('red') or 'LinkedIn', 'fecha': f, 'hora': x.get('hora') or '10:00',
+             'formato': fmt, 'tema': x.get('tema') or '', 'brief': x.get('brief') or '', 'copy': x.get('copy') or '', 'motor': 'Claude', 'estado': 'idea',
+             'detalles': {'laminas': max(4, min(10, int(x.get('laminas') or 6)))} if fmt == 'carrusel' else {},
+             'versiones': [], 'comentarios': [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'La propuso Claude', 'sistema': True}],
+             'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por'), 'de_plan': e['id']}
+        # «Que también los diseñe»: solo imágenes (los videos y blogs se piden desde su pieza)
+        if e.get('disenar') and fmt in ('post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'):
+            p['estado'] = 'produccion'
+            b.guardar('studio_piezas', p)
+            b.guardar('studio_encargos', {'id': uid('en'), 'tipo': 'pieza', 'pieza': p['id'], 'marca': m['id'], 'prompt': prompt_pieza(p, m),
+                                          'indicaciones': '', 'estado': 'pendiente', 'por': e.get('por'), 'creado': ahora()})
+            disenar += 1
+        else:
+            b.guardar('studio_piezas', p)
         n += 1
-    b.avisar(e.get('por'), f"Claude propuso {n} piezas para {m['nombre']} ({mes}).", '#/studio/redes')
-    return f'{n} piezas'
+    b.avisar(e.get('por'), f"Claude planeó {n} piezas para {m['nombre']}" + (f' y está diseñando {disenar}' if disenar else '') + '.', '#/studio/plan')
+    return f'{n} piezas' + (f', {disenar} a diseñar' if disenar else '')
 
 
 # ---------- Video (bloque 3) ----------
@@ -1259,6 +1340,11 @@ def kit_texto(m):
         l.append('PILARES: ' + ' · '.join(f"{x.get('nombre')} ({x.get('pct') or '?'} %): {x.get('desc') or ''}" for x in p['pilares']))
     if p.get('mensajes'):
         l.append('MENSAJES CLAVE: ' + ' · '.join(x.strip() for x in p['mensajes'].split('\n') if x.strip()))
+    g = m.get('gustos') or {}
+    if g.get('si'):
+        l.append('LE GUSTA EN LOS ARTES: ' + g['si'])
+    if g.get('no'):
+        l.append('NO LE GUSTA EN LOS ARTES: ' + g['no'])
     hoy = time.localtime()  # plan trimestral en curso (bloque C), igual que kitTrimestre en studio-ficha.js
     tri = (m.get('trimestres') or {}).get(f'{hoy.tm_year}-T{(hoy.tm_mon - 1) // 3 + 1}') or {}
     if tri.get('cuotas'):

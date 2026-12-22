@@ -77,7 +77,9 @@ export function promptPieza(p, m, db, motor) {
     ? `Diseña una pieza gráfica para ${p.red} de la marca «${m.nombre}».`
     : `Crea una imagen para ${p.red} de la marca «${m.nombre}».`];
   if (f.w) l.push(`Formato: ${f.t}, ${f.w} × ${f.h} px.`);
-  if (f.laminas) l.push('Carrusel de 5 a 8 láminas: portada con gancho, desarrollo con una idea por lámina y cierre con llamada a la acción.');
+  const det = p.detalles || {};
+  if (f.laminas) l.push(`Carrusel de ${det.laminas ? 'exactamente ' + det.laminas : '5 a 8'} láminas: portada con gancho, desarrollo con una idea por lámina y cierre con llamada a la acción.`);
+  if (det.cta) l.push(`Llamada a la acción: ${det.cta}`);
   if (p.tema) l.push(`Tema: ${p.tema}`);
   if (p.brief) l.push(`Idea: ${p.brief}`);
   if (p.copy) l.push(`Texto del post (contexto; no lo copies completo en la imagen): ${p.copy}`);
@@ -95,6 +97,10 @@ export function promptVideo(p, m, db, tipo) {
   if (tipo === 'animacion') l.push(`Crea una animación de marca (motion graphics) para ${p.red} de «${m.nombre}», ${f.w} × ${f.h} px: textos cortos que entran con ritmo, datos clave y cierre con logo y llamada a la acción.`);
   if (tipo === 'heygen') l.push(`Escribe el guion que dirá un avatar de HeyGen para ${p.red} de «${m.nombre}»: de 45 a 90 segundos, frases cortas para decir en voz alta, gancho en la primera frase y cierre con llamada a la acción. Solo el texto hablado; marca pausas con [pausa].`);
   if (tipo === 'generativa') l.push(`Escribe de 3 a 6 prompts de escena, en inglés, para un generador de video con IA (Veo, Sora o Runway), para un video ${f.w}×${f.h} de ${p.red} de «${m.nombre}». Numéralos; cada uno con duración, plano, movimiento de cámara, iluminación, estilo y lo que pasa. Sin texto ni logos dentro de las escenas (se agregan después).`);
+  const det = p.detalles || {};
+  if (det.duracion) l.push(`Duración: ${det.duracion} segundos.`);
+  if (det.cta) l.push(`Llamada a la acción: ${det.cta}`);
+  if (det.indicaciones) l.push(`Indicaciones del equipo: ${det.indicaciones}`);
   if (p.tema) l.push(`Tema: ${p.tema}`);
   if (p.brief) l.push(`Idea: ${p.brief}`);
   if (p.copy) l.push(`Texto del post (contexto): ${p.copy}`);

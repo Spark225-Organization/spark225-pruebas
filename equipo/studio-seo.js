@@ -31,6 +31,11 @@ export function promptSeo(p, m, db) {
   if (p.publico) l.push(`Público: ${p.publico}`);
   if (p.oferta) l.push(`Oferta: ${p.oferta}`);
   if (p.url) l.push(`URL de destino: ${p.url}`);
+  const det = p.detalles || {};
+  if (det.extension) l.push(`Extensión: alrededor de ${det.extension} palabras.`);
+  if (det.variantes) l.push(`Número de variantes: ${det.variantes}.`);
+  if (det.cta) l.push(`Llamada a la acción: ${det.cta}`);
+  if (det.indicaciones) l.push(`Indicaciones del equipo: ${det.indicaciones}`);
   if (m.medico) l.push('Contenido de salud: cumple COFEPRIS; sin promesas de curación, sin antes y después, sin datos de pacientes.');
   l.push('No inventes cifras ni testimonios: si citas un dato, di de dónde sale.');
   l.push('', 'KIT DE MARCA', kitMarca(m, db));

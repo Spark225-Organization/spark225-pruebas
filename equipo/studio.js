@@ -18,6 +18,10 @@ import { Conexiones } from './studio-conexiones.js?v=202612111700';
 import { SitioCliente } from './studio-sitio.js?v=202612111700';
 import { PersonasAuto } from './studio-personas.js?v=202612111700';
 import { GaleriaMarca } from './studio-galeria.js?v=202612111700';
+import { Crear } from './studio-crear2.js?v=202612111700';
+import { Plan } from './studio-plan.js?v=202612111700';
+import { Revisar } from './studio-revisar.js?v=202612111700';
+import { TodoCliente } from './studio-cliente.js?v=202612111700';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
@@ -160,21 +164,16 @@ function VistaStudio({ ruta, ctx }) {
   if (sec === 'marca') return id === 'nueva' ? html`<${NuevaMarca} ctx=${ctx} />` : html`<${EditorMarca} key=${id} id=${id} pest=${partes[4] || 'resumen'} ctx=${ctx} />`;
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
   if (sec === 'conexiones') return html`<${Conexiones} ctx=${ctx} />`;
-  // Bloque A (16 dic): cada área primero pide el cliente (#/studio/redes) y luego trabaja solo con él (#/studio/redes/<marca>).
-  if (AREAS[sec] && !id) return html`<${Centro} key=${sec} area=${sec} ctx=${ctx} />`;
-  // 16 dic: con cliente elegido, primero «¿Qué hacemos con…?»; el calendario vive en /calendario y el asistente en /crear.
-  if (['redes', 'video', 'seo', 'crear'].includes(sec) && id) {
-    const area = sec === 'crear' ? 'todo' : sec;
-    if (partes[4] === 'crear') return html`<${CrearPieza} key=${sec + id + (partes[5] || '')} area=${area} marcaId=${id} semilla=${partes[5]} ctx=${ctx} />`;
-    if (partes[4] === 'calendario' && sec !== 'crear') return html`<${Parrilla} key=${sec + id + (partes[5] || '')} marcaId=${id} ctx=${ctx} video=${sec === 'video'} seo=${sec === 'seo'} proponer=${partes[5] === 'proponer'} />`;
-    return html`<${ClienteHub} key=${sec + id} area=${area} marcaId=${id} ctx=${ctx} />`;
-  }
+  // 22 dic · rediseño en 4 áreas. Las rutas viejas (redes, video, seo, aprobar, …/crear) caen en Crear, Plan o Revisar.
+  if (sec === 'crear') return html`<${Crear} key=${'cr' + id + (partes[4] || '')} marcaId=${id === '_' ? null : id} semilla=${partes[4]} ctx=${ctx} />`;
+  if (['redes', 'video', 'seo'].includes(sec) && id && partes[4] === 'crear') return html`<${Crear} key=${'cr' + id + (partes[5] || '')} marcaId=${id} semilla=${partes[5]} ctx=${ctx} />`;
+  if (sec === 'plan' || ['redes', 'video', 'seo'].includes(sec)) return html`<${Plan} key=${'pl' + id} marcaId=${id} ctx=${ctx} />`;
   if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
-  if (sec === 'aprobar') return html`<${PorAprobar} ctx=${ctx} />`;
+  if (sec === 'aprobar' || sec === 'revisar') return html`<${Revisar} ctx=${ctx} />`;
   if (sec === 'investigacion') return html`<${Investigacion} key=${id} marcaId=${id} ctx=${ctx} />`;
   if (sec === 'estudio') return html`<${EstudioVista} key=${id} id=${id} ctx=${ctx} />`;
   if (PROXIMOS[sec]) return html`<${Proximo} p=${PROXIMOS[sec]} />`;
-  return html`<${InicioStudio} ctx=${ctx} />`;
+  return html`<${Crear} key="cr" ctx=${ctx} />`;
 }
 
 const PROXIMOS = {
@@ -250,7 +249,7 @@ function Marcas({ ctx }) {
   const { db } = ctx;
   const marcas = marcasDe(db);
   const rec = recursosDe(db);
-  return html`<${Cabecera} titulo="Marcas" sub="Branding y perfiles por cliente"><a class="btn prim" href="#/studio/marca/nueva">${I('mas')}Nueva marca</a><//>
+  return html`<${Cabecera} titulo="Clientes" sub="Todo de cada cliente: perfil, gustos, archivos, personas y plan"><a class="btn prim" href="#/studio/marca/nueva">${I('mas')}Nuevo cliente</a><//>
     ${marcas.length ? html`<div class="st-marcas">${marcas.map((m) => {
       const cli = db.clientes.find((c) => c.id === m.cliente);
       const n = rec.filter((r) => r.marca === m.id).length;
@@ -297,7 +296,9 @@ function EditorMarca({ id, pest, ctx }) {
   const [kitVisto, setKitVisto] = useState(false);
   const [llenar, setLlenar] = useState(false);
   useEffect(() => { if (m) guardarPrefs(yo, { studioMarca: m.id }); }, [id]);
-  if (!m) return html`<${Cabecera} titulo="Marca" /><section class="pt-panel"><p class="pt-vacio">Esta marca ya no existe.</p><a class="btn" href="#/studio/marcas">Ver marcas</a></section>`;
+  if (!m) return html`<${Cabecera} titulo="Cliente" /><section class="pt-panel"><p class="pt-vacio">Este cliente ya no existe.</p><a class="btn" href="#/studio/marcas">Ver clientes</a></section>`;
+  // 22 dic · 5 pestañas; las viejas caen en la nueva que las contiene.
+  const pv = { feeling: 'identidad', trimestre: 'plan', seo: 'plan', calendario: 'plan', galeria: 'personas' }[pest] || pest;
   const cambiar = (c) => guardarMarca({ ...m, ...c }, yo);
   const tipos = m.tipos || {};
   const colores = m.colores || [];
@@ -348,21 +349,19 @@ function EditorMarca({ id, pest, ctx }) {
       <a class="btn prim" href=${'#/studio/crear/' + m.id}>${I('mas')}Crear contenido</a><//>
     <div class="segmentado fi-pest" role="tablist" aria-label="Ficha del cliente">${PESTANAS.map((t) => t.proximo
       ? html`<button key=${t.id} disabled title="Próximo bloque">${t.t}</button>`
-      : html`<button key=${t.id} role="tab" aria-pressed=${pest === t.id} onClick=${() => { location.hash = `#/studio/marca/${m.id}${t.id === 'resumen' ? '' : '/' + t.id}`; }}>${t.t}</button>`)}</div>
+      : html`<button key=${t.id} role="tab" aria-pressed=${pv === t.id} onClick=${() => { location.hash = `#/studio/marca/${m.id}${t.id === 'resumen' ? '' : '/' + t.id}`; }}>${t.t}</button>`)}</div>
     ${llenar && html`<${LlenarClaude} m=${m} yo=${yo} toast=${toast} activo=${puenteActivo(db)} cerrar=${() => setLlenar(false)} />`}
     ${fichaEnCurso && html`<p class="sr-encargo"><i></i>${encFicha.estado === 'trabajando' ? 'Claude está armando la ficha… (2 a 5 minutos)' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hará cuando la Mac del puente esté prendida'}</p>`}
     ${encFicha?.estado === 'error' && html`<p class="sr-encargo error">Claude no pudo: ${encFicha.error}</p>`}
     <${Propuesta} m=${m} yo=${yo} toast=${toast} />
-    ${pest === 'feeling' && html`<${FeelingMarca} m=${m} yo=${yo} />`}
-    ${pest === 'plan' && html`<${PlanMarca} m=${m} yo=${yo} />`}
-    ${pest === 'trimestre' && html`<${PlanTrimestral} m=${m} yo=${yo} db=${db} formatos=${FORMATOS} redes=${[...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])]} area=${(f) => areaDePieza({ formato: f })} activo=${puenteActivo(db)} toast=${toast} />`}
-    ${pest === 'resumen' && html`<${ResumenCliente} m=${m} db=${db} formatos=${FORMATOS} area=${(f) => areaDePieza({ formato: f })} />`}
-    ${pest === 'calendario' && html`<${CalendarioCliente} m=${m} db=${db} formatos=${FORMATOS} area=${(f) => areaDePieza({ formato: f })} />`}
-    ${pest === 'seo' && html`<${SeoCliente} m=${m} yo=${yo} db=${db} toast=${toast} activo=${puenteActivo(db)} />`}
-    ${pest === 'sitio' && html`<${SitioCliente} m=${m} yo=${yo} db=${db} toast=${toast} />`}
-    ${pest === 'personas' && html`<${PersonasAuto} m=${m} yo=${yo} db=${db} toast=${toast} />`}
-    ${pest === 'galeria' && html`<${GaleriaMarca} m=${m} yo=${yo} db=${db} toast=${toast} />`}
-    ${pest === 'identidad' && html`<div class="st-editor">
+    ${pv === 'plan' && html`<${PlanMarca} m=${m} yo=${yo} />`}
+    ${pv === 'plan' && html`<${PlanTrimestral} m=${m} yo=${yo} db=${db} formatos=${FORMATOS} redes=${[...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])]} area=${(f) => areaDePieza({ formato: f })} activo=${puenteActivo(db)} toast=${toast} />`}
+    ${pv === 'resumen' && html`<${TodoCliente} m=${m} db=${db} yo=${yo} toast=${toast} />`}
+    ${pv === 'plan' && html`<${SeoCliente} m=${m} yo=${yo} db=${db} toast=${toast} activo=${puenteActivo(db)} />`}
+    ${pv === 'sitio' && html`<${SitioCliente} m=${m} yo=${yo} db=${db} toast=${toast} />`}
+    ${pv === 'personas' && html`<${PersonasAuto} m=${m} yo=${yo} db=${db} toast=${toast} />`}
+    ${pv === 'personas' && html`<${GaleriaMarca} m=${m} yo=${yo} db=${db} toast=${toast} />`}
+    ${pv === 'identidad' && html`<div class="st-editor">
       <section class="pt-panel">
         <h2 class="pt-h">Identidad</h2>
         <div class="st-campos">
@@ -428,6 +427,7 @@ function EditorMarca({ id, pest, ctx }) {
         ${kitVisto ? html`<pre class="st-kit">${kitMarca(m, db)}</pre>` : html`<p class="pt-vacio">Va con cada prompt de Claude, ChatGPT, Gemini o HeyGen.</p>`}
       </section>
     </div>`}
+    ${pv === 'identidad' && html`<${FeelingMarca} m=${m} yo=${yo} />`}
     ${puedeBorrar && html`<p class="st-pie"><button class="btn peligro" onClick=${borrar}>${I('papelera')}Borrar marca</button></p>`}`;
 }
 

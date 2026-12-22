@@ -648,3 +648,10 @@
 .pe-aviso { color: #b85a1c; }
 .pe-quitar { justify-self: start; }
 .cr-cara { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: -5px; }
+/* 22 dic · Fotos con IA por sesión web */
+.cx-ia { display: grid; gap: 12px; }
+.cx-ia-srv { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--trazo); border-radius: 12px; background: var(--humo); max-width: 420px; }
+.cx-ia > .btn { justify-self: start; }
+.pz-foto { display: grid; gap: 8px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--trazo); border-radius: 12px; background: var(--humo); }
+.pz-foto-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pz-foto-fila input { flex: 1; min-width: 200px; }

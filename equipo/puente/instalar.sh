@@ -35,6 +35,11 @@ mkdir -p "$DEST" "$HOME/Library/Logs"
 curl -fsSL "$BASE/puente.py" -o "$DEST/puente.py"
 curl -fsSL "$BASE/logo-spark.png" -o "$DEST/logo-spark.png"
 curl -fsSL "$BASE/instalar.sh" -o "$DEST/instalar.sh"
+curl -fsSL "$BASE/ia_web.py" -o "$DEST/ia_web.py"
+# Fotos con IA con la sesión de Gemini/ChatGPT de cada quien: navegador del puente (Playwright usa el Chrome instalado).
+echo "Preparando el navegador del puente para las fotos con IA…"
+if [ ! -x "$DEST/venv-web/bin/python" ]; then /usr/bin/python3 -m venv "$DEST/venv-web"; fi
+"$DEST/venv-web/bin/pip" install -q --disable-pip-version-check --upgrade playwright || echo "Aviso: no se pudo instalar el navegador del puente; las fotos con IA no estarán en esta Mac."
 [ -n "$PARA" ] && [ ! -f "$DEST/config.json" ] && printf '{"para": "%s"}' "$PARA" > "$DEST/config.json"
 c "3/3 · Entra con tu cuenta del Portal"
 /usr/bin/python3 "$DEST/puente.py" configurar </dev/tty
@@ -54,5 +59,6 @@ cat > "$PLIST" <<PL
 PL
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
+echo "Para las fotos con IA: en Studio › Conexiones da clic en «Abrir sesión en mi Mac» e inicia sesión en Gemini o ChatGPT."
 c "Listo: tu Mac ya trabaja para Spark Studio."
 echo "En Studio › Conexiones verás tu Mac como «Activa» en uno o dos minutos. Puedes cerrar esta ventana."

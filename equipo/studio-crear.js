@@ -7,6 +7,7 @@ import { I } from './ui.js?v=202612111700';
 import { guardarStudio, guardarMarca } from './store.js?v=202612111700';
 import { Cabecera, Logo, marcasDe } from './studio.js?v=202612111700';
 import { personasListas } from './studio-personas.js?v=202612111700';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612111700';
 import { FORMATOS, TIPOS_VIDEO, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612111700';
 import { promptSeo, esSeo } from './studio-seo.js?v=202612111700';
 import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612111700';
@@ -115,8 +116,8 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
   });
   // 22 dic: foto hecha con IA (Gemini), con o sin una persona de la marca. Por omisión sí, si hay una Mac con la llave.
   const VISUALES = ['post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'];
-  const geminiListo = (db.studio_encargos || []).some((l) => l.tipo === 'latido' && l.gemini && Date.now() - new Date(l.cuando).getTime() < 6 * 60000)
-    && !((db.studio_encargos || []).find((e) => e.id === 'studio-conexiones')?.apagadas || []).includes('geminiimg');
+  const fIA = fotosIA(db);
+  const geminiListo = fIA.listo;
   const [foto, setFoto] = useState(() => (geminiListo ? { persona: null, escena: '' } : null));
   if (!m) return html`<${Cabecera} titulo="Crear" /><section class="pt-panel"><p class="pt-vacio">Este cliente ya no existe.</p></section>`;
   const cd = (c) => setD((x) => ({ ...x, ...c }));
@@ -170,7 +171,7 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
   const lo = video ? (TIPOS_VIDEO.find((x) => x.id === d.tipoVideo)?.t || '') : '';
   const queHara = seo ? { blog: 'Investiga la palabra en Semrush y escribe el artículo con su meta descripción.', meta: 'Escribe variantes del anuncio (texto principal, titular y llamada a la acción).', google: 'Escribe titulares y descripciones para la campaña de búsqueda.', landing: 'Arma la landing con sus secciones y textos.' }[d.formato]
     : video ? { animacion: 'Hace la animación de marca y te deja el video listo para revisar.', heygen: 'Escribe el guion para el avatar de HeyGen.', generativa: 'Escribe los prompts de escena para el generador de video.', grabado: d.video_drive.trim() ? 'Edita tu video: cortes, subtítulos, reencuadre y logo.' : 'Crea la pieza; pega el enlace del video en Drive para que Claude lo edite.' }[d.tipoVideo]
-    : d.formato === 'texto' ? 'Escribe el copy con el tono de la marca.' : `${foto && VISUALES.includes(d.formato) ? `Gemini genera la foto${foto.persona ? ' con ' + ((m.personas || []).find((x) => x.id === foto.persona)?.nombre || '') : ''} y Claude ` : ''}diseña ${f.laminas ? 'el carrusel' : 'la imagen'} con sus colores, tipografías y logo, y escribe el copy.`;
+    : d.formato === 'texto' ? 'Escribe el copy con el tono de la marca.' : `${foto && VISUALES.includes(d.formato) ? `${NOMBRE_MOTOR[foto.motor] || 'Gemini'} genera la foto${foto.persona ? ' con ' + ((m.personas || []).find((x) => x.id === foto.persona)?.nombre || '') : ''} y Claude ` : ''}diseña ${f.laminas ? 'el carrusel' : 'la imagen'} con sus colores, tipografías y logo, y escribe el copy.`;
 
   return html`<${Cabecera} titulo="Crear una pieza" sub=${m.nombre + (deLista ? ' · desde una idea de Claude' : deChat ? ' · desde el chat' : '')}>
       <a class="btn" href=${base(area, m)}>${I('adelante', 'rot-180')}Volver</a><//>
@@ -205,8 +206,9 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
       <label class="ob-campo"><span>Ángulo o datos (opcional)</span><textarea class="control" rows="2" placeholder="Enfoque, dato clave, llamada a la acción…" value=${d.brief} onInput=${(e) => cd({ brief: e.target.value })}></textarea></label>
       ${VISUALES.includes(d.formato) && html`<p class="cr-etq">Foto con IA</p>
         <div class="cr-chips">${sug(!foto, 'Sin foto (solo diseño)', () => setFoto(null))}
-          ${sug(foto && !foto.persona, html`${I('diseno')}Foto sin personas`, () => (geminiListo ? setFoto({ persona: null, escena: foto?.escena || '' }) : toast('Falta conectar Gemini en una Mac del puente')))}
-          ${personasListas(m).map((x) => sug(foto?.persona === x.id, html`${x.fotos[0]?.miniatura ? html`<img class="cr-cara" src=${x.fotos[0].miniatura} alt="" />` : I('persona')}Con ${x.nombre}`, () => (geminiListo ? setFoto({ persona: x.id, escena: foto?.escena || '' }) : toast('Falta conectar Gemini en una Mac del puente')), x.rol))}</div>
+          ${sug(foto && !foto.persona, html`${I('diseno')}Foto sin personas`, () => (geminiListo ? setFoto({ persona: null, escena: foto?.escena || '' }) : toast('Falta abrir sesión de Gemini o ChatGPT: Studio › Conexiones')))}
+          ${personasListas(m).map((x) => sug(foto?.persona === x.id, html`${x.fotos[0]?.miniatura ? html`<img class="cr-cara" src=${x.fotos[0].miniatura} alt="" />` : I('persona')}Con ${x.nombre}`, () => (geminiListo ? setFoto({ persona: x.id, escena: foto?.escena || '' }) : toast('Falta abrir sesión de Gemini o ChatGPT: Studio › Conexiones')), x.rol))}</div>
+        ${foto && fIA.motores.length > 1 && html`<div class="cr-chips">${sug(!foto.motor, 'La que esté libre', () => setFoto({ ...foto, motor: undefined }))}${fIA.motores.map((x) => sug(foto.motor === x, 'Con ' + NOMBRE_MOTOR[x], () => setFoto({ ...foto, motor: x })))}</div>`}
         ${foto && html`<input class="control" placeholder="Escena (opcional): ej. en su consultorio, explicando con una tableta, luz de ventana" value=${foto.escena} onInput=${(e) => setFoto({ ...foto, escena: e.target.value })} />`}
         ${!personasListas(m).length && html`<p class="st-meta">Para que salgan el vocero o los médicos, agrégalos en la ficha › <a href=${'#/studio/marca/' + m.id + '/personas'}>Personas y automático</a>.</p>`}`}
       ${(d.formato === 'blog' || d.formato === 'google') && html`<label class="ob-campo"><span>Palabra clave</span><input class="control" placeholder="La búsqueda que debe posicionar" value=${d.keyword} onInput=${(e) => cd({ keyword: e.target.value })} /></label>`}

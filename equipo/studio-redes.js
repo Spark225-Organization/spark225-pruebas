@@ -46,6 +46,7 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
 import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612111700';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612111700';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
 // Puente de Claude en la Mac: cada Mac conectada deja un latido cada 2 min (tipo «latido»; desde la 2.2, uno por Mac).
@@ -347,6 +348,17 @@ export function PiezaVista({ id, ctx }) {
     toast(puenteActivo(db) ? 'Pedido a Claude' : 'En fila: el puente está apagado');
   };
   const pasoI = ESTADOS.findIndex((e) => e.id === p.estado);
+  // 22 dic · Foto con IA de la pieza: se ajusta en la misma conversación de Gemini/ChatGPT o se pide una nueva; Claude rediseña encima.
+  const [ajusteFoto, setAjusteFoto] = useState('');
+  const pedirFoto = (nueva) => {
+    if (!fotosIA(db).listo) return toast('Falta abrir sesión de Gemini o ChatGPT: Studio › Conexiones');
+    if (!nueva && !ajusteFoto.trim()) return toast('Escribe qué cambiar de la foto');
+    const foto = { ...p.foto, ajuste: nueva ? '' : ajusteFoto.trim(), nueva: !!nueva };
+    guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente', foto }, yo);
+    if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
+    setAjusteFoto(''); setInd('');
+    toast(nueva ? 'Pedida una foto nueva' : 'Pedido el ajuste de la foto');
+  };
 
   return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
       <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}`}>${I('adelante', 'rot-180')}${m.nombre}</a>
@@ -387,6 +399,12 @@ export function PiezaVista({ id, ctx }) {
           <button class="btn sr-sec" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
         </div>`}
         ${usaPuente && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
+        ${!esVideo && p.motor === 'Claude' && p.foto && html`<div class="pz-foto">
+          <b>Foto con IA${p.foto.motor ? ' · ' + (NOMBRE_MOTOR[p.foto.motor] || p.foto.motor) : ''}${p.foto.persona ? ' · con ' + ((m.personas || []).find((x) => x.id === p.foto.persona)?.nombre || 'persona') : ''}</b>
+          ${!enCurso(enc) && html`<div class="pz-foto-fila"><input class="control" placeholder="Qué cambiar de la foto: más luz, que sonría, otro fondo…" value=${ajusteFoto} onInput=${(e) => setAjusteFoto(e.target.value)} />
+            <button class="btn" onClick=${() => pedirFoto(false)}>${I('diseno')}Ajustar foto</button><button class="btn sr-sec" onClick=${() => pedirFoto(true)}>Foto nueva</button></div>`}
+          ${p.foto.chat && html`<small class="st-meta"><a href=${p.foto.chat} target="_blank" rel="noopener">Ver la conversación en ${NOMBRE_MOTOR[p.foto.motor] || 'la IA'}</a> (con la misma cuenta). «Otra versión con Claude» reusa la foto actual.</small>`}
+        </div>`}
         ${usaPuente && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
         ${origen && html`<p class="st-meta">Arte de <a href=${'#/studio/pieza/' + origen.id}>${origen.tema || 'otra pieza'}</a></p>`}
       </section>`}

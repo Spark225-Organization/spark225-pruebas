@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.4'
+VERSION = '2.5'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -337,16 +337,97 @@ def persona_de(m, pid):
     return next((x for x in (m.get('personas') or []) if x.get('id') == pid), None) if pid else None
 
 
+# 2.5 · IA por navegador: la app web de Gemini/ChatGPT con la sesión de la persona, en el Chrome del puente (ia_web.py). Sin API.
+DIR_PUENTE = os.path.dirname(CONFIG)
+IA_WEB = os.path.join(DIR_PUENTE, 'ia_web.py')
+PY_WEB = os.path.join(DIR_PUENTE, 'venv-web', 'bin', 'python')
+NOMBRE_MOTOR = {'gemini': 'Gemini', 'chatgpt': 'ChatGPT', 'api': 'Gemini (API)'}
+SESION_IA = {'proc': None}
+
+
+def ia_web_instalado():
+    return os.path.exists(IA_WEB) and os.path.exists(PY_WEB)
+
+
+def ia_web(args, timeout=420):
+    if SESION_IA['proc'] and SESION_IA['proc'].poll() is None:
+        raise RuntimeError('La ventana para iniciar sesión en Gemini/ChatGPT sigue abierta en la Mac: ciérrala y vuelve a intentar.')
+    r = subprocess.run([PY_WEB, '-I', IA_WEB] + args, capture_output=True, text=True, timeout=timeout)
+    ult = [l for l in (r.stdout or '').strip().splitlines() if l.startswith('{')]
+    if not ult:
+        raise RuntimeError('El navegador del puente falló: ' + ((r.stderr or r.stdout or '').strip().splitlines() or ['sin detalle'])[-1][:300])
+    return json.loads(ult[-1])
+
+
+def ia_web_estado(forzar=False):
+    """¿Hay sesión de Gemini/ChatGPT en el Chrome del puente? Se revisa cada 6 h (abre Chrome fuera de pantalla unos segundos)."""
+    c = config()
+    est = c.get('ia_web') or {}
+    if not ia_web_instalado():
+        return {}
+    if forzar or time.time() - est.get('cuando', 0) > 6 * 3600:
+        try:
+            nuevo = ia_web(['estado'], 150)
+            if 'gemini' in nuevo:
+                est = {'gemini': bool(nuevo['gemini']), 'chatgpt': bool(nuevo['chatgpt']), 'cuando': time.time()}
+                c = config(); c['ia_web'] = est; json.dump(c, open(CONFIG, 'w'))
+        except Exception as x:
+            log('No se pudo revisar la sesión de IA web:', x)
+    return est
+
+
+def marcar_sesion(servicio, ok):
+    c = config()
+    est = c.get('ia_web') or {}
+    est[servicio] = ok
+    est.setdefault('cuando', time.time())
+    c['ia_web'] = est
+    json.dump(c, open(CONFIG, 'w'))
+
+
+def elegir_motor(foto):
+    """Motor de la foto: el que pidió la pieza o el preferido de esta Mac; si no, la app web con sesión y, al final, la API."""
+    est = (config().get('ia_web') or {}) if ia_web_instalado() else {}
+    pedido = foto.get('motor') or config().get('motor_foto')
+    if pedido == 'api' and gemini_clave():
+        return 'api'
+    if pedido in ('gemini', 'chatgpt') and est.get(pedido):
+        return pedido
+    if pedido in ('gemini', 'chatgpt') and ia_web_instalado():
+        return pedido  # que intente: si no hay sesión, el error lo dice claro
+    for s in ('gemini', 'chatgpt'):
+        if est.get(s):
+            return s
+    if gemini_clave():
+        return 'api'
+    if ia_web_instalado():
+        return 'gemini'
+    raise RuntimeError('Esta Mac no tiene cómo hacer fotos con IA: en Studio › Conexiones, «Abrir sesión de Gemini en mi Mac».')
+
+
+def chat_de_marca(b, m, servicio):
+    return ((m.get('ia_chats') or {}).get(b.yo) or {}).get(servicio)
+
+
+def guardar_chat_de_marca(b, m, servicio, url):
+    if not url or chat_de_marca(b, m, servicio) == url:
+        return
+    m2 = b.doc('studio_marcas', m['id']) or m  # se relee para no pisar cambios de la ficha
+    chats = m2.get('ia_chats') or {}
+    chats.setdefault(b.yo, {})[servicio] = url
+    m2['ia_chats'] = chats
+    b.guardar('studio_marcas', m2)
+    m['ia_chats'] = chats
+
+
 def foto_ia(b, m, foto, formato, carpeta, tema=''):
-    """Genera con Gemini la foto de la pieza; si lleva a una persona de la marca, usa sus fotos de referencia (solo con autorización)."""
+    """Genera la foto de la pieza (app web de Gemini/ChatGPT o API de Gemini). Si lleva a una persona de la marca, usa sus fotos de referencia
+    (solo con autorización). Regresa (ruta, persona, info) con info = {motor, chat}."""
     exigir('geminiimg')
-    clave = gemini_clave()
-    if not clave:
-        raise RuntimeError('Esta Mac no tiene la llave de Gemini: guárdala con «puente.py gemini»')
     per = persona_de(m, foto.get('persona'))
-    partes, refs = [], 0
     if foto.get('persona') and not per:
         raise RuntimeError('La persona elegida ya no está en la ficha de la marca')
+    refs = []
     if per:
         if not (per.get('autorizacion') or {}).get('si'):
             raise RuntimeError(f"Falta la autorización de {per.get('nombre')} para usar su imagen con IA (ficha › Personas)")
@@ -354,24 +435,57 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
             try:
                 ruta = os.path.join(carpeta, f'ref-{i}.' + (f.get('ruta', '').rsplit('.', 1)[-1] or 'jpg'))
                 open(ruta, 'wb').write(b.bajar(f['ruta']))
-                partes.append({'inline_data': {'mime_type': 'image/jpeg', 'data': base64.b64encode(open(jpg(ruta, 1024, 85), 'rb').read()).decode()}})
-                refs += 1
+                refs.append(jpg(ruta, 1024, 85))
             except Exception as x:
                 log('No se pudo bajar una foto de referencia:', x)
         if not refs:
             raise RuntimeError(f"{per.get('nombre')} no tiene fotos de referencia en la ficha")
     colores = ', '.join(c.get('hex', '') for c in (m.get('colores') or [])[:4])
     escena = (foto.get('escena') or '').strip() or f'Escena que ilustre: {tema}'
+    aspecto = ASPECTO.get(formato, '4:5')
     texto = [f'Fotografía publicitaria realista para redes sociales de «{m.get("nombre")}». Escena: {escena}.']
     if per:
         texto.append(f"La persona principal es {per.get('nombre')} ({per.get('rol') or 'vocero de la marca'}{', ' + per['descripcion'] if per.get('descripcion') else ''}). "
-                     f'Las {refs} imágenes adjuntas son fotos reales de esa persona: conserva fielmente su rostro, rasgos, tono de piel y complexión; que se reconozca a primera vista.')
+                     f'Las {len(refs)} imágenes adjuntas son fotos reales de esa persona: conserva fielmente su rostro, rasgos, tono de piel y complexión; que se reconozca a primera vista.')
         if per.get('medico'):
             texto.append('Es profesional de la salud: escena profesional y sobria; nunca recomendando un producto ni con pacientes identificables.')
     texto.append('Sin texto, letras, logos ni marcas de agua en la imagen. Iluminación natural, estilo editorial, profundidad de campo; deja una zona limpia para poner texto encima.'
                  + (f' Que los tonos armonicen con estos colores de marca: {colores}.' if colores else ''))
+    if foto.get('ajuste'):
+        texto.append('AJUSTE PEDIDO: ' + foto['ajuste'].strip())
+    motor = elegir_motor(foto)
+    if motor == 'api':
+        return foto_api(m, texto, refs, aspecto, carpeta), per, {'motor': 'api', 'chat': None}
+    # App web: una conversación por marca (y la de la pieza para los ajustes), con el contexto de la marca al empezar.
+    chat = foto.get('chat') if foto.get('ajuste') else None
+    chat = chat or chat_de_marca(b, m, motor)
+    if foto.get('ajuste') and foto.get('chat'):
+        pedido = f'Ajusta la última imagen que hiciste ({aspecto}, fotografía, sin texto): {foto["ajuste"].strip()}.' + (' Usa otra vez las fotos de referencia adjuntas para el rostro.' if refs else '')
+    else:
+        intro = '' if chat else (f'En esta conversación te pediré las fotos para la publicidad de «{m.get("nombre")}»'
+                                 + (f' ({m.get("giro") or m.get("descripcion") or ""})' if (m.get('giro') or m.get('descripcion')) else '')
+                                 + (f', con tono {m.get("tono")}' if m.get('tono') else '') + '. Mantén un estilo visual consistente entre fotos. ')
+        pedido = intro + f'Genera una imagen en formato {aspecto} ({ {"4:5": "vertical", "9:16": "vertical alta", "1:1": "cuadrada", "16:9": "horizontal"}.get(aspecto, "vertical") }). ' + ' '.join(texto)
+    ped = {'servicio': motor, 'chat': chat, 'texto': pedido, 'refs': refs, 'salida': os.path.join(carpeta, 'foto')}
+    json.dump(ped, open(os.path.join(carpeta, 'pedido.json'), 'w'))
+    r = ia_web(['generar', os.path.join(carpeta, 'pedido.json')])
+    if not r.get('ok'):
+        if 'sesión' in (r.get('error') or ''):
+            marcar_sesion(motor, False)
+        raise RuntimeError(f'{NOMBRE_MOTOR[motor]}: {r.get("error")}')
+    marcar_sesion(motor, True)
+    if not foto.get('ajuste'):
+        guardar_chat_de_marca(b, m, motor, r.get('chat'))
+    return r['ruta'], per, {'motor': motor, 'chat': r.get('chat')}
+
+
+def foto_api(m, texto, refs, aspecto, carpeta):
+    clave = gemini_clave()
+    if not clave:
+        raise RuntimeError('Esta Mac no tiene la llave de Gemini: guárdala con «puente.py gemini»')
+    partes = [{'inline_data': {'mime_type': 'image/jpeg', 'data': base64.b64encode(open(r, 'rb').read()).decode()}} for r in refs]
     cuerpo = {'contents': [{'parts': [{'text': ' '.join(texto)}] + partes}],
-              'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': ASPECTO.get(formato, '4:5')}}}
+              'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': aspecto}}}
     modelo = config().get('gemini_modelo') or 'gemini-2.5-flash-image'
     req = urllib.request.Request(f'https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent', data=json.dumps(cuerpo).encode(), method='POST',
                                  headers={'x-goog-api-key': clave, 'Content-Type': 'application/json'})
@@ -387,9 +501,19 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
                 ext = 'png' if 'png' in (dato.get('mimeType') or dato.get('mime_type') or '') else 'jpg'
                 ruta = os.path.join(carpeta, 'foto.' + ext)
                 open(ruta, 'wb').write(base64.b64decode(dato['data']))
-                return ruta, per
+                return ruta
     motivo = (res.get('promptFeedback') or {}).get('blockReason') or ((res.get('candidates') or [{}])[0].get('finishReason'))
     raise RuntimeError('Gemini no regresó imagen' + (f' ({motivo})' if motivo else ''))
+
+
+def trabajo_sesion_ia(b, e):
+    """Abre en la Mac de quien lo pidió el Chrome del puente para iniciar sesión en Gemini y ChatGPT (un clic desde Conexiones)."""
+    if not ia_web_instalado():
+        raise RuntimeError('A esta Mac le falta el navegador del puente: vuelve a correr el instalador de Conexiones (un comando).')
+    if SESION_IA['proc'] and SESION_IA['proc'].poll() is None:
+        return 'La ventana ya está abierta'
+    SESION_IA['proc'] = subprocess.Popen([PY_WEB, '-I', IA_WEB, 'sesion'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 'Se abrió Chrome en la Mac: inicia sesión y ciérralo'
 
 
 # ---------- Trabajos ----------
@@ -429,10 +553,25 @@ def trabajo_pieza(b, e):
     prompt = (e.get('prompt') or '') + '\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n') if e.get('indicaciones') else '')
     prompt += REGLAS_HTML % {'w': w, 'h': h, 'logo': txt_logo, 'cuantas': cuantas}
     foto = e.get('foto') or p.get('foto')
-    ruta_foto, persona = None, None
-    if foto and p.get('formato') in VISUALES and 'geminiimg' not in APAGADAS:
-        paso(b, e, 'Gemini genera la foto' + (' con ' + (persona_de(m, foto.get('persona')) or {}).get('nombre', '') if foto.get('persona') else '') + '…')
-        ruta_foto, persona = foto_ia(b, m, foto, p.get('formato'), carpeta, p.get('tema') or '')
+    ruta_foto, persona, reusada = None, None, False
+    rec_previo = b.doc('studio_recursos', p['foto_recurso']) if not e.get('foto') and p.get('foto') and p.get('foto_recurso') else None
+    if rec_previo and (rec_previo.get('archivo') or {}).get('ruta'):  # otra versión del diseño: se reusa la foto que ya tiene la pieza
+        try:
+            ext = rec_previo['archivo']['ruta'].rsplit('.', 1)[-1]
+            ruta_foto = os.path.join(carpeta, 'foto.' + ext)
+            open(ruta_foto, 'wb').write(b.bajar(rec_previo['archivo']['ruta']))
+            persona, info_foto, reusada = persona_de(m, foto.get('persona')), {'motor': foto.get('motor') or 'gemini', 'chat': foto.get('chat')}, True
+            herr_foto = NOMBRE_MOTOR.get(info_foto['motor'], 'Gemini').replace(' (API)', '')
+            prompt += (f'\nFOTO: en la misma carpeta está «{os.path.basename(ruta_foto)}», la fotografía de esta pieza ({ASPECTO.get(p.get("formato"), "4:5")}). '
+                       f'Úsala {"en la portada y en el cierre" if carrusel else ""} como imagen principal a sangre completa (<img src="{os.path.basename(ruta_foto)}"> con object-fit: cover), '
+                       'sin deformarla ni taparle la cara a la persona; pon el texto en la zona más limpia, con un degradado o bloque de color de la marca para que se lea.')
+        except Exception as x:
+            log('No se pudo reusar la foto, se hace otra:', x)
+            ruta_foto = None
+    if not ruta_foto and foto and p.get('formato') in VISUALES and 'geminiimg' not in APAGADAS:
+        paso(b, e, ('Ajustando la foto' if foto.get('ajuste') else 'Creando la foto con IA') + (' de ' + (persona_de(m, foto.get('persona')) or {}).get('nombre', '') if foto.get('persona') else '') + '…')
+        ruta_foto, persona, info_foto = foto_ia(b, m, foto, p.get('formato'), carpeta, p.get('tema') or '')
+        herr_foto = NOMBRE_MOTOR.get(info_foto['motor'], 'Gemini').replace(' (API)', '')
         nombre_foto = os.path.basename(ruta_foto)
         prompt += (f'\nFOTO: en la misma carpeta está «{nombre_foto}», una fotografía hecha para esta pieza ({ASPECTO.get(p.get("formato"), "4:5")}). '
                    f'Úsala {"en la portada y en el cierre" if carrusel else ""} como imagen principal a sangre completa (<img src="{nombre_foto}"> con object-fit: cover), '
@@ -460,15 +599,17 @@ def trabajo_pieza(b, e):
                                       'miniatura': data_url(mini), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
         ids.append(rid)
     paso(b, e, 'Guardando en la Biblioteca…')
-    if ruta_foto:  # la foto sola también queda en la Biblioteca, marcada como hecha con IA
+    rid_foto = p.get('foto_recurso') if reusada else None
+    if ruta_foto and not reusada:  # la foto sola también queda en la Biblioteca, marcada como hecha con IA
         rid = uid('rc')
         ext = ruta_foto.rsplit('.', 1)[-1]
         datos = open(ruta_foto, 'rb').read()
-        b.subir(f"{m['id']}/{rid}-gemini.{ext}", datos, 'image/' + ('png' if ext == 'png' else 'jpeg'))
-        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'Foto IA · {base_nombre}', 'tipo': 'imagen', 'herramienta': 'Gemini', 'ia': True,
+        b.subir(f"{m['id']}/{rid}-foto-ia.{ext}", datos, 'image/' + ('png' if ext == 'png' else 'jpeg'))
+        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'Foto IA · {base_nombre}', 'tipo': 'imagen', 'herramienta': herr_foto, 'ia': True,
                                       'nota': (foto.get('escena') or '') + (f" · con {persona.get('nombre')}" if persona else ''),
-                                      'archivo': {'ruta': f"{m['id']}/{rid}-gemini.{ext}", 'mime': 'image/' + ('png' if ext == 'png' else 'jpeg'), 'tam': len(datos), 'nombre': 'foto.' + ext},
+                                      'archivo': {'ruta': f"{m['id']}/{rid}-foto-ia.{ext}", 'mime': 'image/' + ('png' if ext == 'png' else 'jpeg'), 'tam': len(datos), 'nombre': 'foto.' + ext},
                                       'miniatura': data_url(jpg(ruta_foto, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+        rid_foto = rid
     if carrusel and len(jpgs) > 1:  # LinkedIn publica carruseles como documento PDF
         pdf = pdf_de_jpgs(jpgs, os.path.join(carpeta, 'carrusel.pdf'))
         rid = uid('rc')
@@ -488,10 +629,13 @@ def trabajo_pieza(b, e):
     p['versiones'] = versiones
     if r.get('copy') and not (p.get('copy') or '').strip():
         p['copy'] = r['copy']
-    nota = 'Claude hizo la versión %d' % len(versiones) + (' con foto de Gemini' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
+    nota = 'Claude hizo la versión %d' % len(versiones) + (f' con foto de {herr_foto}' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
     if ruta_foto:
         p['ia'] = True  # al publicar, marcar el post como contenido hecho con IA
+        p['foto'] = {k: v for k, v in dict(foto, motor=info_foto['motor'], chat=info_foto.get('chat') or foto.get('chat')).items() if k not in ('ajuste', 'nueva')}
+        p['foto_recurso'] = rid_foto
+        versiones[-1]['foto'] = {'motor': info_foto['motor'], 'ajuste': foto.get('ajuste') or '', 'reusada': reusada, 'recurso': rid_foto}
         if persona:
             p['personas'] = [persona['id']]
             p['comentarios'].append({'quien': e.get('por'), 'cuando': ahora(), 'sistema': True, 'texto': f"La foto muestra a {persona.get('nombre')} generado con IA: "
@@ -548,7 +692,7 @@ def automatico(b):
                 log('Automático: pido parrilla', m['nombre'], mes)
             continue
         personas = [x for x in (m.get('personas') or []) if (x.get('autorizacion') or {}).get('si') and x.get('fotos')] if a.get('personas', True) else []
-        con_foto = a.get('fotos', True) and 'geminiimg' not in APAGADAS and bool(gemini_clave())
+        con_foto = a.get('fotos', True) and 'geminiimg' not in APAGADAS and (bool(gemini_clave()) or any((config().get('ia_web') or {}).get(k) for k in ('gemini', 'chatgpt')))
         lista = [{'id': p['id'], 'fecha': p.get('fecha'), 'red': p.get('red'), 'formato': p.get('formato'), 'tema': p.get('tema'), 'brief': p.get('brief'), 'copy': p.get('copy')} for p in ideas]
         prompt = f"""Eres director creativo de Spark225 para la marca «{m.get('nombre')}». Prepara estas piezas para que se diseñen solas.
 
@@ -1594,7 +1738,7 @@ def guardar_wordpress(dominio):
     print(f'Listo: clave guardada en el Llavero para {d} (usuario {yo.get("name")}). Studio ya puede subir blogs como borrador.')
 
 
-TRABAJOS = {'metricool': trabajo_metricool, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
+TRABAJOS = {'metricool': trabajo_metricool, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'sesion_ia': trabajo_sesion_ia, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
 
 
 CONECTORES = {'lista': [], 'cuando': 0}
@@ -1620,7 +1764,9 @@ def leer_conectores():
 def latido(b, estado='activo'):
     c = config()
     b.guardar('studio_encargos', {'id': ID_LATIDO, 'tipo': 'latido', 'cuando': ahora(), 'estado': estado, 'maquina': MAQUINA, 'version': VERSION,
-                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores(), 'wp': sorted((c.get('wp') or {}).keys()), 'gemini': bool(gemini_clave())})
+                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores(), 'wp': sorted((c.get('wp') or {}).keys()), 'gemini': bool(gemini_clave()),
+                                  'iaweb': ({k: bool((c.get('ia_web') or {}).get(k)) for k in ('gemini', 'chatgpt')} if ia_web_instalado() else None),
+                                  'motor_foto': c.get('motor_foto')})
 
 
 # 2.0 · Studio muestra en qué paso va cada encargo (tarjeta de progreso).
@@ -1628,7 +1774,7 @@ PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las
                 'ideas': 'Claude piensa ideas con la ficha del cliente…', 'seo': 'Claude investiga en Semrush y escribe…', 'seo_plan': 'Claude busca palabras en Semrush…',
                 'video_editar': 'Claude revisa y edita el video…', 'video_animar': 'Claude anima con la marca…', 'guion': 'Claude escribe el guion…',
                 'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…',
-                'metricool': 'Creando el borrador en Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…'}
+                'metricool': 'Creando el borrador en Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…', 'sesion_ia': 'Abriendo Chrome en tu Mac…'}
 
 
 def paso(b, e, texto):
@@ -1649,6 +1795,8 @@ def segundos_desde(iso):
 
 def me_toca(e, para, otros):
     """Primero el puente de quien lo pidió; si su Mac está apagada, lo toma cualquier puente prendido."""
+    if e.get('tipo') == 'sesion_ia':
+        return (e.get('para') or e.get('por')) == para
     if e.get('por') == para:
         return True
     duenos = {l.get('para') for l in otros}
@@ -1753,6 +1901,12 @@ def main():
                 automatico(b)
             except Exception as x:
                 log('Fallo el modo automático:', x)
+        if SESION_IA['proc'] and SESION_IA['proc'].poll() is not None:
+            SESION_IA['proc'] = None
+            ia_web_estado(forzar=True)
+            latido(b)
+        elif not SESION_IA['proc']:
+            ia_web_estado()
         try:
             revisar(b)
         except SystemExit:

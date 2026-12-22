@@ -8,11 +8,11 @@ import { I } from './ui.js?v=202612111700';
 import { guardarMarca, nuevoIdStudio, nube, store } from './store.js?v=202612111700';
 import { subirArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612111700';
 import { miniaturaDe } from './studio.js?v=202612111700';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612111700';
 
 export const ROLES = ['Vocero o director', 'Médico', 'Colaborador', 'Embajador', 'Otro'];
 export const personasListas = (m) => (m?.personas || []).filter((x) => x.autorizacion?.si && (x.fotos || []).length);
-const CMD_GEMINI = 'python3 "$HOME/Library/Application Support/PuenteStudio/puente.py" gemini';
-const geminiListo = (db) => (db.studio_encargos || []).some((l) => l.tipo === 'latido' && l.gemini && Date.now() - new Date(l.cuando).getTime() < 6 * 60000);
+
 
 function Persona({ m, x, yo, toast, abierta, abrir }) {
   const [subiendo, setSubiendo] = useState(0);
@@ -80,25 +80,28 @@ export function PersonasAuto({ m, yo, db, toast }) {
     setAbierta(id);
   };
   const listas = personasListas(m);
-  const gem = geminiListo(db);
+  const fIA = fotosIA(db);
+  const gem = fIA.listo;
+  const chats = Object.entries(m.ia_chats || {}).flatMap(([quien, c]) => Object.entries(c || {}).map(([srv, url]) => ({ quien, srv, url })));
   return html`<section class="pt-panel fi-sitio">
       <div class="pe-tit"><h2 class="fi-h2">Modo automático</h2>
         <button class=${'cx-switch' + (a.activo ? ' on' : '')} role="switch" aria-checked=${a.activo ? 'true' : 'false'} aria-label="Modo automático" onClick=${() => { ca({ activo: !a.activo, desde: a.desde || new Date().toISOString() }); toast(a.activo ? 'Modo automático apagado' : 'Modo automático prendido: Claude empieza en la próxima hora'); }}><i></i></button></div>
-      <p class="st-meta">Cada semana Claude toma lo que viene en el calendario (y si no hay nada, propone la parrilla), escribe el copy, decide la foto, Gemini la genera y Claude diseña la pieza con la marca. Todo llega a «Por aprobar»; nada se publica solo.</p>
+      <p class="st-meta">Cada semana Claude toma lo que viene en el calendario (y si no hay nada, propone la parrilla), escribe el copy, decide la foto, Gemini o ChatGPT la genera con tu sesión y Claude diseña la pieza con la marca. Todo llega a «Por aprobar»; nada se publica solo.</p>
       <div class="fi-fila">
         <label class="ob-campo"><span>Piezas por semana</span><select class="control" value=${a.porSemana || 3} onChange=${(e) => ca({ porSemana: +e.target.value })}>${[1, 2, 3, 4, 5, 7, 10].map((n) => html`<option key=${n} value=${n}>${n}</option>`)}</select></label>
-        <label class="st-check"><input type="checkbox" checked=${a.fotos !== false} onChange=${(e) => ca({ fotos: e.target.checked })} /><span>Fotos con IA (Gemini)</span></label>
+        <label class="st-check"><input type="checkbox" checked=${a.fotos !== false} onChange=${(e) => ca({ fotos: e.target.checked })} /><span>Fotos con IA (Gemini o ChatGPT)</span></label>
         <label class="st-check"><input type="checkbox" checked=${a.personas !== false} onChange=${(e) => ca({ personas: e.target.checked })} /><span>Usar a las personas de la marca</span></label>
       </div>
       <ul class="ws-checks">
-        <li class=${gem ? 'ok' : 'mal'}>${gem ? 'Gemini conectado en una Mac del puente' : html`Falta la llave de Gemini: en la Mac del puente corre <code>${CMD_GEMINI}</code>`}</li>
+        <li class=${gem ? 'ok' : 'mal'}>${gem ? `Fotos con ${fIA.motores.map((x) => NOMBRE_MOTOR[x]).join(' y ')} en una Mac del puente` : html`Falta abrir sesión de Gemini o ChatGPT: <a href="#/studio/conexiones">Conexiones › Abrir sesión en mi Mac</a>`}</li>
         <li class=${listas.length ? 'ok' : 'gris'}>${listas.length ? `${listas.length} persona${listas.length > 1 ? 's' : ''} lista${listas.length > 1 ? 's' : ''} para salir en las fotos` : 'Sin personas listas: las fotos saldrán sin caras reconocibles'}</li>
         <li class=${m.aprueba ? 'ok' : 'gris'}>${m.aprueba ? 'Las piezas llegan a quien aprueba este cliente' : 'Las piezas llegan a un administrador (puedes elegir quién aprueba en Identidad)'}</li>
       </ul>
+      ${chats.length > 0 && html`<p class="st-meta">Conversación de este cliente: ${chats.map((c, i) => html`${i ? ' · ' : ''}<a key=${c.url} href=${c.url} target="_blank" rel="noopener">${NOMBRE_MOTOR[c.srv] || c.srv} (${(store.get().personas || []).find((p) => p.id === c.quien)?.corto || c.quien})</a>`)}. Ábrela con la misma cuenta para ver o seguir las fotos.</p>`}
     </section>
     <section class="pt-panel fi-sitio">
       <div class="pe-tit"><h2 class="fi-h2">Personas de la marca</h2><button class="btn" onClick=${nueva}>${I('mas')}Agregar persona</button></div>
-      <p class="st-meta">Quien da la cara por la marca: el vocero, los médicos, el equipo. Con sus fotos, Gemini los pone en escenas reales para que la publicidad no se vea plana.</p>
+      <p class="st-meta">Quien da la cara por la marca: el vocero, los médicos, el equipo. Con sus fotos, la IA los pone en escenas reales para que la publicidad no se vea plana.</p>
       ${(m.personas || []).length === 0 && html`<p class="pt-vacio">Todavía no hay personas. Agrega al vocero o a los médicos con su autorización.</p>`}
       <ul class="pe-lista">${(m.personas || []).map((x) => html`<${Persona} key=${x.id} m=${m} x=${x} yo=${yo} toast=${toast} abierta=${abierta === x.id} abrir=${() => setAbierta(abierta === x.id ? null : x.id)} />`)}</ul>
     </section>`;

@@ -17,7 +17,7 @@ export const HERRAMIENTAS = [
   { id: 'consensus', t: 'Consensus', hace: 'Resumen de estudios científicos', conector: 'Consensus', grupo: 'Investigación' },
   { id: 'metricool', t: 'Metricool', hace: 'Lee métricas de redes para reportes (no publica)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
   { id: 'metaads', t: 'Meta Ads', hace: 'Lee campañas de Meta para reportes (no cambia nada)', conector: 'MCP Meta Ads', grupo: 'Redes' },
-  { id: 'geminiimg', t: 'Gemini (imágenes)', hace: 'Fotos con IA para las piezas, con las caras de las personas de la marca', grupo: 'Imagen y video', local: 'gemini' },
+  { id: 'geminiimg', t: 'Fotos con IA (Gemini o ChatGPT)', hace: 'Fotos para las piezas, con las caras de las personas de la marca, usando tu sesión de Gemini o ChatGPT', grupo: 'Imagen y video', local: 'gemini' },
   { id: 'heygen', t: 'HeyGen', hace: 'Videos con avatar', conector: 'HyperFrames by HeyGen', grupo: 'Imagen y video' },
   { id: 'higgsfield', t: 'Higgsfield', hace: 'Video e imagen con IA generativa', conector: 'Higgsfield', grupo: 'Imagen y video' },
   { id: 'editor', t: 'Editor Spark', hace: 'Corta, subtitula y anima videos grabados en la Mac del puente', grupo: 'Imagen y video', local: true },
@@ -30,6 +30,16 @@ export const apagadas = (db) => (db.studio_encargos || []).find((e) => e.id === 
 export const herramientaActiva = (db, id) => !apagadas(db).includes(id);
 export const latidos = (db) => (db.studio_encargos || []).filter((e) => e.tipo === 'latido');
 const vivo = (l) => l.estado === 'activo' && Date.now() - new Date(l.cuando).getTime() < SEIS_MIN;
+// 22 dic · Fotos con IA: cada Mac dice si tiene sesión de Gemini/ChatGPT en su navegador del puente (iaweb) o la llave de la API (gemini).
+export const fotosIA = (db) => {
+  const v = latidos(db).filter(vivo);
+  const motores = [];
+  if (v.some((l) => l.iaweb?.gemini)) motores.push('gemini');
+  if (v.some((l) => l.iaweb?.chatgpt)) motores.push('chatgpt');
+  if (!motores.includes('gemini') && v.some((l) => l.gemini)) motores.push('api');
+  return { listo: motores.length > 0 && herramientaActiva(db, 'geminiimg'), motores };
+};
+export const NOMBRE_MOTOR = { gemini: 'Gemini', chatgpt: 'ChatGPT', api: 'Gemini (API)' };
 const hace = (iso) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 2 ? 'hace un momento' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`;
@@ -54,6 +64,12 @@ export function Conexiones({ ctx }) {
     guardarStudio('studio_encargos', { id: ID_CONEXIONES, tipo: 'conexiones', apagadas: nuevas }, yo);
     toast(`${h.t} ${nuevas.includes(h.id) ? 'apagada: Studio deja de usarla' : 'prendida'}`);
   };
+  const abrirSesion = () => {
+    if (!mia || !vivo(mia)) return toast('Tu Mac tiene que estar prendida con el puente');
+    if (!('iaweb' in mia) || mia.iaweb === null) return toast('Tu Mac necesita el puente nuevo: corre otra vez el comando de «Reinstalar»');
+    guardarStudio('studio_encargos', { tipo: 'sesion_ia', para: yo, estado: 'pendiente' }, yo);
+    toast('En unos segundos se abre Chrome en tu Mac: inicia sesión y ciérralo con Cmd + Q');
+  };
   const copiar = async () => {
     try { await navigator.clipboard.writeText(comando(yo)); toast('Comando copiado: pégalo en Terminal'); } catch { toast('Selecciona el comando y cópialo'); }
   };
@@ -61,7 +77,7 @@ export function Conexiones({ ctx }) {
   const estadoDe = (h) => {
     if (off.includes(h.id)) return { c: 'off', t: 'Apagada' };
     if (h.manual) return { c: 'ok', t: 'Manual' };
-    if (h.local === 'gemini') return lats.some((l) => vivo(l) && l.gemini) ? { c: 'ok', t: 'Llave en una Mac' } : { c: 'falta', t: 'Falta la llave' };
+    if (h.local === 'gemini') { const f = fotosIA(db); return f.motores.length ? { c: 'ok', t: f.motores.map((x) => NOMBRE_MOTOR[x]).join(' y ') } : { c: 'falta', t: 'Falta abrir sesión' }; }
     if (h.local) return { c: lats.some(vivo) ? 'ok' : 'gris', t: lats.some(vivo) ? 'En la Mac del puente' : 'Sin Mac prendida' };
     if (!(h.conector in vistos)) return { c: 'gris', t: lats.some(vivo) ? 'No está en Claude' : 'Sin Mac prendida' };
     return vistos[h.conector] ? { c: 'ok', t: 'Conectada' } : { c: 'falta', t: 'Falta autorizar' };
@@ -94,6 +110,25 @@ export function Conexiones({ ctx }) {
           </ol>
           ${mia && html`<button class="btn sr-sec" onClick=${() => setAbierto(false)}>Cerrar</button>`}
         </div>`}
+    </section>
+
+    <section class="pt-panel cx-panel">
+      <div class="cx-tit"><h2>Fotos con IA en tu Mac</h2><span class="st-meta">Studio usa tu propia cuenta de Gemini o ChatGPT, en un Chrome aparte del puente, sin pagar API. Cada cliente tiene su conversación.</span></div>
+      ${mia
+        ? html`<div class="cx-ia">
+            ${['gemini', 'chatgpt'].map((s) => {
+              const ok = mia.iaweb?.[s];
+              return html`<div key=${s} class="cx-ia-srv"><b>${NOMBRE_MOTOR[s]}</b><span class=${'cx-estado ' + (ok ? 'ok' : 'falta')}>${ok ? 'Sesión abierta' : 'Sin sesión'}</span></div>`;
+            })}
+            <button class="btn prim" onClick=${abrirSesion}>${I('enlace')}Abrir sesión en mi Mac</button>
+            <ol class="cx-pasos">
+              <li>Da clic: en tu Mac se abre un Chrome aparte con Gemini y ChatGPT.</li>
+              <li>Inicia sesión en los que tengas (tu cuenta de Google para Gemini). Las contraseñas las escribes tú.</li>
+              <li>Cierra esa ventana con <b>Cmd + Q</b>. En un minuto se ve aquí «Sesión abierta».</li>
+            </ol>
+            <p class="st-meta">Si Google o ChatGPT piden verificar que eres tú, vuelve a dar clic y resuélvelo en esa ventana.</p>
+          </div>`
+        : html`<p class="st-meta">Primero conecta tu Mac (arriba).</p>`}
     </section>
 
     <section class="pt-panel cx-panel">

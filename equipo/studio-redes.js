@@ -7,6 +7,7 @@ import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmi
 import { enlaceArchivoStudio } from './nube.js?v=202612111700';
 import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612111700';
 import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612111700';
+import { Visor, ImgGrande, posesDe } from './studio-galeria.js?v=202612111700';
 import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612111700';
 
 export const FORMATOS = [
@@ -66,7 +67,8 @@ function EstadoEncargo({ e, db }) {
   if (e.estado === 'error') return html`<p class="sr-encargo error">Claude no pudo: ${e.error}</p>`;
   return null;
 }
-const ultimaVersion = (p) => (p.versiones || [])[p.versiones.length - 1];
+// La versión elegida (A o B) manda al publicar; si nadie eligió, la última.
+const ultimaVersion = (p) => (p.versiones || []).find((x) => x.id === p.elegida) || (p.versiones || [])[(p.versiones || []).length - 1];
 const nombreDe = (db, id) => db.personas.find((x) => x.id === id)?.corto || 'Alguien';
 
 export function promptPieza(p, m, db, motor) {
@@ -240,6 +242,8 @@ export function PiezaVista({ id, ctx }) {
   const [coment, setComent] = useState('');
   const [verRec, setVerRec] = useState(null);
   const [verVersion, setVerVersion] = useState(null);
+  const [visor, setVisor] = useState(null);
+  const [promptFoto, setPromptFoto] = useState(null);
   if (!p) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">Esta pieza ya no existe.</p><a class="btn" href="#/studio/redes">Ver parrilla</a></section>`;
   const m = marcaDe(db, p.marca);
   if (!m) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">La marca de esta pieza ya no existe.</p></section>`;
@@ -255,6 +259,13 @@ export function PiezaVista({ id, ctx }) {
   const vi = verVersion ?? versiones.length - 1;
   const v = versiones[vi];
   const recs = (v?.recursos || []).map((rid) => recursoDe(db, rid)).filter(Boolean);
+  // A y B lado a lado: la pareja de la versión que se ve.
+  const pareja = v?.etiqueta === 'A' && versiones[vi + 1]?.etiqueta === 'B' ? [v, versiones[vi + 1]] : v?.etiqueta === 'B' && versiones[vi - 1]?.etiqueta === 'A' ? [versiones[vi - 1], v] : null;
+  // Todas las imágenes de todas las versiones, para el visor (de la más nueva a la más vieja).
+  const todas = versiones.map((x, i) => ({ x, i })).reverse().flatMap(({ x, i }) => (x.recursos || []).map((rid) => recursoDe(db, rid))
+    .filter((r) => r?.archivo && (r.archivo.mime || '').startsWith('image/')).map((r, j, arr) => ({ r, vid: x.id, titulo: `Versión ${i + 1}${x.etiqueta ? ' · opción ' + x.etiqueta : ''}${arr.length > 1 ? ' · lámina ' + (j + 1) : ''}`, etiqueta: (i + 1) + (x.etiqueta || '') })));
+  const abrirVisor = (r) => { const k = todas.findIndex((t) => t.r.id === r.id); if (k >= 0) setVisor(k); else setVerRec(r.id); };
+  const elegir = (x) => { const n = versiones.indexOf(x) + 1; cambiar({ elegida: x.id, ...comentar(`Eligió la opción ${x.etiqueta || ''} (versión ${n})`, { sistema: true }) }); toast(`Opción ${x.etiqueta || n} elegida`); };
   const redes = [...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])];
   const limite = LIMITE_COPY[p.red];
   const subir = async (files) => {
@@ -350,15 +361,27 @@ export function PiezaVista({ id, ctx }) {
   const pasoI = ESTADOS.findIndex((e) => e.id === p.estado);
   // 22 dic · Foto con IA de la pieza: se ajusta en la misma conversación de Gemini/ChatGPT o se pide una nueva; Claude rediseña encima.
   const [ajusteFoto, setAjusteFoto] = useState('');
-  const pedirFoto = (nueva) => {
-    if (!fotosIA(db).listo) return toast('Falta abrir sesión de Gemini o ChatGPT: Studio › Conexiones');
-    if (!nueva && !ajusteFoto.trim()) return toast('Escribe qué cambiar de la foto');
-    const foto = { ...p.foto, ajuste: nueva ? '' : ajusteFoto.trim(), nueva: !!nueva };
+  const poses = posesDe(db, m);
+  const encargarFoto = (foto, aviso) => {
     guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente', foto }, yo);
     if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
-    setAjusteFoto(''); setInd('');
-    toast(nueva ? 'Pedida una foto nueva' : 'Pedido el ajuste de la foto');
+    setAjusteFoto(''); setInd(''); setPromptFoto(null);
+    toast(aviso);
   };
+  // modo: false = ajuste en la misma conversación · 'prompt' = foto nueva con el prompt escrito
+  const pedirFoto = (modo) => {
+    if (!fotosIA(db).listo) return toast('Falta abrir sesión de Gemini o ChatGPT: Studio › Conexiones');
+    if (modo === 'prompt') {
+      const txt = (promptFoto ?? p.foto?.prompt ?? '').trim();
+      if (!txt) return toast('Escribe el prompt de la foto');
+      const per = p.foto?.persona || null;
+      return encargarFoto({ ...(p.foto || {}), persona: per, prompt: txt, ajuste: '', nueva: true, recurso: null }, 'Generando la foto con tu prompt (~1 min) y luego A y B');
+    }
+    if (!ajusteFoto.trim()) return toast('Escribe qué cambiar de la foto');
+    encargarFoto({ ...p.foto, ajuste: ajusteFoto.trim(), nueva: false }, 'Pedido el ajuste de la foto');
+  };
+  const usarFotoGaleria = (r) => encargarFoto({ persona: r.persona || p.foto?.persona || null, recurso: r.id, prompt: r.prompt || '', motor: { ChatGPT: 'chatgpt' }[r.herramienta] || 'gemini', chat: r.chat || null },
+    'Claude diseña A y B con esa foto');
 
   return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
       <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}`}>${I('adelante', 'rot-180')}${m.nombre}</a>
@@ -377,13 +400,19 @@ export function PiezaVista({ id, ctx }) {
         ${!enCurso(enc) && html`<input class="control sr-ind" placeholder="Indicaciones para Claude (opcional)" value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
         <div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>
       </section>` : html`<section class="pt-panel sr-vista">
-        <h2 class="pt-h">${versiones.length ? `Versión ${vi + 1}${v?.etiqueta ? ' · propuesta ' + v.etiqueta : ''} de ${versiones.length}` : 'Versiones'}
-          ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)} title=${x.etiqueta ? 'Propuesta ' + x.etiqueta : ''}>${i + 1}${x.etiqueta || ''}</button>`)}</span>`}
+        <h2 class="pt-h">${pareja ? `Opciones A y B · versiones ${versiones.indexOf(pareja[0]) + 1} y ${versiones.indexOf(pareja[1]) + 1} de ${versiones.length}` : versiones.length ? `Versión ${vi + 1} de ${versiones.length}` : 'Versiones'}
+          ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)} title=${x.etiqueta ? 'Opción ' + x.etiqueta : ''} class=${p.elegida === x.id ? 'elegida' : ''}>${i + 1}${x.etiqueta || ''}</button>`)}</span>`}
+          ${todas.length > 1 && html`<button class="st-h-acc" onClick=${() => setVisor(0)}>${I('cuadricula')}Ver todas (${todas.length})</button>`}
           <button class="st-h-acc" onClick=${() => input.current?.click()}>${I('subir')}Subir versión</button></h2>
         <input ref=${input} type="file" multiple hidden accept="image/*,video/*,application/pdf" onChange=${(e) => { subir([...e.target.files]); e.target.value = ''; }} />
         ${subiendo > 0 && html`<p class="st-subiendo"><i></i>Subiendo ${subiendo}…</p>`}
-        ${recs.length ? html`<div class=${'sr-laminas' + (recs.length === 1 ? ' una' : '')}>${recs.map((r, i) => html`<button key=${r.id} class="sr-lamina" onClick=${() => setVerRec(r.id)} aria-label=${'Ver ' + r.nombre}>
-            ${r.miniatura ? html`<img src=${r.miniatura} alt="" />` : I((r.archivo?.mime || '').includes('pdf') ? 'documento' : 'archivo')}${recs.length > 1 && html`<em>${i + 1}</em>`}</button>`)}</div>
+        ${pareja ? html`<div class="pz-ab">${pareja.map((x) => { const r0 = recursoDe(db, x.recursos[0]); const n = versiones.indexOf(x) + 1; const es = p.elegida === x.id; return html`<figure key=${x.id} class=${'pz-ab-op' + (es ? ' elegida' : '')}>
+            <button class="pz-ab-img" onClick=${() => r0 && abrirVisor(r0)} aria-label=${'Ver opción ' + x.etiqueta}>${r0 && html`<${ImgGrande} r=${r0} alt=${'Opción ' + x.etiqueta} />`}</button>
+            <figcaption><b>Opción ${x.etiqueta}</b><small>Versión ${n}${x.recursos.length > 1 ? ' · ' + x.recursos.length + ' láminas' : ''}</small>
+              <button class=${'btn' + (es ? ' prim' : '')} onClick=${() => elegir(x)}>${es ? html`${I('check')}Elegida` : 'Elegir esta'}</button></figcaption></figure>`; })}</div>
+          <p class="st-meta">${pareja[0].motor || ''} · ${nombreDe(db, pareja[0].por)} · ${new Date(pareja[0].cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} · Clic en una imagen para verla grande; ← → para pasar entre todas.</p>`
+          : recs.length ? html`<div class=${'sr-laminas' + (recs.length === 1 ? ' una' : '')}>${recs.map((r, i) => html`<button key=${r.id} class="sr-lamina" onClick=${() => abrirVisor(r)} aria-label=${'Ver ' + r.nombre}>
+            ${r.miniatura ? (recs.length === 1 ? html`<${ImgGrande} r=${r} />` : html`<img src=${r.miniatura} alt="" />`) : I((r.archivo?.mime || '').includes('pdf') ? 'documento' : 'archivo')}${recs.length > 1 && html`<em>${i + 1}</em>`}</button>`)}</div>
           <p class="st-meta">${v.motor || ''} · ${nombreDe(db, v.por)} · ${new Date(v.cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</p>`
           : html`<button class="st-soltar grande" onClick=${() => input.current?.click()}>${I('subir')}<span>${esVideo ? 'Sube el video terminado' : 'Sube la imagen, las láminas o el PDF'}</span></button>`}
         ${esVideo ? html`<div class="sr-motor">
@@ -399,11 +428,16 @@ export function PiezaVista({ id, ctx }) {
           <button class="btn sr-sec" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
         </div>`}
         ${usaPuente && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
-        ${!esVideo && p.motor === 'Claude' && p.foto && html`<div class="pz-foto">
-          <b>Foto con IA${p.foto.motor ? ' · ' + (NOMBRE_MOTOR[p.foto.motor] || p.foto.motor) : ''}${p.foto.persona ? ' · con ' + ((m.personas || []).find((x) => x.id === p.foto.persona)?.nombre || 'persona') : ''}</b>
-          ${!enCurso(enc) && html`<div class="pz-foto-fila"><input class="control" placeholder="Qué cambiar de la foto: más luz, que sonría, otro fondo…" value=${ajusteFoto} onInput=${(e) => setAjusteFoto(e.target.value)} />
-            <button class="btn" onClick=${() => pedirFoto(false)}>${I('diseno')}Ajustar foto</button><button class="btn sr-sec" onClick=${() => pedirFoto(true)}>Foto nueva</button></div>`}
-          ${p.foto.chat && html`<small class="st-meta"><a href=${p.foto.chat} target="_blank" rel="noopener">Ver la conversación en ${NOMBRE_MOTOR[p.foto.motor] || 'la IA'}</a> (con la misma cuenta). «Otra versión con Claude» reusa la foto actual.</small>`}
+        ${!esVideo && p.motor === 'Claude' && html`<div class="pz-foto">
+          <b>Foto${p.foto?.motor ? ' con IA · ' + (NOMBRE_MOTOR[p.foto.motor] || p.foto.motor) : ''}${p.foto?.persona ? ' · con ' + ((m.personas || []).find((x) => x.id === p.foto.persona)?.nombre || 'persona') : ''}</b>
+          ${!enCurso(enc) && html`<label class="pz-prompt"><span>Prompt de la imagen · edítalo y da Enter para generar otra foto (Shift+Enter = salto de línea)</span>
+            <textarea class="control" rows="3" placeholder="Describe la foto: quién, dónde, postura, luz, encuadre…" value=${promptFoto ?? (p.foto?.prompt || '')}
+              onInput=${(e) => setPromptFoto(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); pedirFoto('prompt'); } }}></textarea></label>
+            ${p.foto && html`<div class="pz-foto-fila"><input class="control" placeholder="O solo un ajuste: más luz, que sonría, otro fondo…" value=${ajusteFoto} onInput=${(e) => setAjusteFoto(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && pedirFoto(false)} />
+              <button class="btn" onClick=${() => pedirFoto(false)}>${I('diseno')}Ajustar foto</button></div>`}
+            ${poses.length > 0 && html`<div class="pz-galeria"><span>O usa una foto de la galería:</span><div>${poses.slice(0, 12).map((r) => html`<button key=${r.id} class=${p.foto_recurso === r.id ? 'actual' : ''} title=${r.nota || r.nombre} onClick=${() => usarFotoGaleria(r)}><img src=${r.miniatura} alt=${r.nombre} /></button>`)}
+              <a class="pz-galeria-mas" href=${`#/studio/marca/${m.id}/galeria`}>Galería</a></div></div>`}`}
+          ${p.foto?.chat && html`<small class="st-meta"><a href=${p.foto.chat} target="_blank" rel="noopener">Ver la conversación en ${NOMBRE_MOTOR[p.foto.motor] || 'la IA'}</a> (con la misma cuenta). «Otra versión con Claude» reusa la foto actual.</small>`}
         </div>`}
         ${usaPuente && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
         ${origen && html`<p class="st-meta">Arte de <a href=${'#/studio/pieza/' + origen.id}>${origen.tema || 'otra pieza'}</a></p>`}
@@ -457,7 +491,9 @@ export function PiezaVista({ id, ctx }) {
           <button class="btn" onClick=${enviarComentario} disabled=${!coment.trim()}>Comentar</button></div>
       </section>
     </div>
-    ${verRec && html`<${HojaRecurso} id=${verRec} ctx=${ctx} cerrar=${() => setVerRec(null)} />`}`;
+    ${verRec && html`<${HojaRecurso} id=${verRec} ctx=${ctx} cerrar=${() => setVerRec(null)} />`}
+    ${visor !== null && html`<${Visor} items=${todas} inicio=${visor} cerrar=${() => setVisor(null)}
+      acciones=${(it, cerrar) => { const x = versiones.find((y) => y.id === it.vid); return x && html`<button class=${'btn' + (p.elegida === x.id ? ' prim' : '')} onClick=${() => { elegir(x); cerrar(); }}>${p.elegida === x.id ? 'Elegida' : 'Elegir esta'}</button>`; }} />`}`;
 }
 
 // ---------- Por aprobar (la bandeja del dueño de la marca) ----------

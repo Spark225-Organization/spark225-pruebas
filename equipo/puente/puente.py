@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.5'
+VERSION = '2.6'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -428,8 +428,15 @@ def guardar_chat_de_marca(b, m, servicio, url):
 def foto_ia(b, m, foto, formato, carpeta, tema=''):
     """Genera la foto de la pieza (app web de Gemini/ChatGPT o API de Gemini). Si lleva a una persona de la marca, usa sus fotos de referencia
     (solo con autorización). Regresa (ruta, persona, info) con info = {motor, chat}."""
-    exigir('geminiimg')
     per = persona_de(m, foto.get('persona'))
+    if foto.get('recurso'):  # foto ya hecha (galería de la marca): no se genera otra
+        rec = b.doc('studio_recursos', foto['recurso'])
+        if not rec or not (rec.get('archivo') or {}).get('ruta'):
+            raise RuntimeError('La foto elegida de la galería ya no existe')
+        ruta = os.path.join(carpeta, 'foto.' + rec['archivo']['ruta'].rsplit('.', 1)[-1])
+        open(ruta, 'wb').write(b.bajar(rec['archivo']['ruta']))
+        return ruta, per or persona_de(m, rec.get('persona')), {'motor': {'ChatGPT': 'chatgpt'}.get(rec.get('herramienta'), 'gemini'), 'chat': rec.get('chat'), 'prompt': rec.get('prompt') or '', 'recurso': rec['id']}
+    exigir('geminiimg')
     if foto.get('persona') and not per:
         raise RuntimeError('La persona elegida ya no está en la ficha de la marca')
     refs = []
@@ -448,19 +455,23 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
     colores = ', '.join(c.get('hex', '') for c in (m.get('colores') or [])[:4])
     escena = (foto.get('escena') or '').strip() or f'Escena que ilustre: {tema}'
     aspecto = ASPECTO.get(formato, '4:5')
-    texto = [f'Fotografía publicitaria realista para redes sociales de «{m.get("nombre")}». Escena: {escena}.']
-    if per:
+    texto = [foto['prompt'].strip()] if (foto.get('prompt') or '').strip() else [f'Fotografía publicitaria realista para redes sociales de «{m.get("nombre")}». Escena: {escena}.']
+    manual = len(texto) == 1 and bool((foto.get('prompt') or '').strip())
+    if per and not manual:
         texto.append(f"La persona principal es {per.get('nombre')} ({per.get('rol') or 'vocero de la marca'}{', ' + per['descripcion'] if per.get('descripcion') else ''}). "
                      f'Las {len(refs)} imágenes adjuntas son fotos reales de esa persona: conserva fielmente su rostro, rasgos, tono de piel y complexión; que se reconozca a primera vista.')
         if per.get('medico'):
             texto.append('Es profesional de la salud: escena profesional y sobria; nunca recomendando un producto ni con pacientes identificables.')
-    texto.append('Sin texto, letras, logos ni marcas de agua en la imagen. Iluminación natural, estilo editorial, profundidad de campo; deja una zona limpia para poner texto encima.'
+    if per and manual and 'imágenes adjuntas' not in texto[0]:
+        texto.append(f'Las {len(refs)} imágenes adjuntas son fotos reales de {per.get("nombre")}: conserva fielmente su rostro y rasgos.')
+    if not manual:
+        texto.append('Sin texto, letras, logos ni marcas de agua en la imagen. Iluminación natural, estilo editorial, profundidad de campo; deja una zona limpia para poner texto encima.'
                  + (f' Que los tonos armonicen con estos colores de marca: {colores}.' if colores else ''))
     if foto.get('ajuste'):
         texto.append('AJUSTE PEDIDO: ' + foto['ajuste'].strip())
     motor = elegir_motor(foto)
     if motor == 'api':
-        return foto_api(m, texto, refs, aspecto, carpeta), per, {'motor': 'api', 'chat': None}
+        return foto_api(m, texto, refs, aspecto, carpeta), per, {'motor': 'api', 'chat': None, 'prompt': texto[0] if manual else ' '.join(texto)}
     # App web: una conversación por marca (y la de la pieza para los ajustes), con el contexto de la marca al empezar.
     chat = foto.get('chat') if foto.get('ajuste') else None
     chat = chat or chat_de_marca(b, m, motor)
@@ -481,7 +492,7 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
     marcar_sesion(motor, True)
     if not foto.get('ajuste'):
         guardar_chat_de_marca(b, m, motor, r.get('chat'))
-    return r['ruta'], per, {'motor': motor, 'chat': r.get('chat')}
+    return r['ruta'], per, {'motor': motor, 'chat': r.get('chat'), 'prompt': texto[0] if manual else ' '.join(texto)}
 
 
 def foto_api(m, texto, refs, aspecto, carpeta):
@@ -596,7 +607,7 @@ def trabajo_pieza(b, e):
             log('No se pudo reusar la foto, se hace otra:', x)
             ruta_foto = None
     if not ruta_foto and foto and p.get('formato') in VISUALES and 'geminiimg' not in APAGADAS:
-        paso(b, e, ('Ajustando la foto' if foto.get('ajuste') else 'Creando la foto con IA') + (' de ' + (persona_de(m, foto.get('persona')) or {}).get('nombre', '') if foto.get('persona') else '') + '…')
+        paso(b, e, ('Usando la foto de la galería' if foto.get('recurso') else 'Ajustando la foto' if foto.get('ajuste') else 'Creando la foto con IA') + (' de ' + (persona_de(m, foto.get('persona')) or {}).get('nombre', '') if foto.get('persona') else '') + '…')
         ruta_foto, persona, info_foto = foto_ia(b, m, foto, p.get('formato'), carpeta, p.get('tema') or '')
         herr_foto = NOMBRE_MOTOR.get(info_foto['motor'], 'Gemini').replace(' (API)', '')
         nombre_foto = os.path.basename(ruta_foto)
@@ -643,14 +654,15 @@ def trabajo_pieza(b, e):
         except Exception as x:
             log('No salió la versión B:', x)
     paso(b, e, 'Guardando en la Biblioteca…')
-    rid_foto = p.get('foto_recurso') if reusada else None
-    if ruta_foto and not reusada:  # la foto sola también queda en la Biblioteca, marcada como hecha con IA
+    rid_foto = p.get('foto_recurso') if reusada else (info_foto.get('recurso') if ruta_foto else None)
+    if ruta_foto and not reusada and not info_foto.get('recurso'):  # la foto sola también queda en la Biblioteca, marcada como hecha con IA
         rid = uid('rc')
         ext = ruta_foto.rsplit('.', 1)[-1]
         datos = open(ruta_foto, 'rb').read()
         b.subir(f"{m['id']}/{rid}-foto-ia.{ext}", datos, 'image/' + ('png' if ext == 'png' else 'jpeg'))
         b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'Foto IA · {base_nombre}', 'tipo': 'imagen', 'herramienta': herr_foto, 'ia': True,
                                       'nota': (foto.get('escena') or '') + (f" · con {persona.get('nombre')}" if persona else ''),
+                                      'prompt': info_foto.get('prompt') or '', 'chat': info_foto.get('chat'), 'persona': persona['id'] if persona else None,
                                       'archivo': {'ruta': f"{m['id']}/{rid}-foto-ia.{ext}", 'mime': 'image/' + ('png' if ext == 'png' else 'jpeg'), 'tam': len(datos), 'nombre': 'foto.' + ext},
                                       'miniatura': data_url(jpg(ruta_foto, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
         rid_foto = rid
@@ -680,7 +692,8 @@ def trabajo_pieza(b, e):
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
     if ruta_foto:
         p['ia'] = True  # al publicar, marcar el post como contenido hecho con IA
-        p['foto'] = {k: v for k, v in dict(foto, motor=info_foto['motor'], chat=info_foto.get('chat') or foto.get('chat')).items() if k not in ('ajuste', 'nueva')}
+        p['foto'] = {k: v for k, v in dict(foto, motor=info_foto['motor'], chat=info_foto.get('chat') or foto.get('chat'),
+                                          prompt=info_foto.get('prompt') or (p.get('foto') or {}).get('prompt') or '').items() if k not in ('ajuste', 'nueva', 'recurso')}
         p['foto_recurso'] = rid_foto
         for v in versiones[n_ant:]:
             v['foto'] = {'motor': info_foto['motor'], 'ajuste': foto.get('ajuste') or '', 'reusada': reusada, 'recurso': rid_foto}
@@ -696,6 +709,113 @@ def trabajo_pieza(b, e):
         b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
     b.avisar(e.get('por'), f"Claude terminó {'dos propuestas (A y B)' if ids_b else 'la versión ' + str(len(versiones))} de «{p.get('tema') or 'pieza'}».", ruta)
     return f'{len(ids)} archivo(s)'
+
+
+# ---------- 2.6 · Galería de la marca: posturas de la persona y diseños base, listos para reusar ----------
+POSES = [
+    'Retrato de medio cuerpo, brazos cruzados, sonrisa segura, mirando a cámara; oficina moderna luminosa desenfocada detrás.',
+    'De pie dando una conferencia en un escenario, gesticulando con una mano; pantalla grande desenfocada detrás y público en silueta.',
+    'Sentado a la cabeza de una mesa de juntas conversando con un equipo, en tres cuartos, gesto de escuchar con atención.',
+    'Caminando por un pasillo corporativo con ventanales, paso seguro, mirando a cámara.',
+    'Frente a una pantalla con gráficas ascendentes, señalándola mientras explica; luz de oficina.',
+    'Retrato cercano, mirada pensativa hacia un lado, luz lateral de ventana, fondo neutro claro.',
+    'Trabajando con una laptop en una mesa alta de un café ejecutivo, levantando la vista con una sonrisa.',
+    'Retrato limpio de estudio sobre fondo liso azul marino, plano medio, para recortar.',
+]
+
+
+def trabajo_galeria(b, e):
+    """Arma la galería de la marca: N fotos de la persona en distintas posturas y N diseños base hechos con esas fotos."""
+    m = b.doc('studio_marcas', e['marca'])
+    if not m:
+        raise RuntimeError('La marca ya no existe')
+    per = persona_de(m, e.get('persona'))
+    if e.get('persona') and not per:
+        raise RuntimeError('La persona ya no está en la ficha')
+    n_poses = max(0, min(int(e.get('poses') or 0), len(POSES)))
+    n_dis = max(0, min(int(e.get('disenos') or 0), 6))
+    poses = [x for x in (e.get('lista_poses') or []) if isinstance(x, str) and x.strip()][:len(POSES)] or POSES[:n_poses]
+    carpeta = tempfile.mkdtemp(prefix='puente-gal-')
+    hechas, fallas = [], []
+    for i, pose in enumerate(poses, 1):
+        paso(b, e, f'Foto {i} de {len(poses)}: {pose[:60]}…')
+        sub = os.path.join(carpeta, f'p{i}')
+        os.makedirs(sub, exist_ok=True)
+        try:
+            ruta, per2, info = foto_ia(b, m, {'persona': per['id'] if per else None, 'escena': pose, 'motor': e.get('motor')}, 'post45', sub, pose)
+        except Exception as x:
+            fallas.append(str(x)[:120]); log('Galería, foto que no salió:', x)
+            if 'sesión' in str(x) or 'autorización' in str(x) or 'captcha' in str(x).lower():
+                break
+            continue
+        rid = uid('rc')
+        ext = ruta.rsplit('.', 1)[-1]
+        datos = open(ruta, 'rb').read()
+        mime = 'image/' + ('png' if ext == 'png' else 'jpeg')
+        b.subir(f"{m['id']}/{rid}-pose.{ext}", datos, mime)
+        rec = {'id': rid, 'marca': m['id'], 'nombre': f"{(per or {}).get('nombre') or 'Foto'} · {pose.split(',')[0][:50]}", 'tipo': 'imagen',
+               'herramienta': NOMBRE_MOTOR.get(info['motor'], 'Gemini').replace(' (API)', ''), 'ia': True, 'galeria': 'pose', 'persona': per['id'] if per else None,
+               'prompt': info.get('prompt') or pose, 'chat': info.get('chat'), 'nota': pose,
+               'archivo': {'ruta': f"{m['id']}/{rid}-pose.{ext}", 'mime': mime, 'tam': len(datos), 'nombre': f'pose-{i}.{ext}'},
+               'miniatura': data_url(jpg(ruta, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')}
+        b.guardar('studio_recursos', rec)
+        hechas.append((rec, ruta))
+    # Diseños base: con las fotos nuevas (o las de la galería que ya hubiera)
+    fotos = [r for _, r in hechas]
+    if n_dis and not fotos:
+        for r in [x for x in b.docs('studio_recursos') if x.get('marca') == m['id'] and x.get('galeria') == 'pose' and not x.get('borrado')][:4]:
+            try:
+                ruta = os.path.join(carpeta, r['id'] + '.' + r['archivo']['ruta'].rsplit('.', 1)[-1])
+                open(ruta, 'wb').write(b.bajar(r['archivo']['ruta'])); fotos.append(ruta)
+            except Exception:
+                pass
+    n_ok = 0
+    if n_dis:
+        paso(b, e, f'Claude diseña {n_dis} plantillas con la marca…')
+        dis = os.path.join(carpeta, 'disenos'); os.makedirs(dis, exist_ok=True)
+        nombres = []
+        for i, f in enumerate(fotos[:6], 1):
+            nom = f'foto-{i}.' + f.rsplit('.', 1)[-1]
+            shutil.copy(f, os.path.join(dis, nom)); nombres.append(nom)
+        logos = []
+        for i, lg in enumerate([x for x in (m.get('logos') or []) if (x.get('src') or '').startswith('data:')][:4]):
+            ext = 'svg' if 'svg' in lg['src'][:30] else 'png'
+            nom = ('logo' if i == 0 else f'logo-{i + 1}') + '.' + ext
+            open(os.path.join(dis, nom), 'wb').write(base64.b64decode(lg['src'].split(',', 1)[1]))
+            logos.append(f'«{nom}» = {lg.get("nombre") or "logo"}')
+        fe = m.get('feeling') or {}
+        prompt = '\n'.join([
+            f'Diseña {n_dis} PLANTILLAS BASE distintas para las redes de «{m.get("nombre")}» (1080 × 1350 px), que el equipo reusará como punto de partida.',
+            'Cada una con un acomodo diferente: portada con foto a sangre y título, frase/cita grande, dato con número enorme, lista de 3 puntos, anuncio de conferencia o evento, cierre con llamada a la acción.',
+            'Usa textos de ejemplo cortos y verosímiles con los mensajes de la marca (sin inventar cifras: escribe [DATO] donde iría un número; sin URLs).',
+            'KIT DE MARCA', kit_texto(m),
+            'COLORES: ' + ' · '.join(f"{c.get('nombre') or 'color'} {c.get('hex')}" for c in (m.get('colores') or [])),
+            ('ESTILO VISUAL (obligatorio): ' + fe['visual']) if fe.get('visual') else '',
+            ('FOTOS disponibles en la carpeta: ' + ', '.join(nombres) + '. Usa una distinta en cada plantilla que lleve foto (object-fit: cover; nunca tapes la cara).') if nombres else 'No hay fotos: plantillas solo gráficas.',
+            ('LOGOS en la carpeta: ' + '; '.join(logos) + '. Usa solo estos, sin deformarlos.') if logos else '',
+            'FORMATO DE RESPUESTA (obligatorio): solo un JSON {"disenos": [{"nombre": "nombre corto de la plantilla", "html": "<!DOCTYPE html>…"}]}.',
+            'Cada HTML: body de 1080×1350 sin márgenes, overflow hidden, solo HTML+CSS en línea (Google Fonts permitido), sin JavaScript.',
+            'CALIDAD DE DISEÑO' + REGLAS_HTML.split('CALIDAD DE DISEÑO', 1)[-1],
+        ])
+        r = json_de(preguntar_claude(prompt))
+        for i, d in enumerate([x for x in (r.get('disenos') or []) if isinstance(x, dict) and '<' in (x.get('html') or '')][:n_dis], 1):
+            paso(b, e, f'Convirtiendo la plantilla {i} en imagen…')
+            try:
+                png = png_de_html(d['html'], 1080, 1350, dis, f'plantilla-{i}')
+            except Exception as x:
+                log('Plantilla que no salió:', x); continue
+            rid = uid('rc'); datos = open(png, 'rb').read()
+            b.subir(f"{m['id']}/{rid}-plantilla.png", datos, 'image/png')
+            b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': 'Plantilla · ' + (d.get('nombre') or str(i))[:60], 'tipo': 'imagen', 'herramienta': 'Claude',
+                                          'galeria': 'diseno', 'html': d['html'][:200000], 'nota': d.get('nombre') or '',
+                                          'archivo': {'ruta': f"{m['id']}/{rid}-plantilla.png", 'mime': 'image/png', 'tam': len(datos), 'nombre': f'plantilla-{i}.png'},
+                                          'miniatura': data_url(jpg(png, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+            n_ok += 1
+    shutil.rmtree(carpeta, ignore_errors=True)
+    if not hechas and not n_ok:
+        raise RuntimeError('No salió ninguna imagen' + (': ' + fallas[0] if fallas else ''))
+    b.avisar(e.get('por'), f"Galería de {m['nombre']}: {len(hechas)} foto(s) y {n_ok} plantilla(s) listas.", f"#/studio/marca/{m['id']}/galeria")
+    return f'{len(hechas)} foto(s), {n_ok} plantilla(s)' + (f' · {len(fallas)} no salieron' if fallas else '')
 
 
 # ---------- 2.4 · Modo automático: cada semana Claude prepara las piezas que vienen y las manda a diseñar ----------
@@ -1789,7 +1909,7 @@ def guardar_wordpress(dominio):
     print(f'Listo: clave guardada en el Llavero para {d} (usuario {yo.get("name")}). Studio ya puede subir blogs como borrador.')
 
 
-TRABAJOS = {'metricool': trabajo_metricool, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'sesion_ia': trabajo_sesion_ia, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
+TRABAJOS = {'metricool': trabajo_metricool, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'sesion_ia': trabajo_sesion_ia, 'galeria': trabajo_galeria, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
 
 
 CONECTORES = {'lista': [], 'cuando': 0}
@@ -1825,7 +1945,7 @@ PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las
                 'ideas': 'Claude piensa ideas con la ficha del cliente…', 'seo': 'Claude investiga en Semrush y escribe…', 'seo_plan': 'Claude busca palabras en Semrush…',
                 'video_editar': 'Claude revisa y edita el video…', 'video_animar': 'Claude anima con la marca…', 'guion': 'Claude escribe el guion…',
                 'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…',
-                'metricool': 'Creando el borrador en Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…', 'sesion_ia': 'Abriendo Chrome en tu Mac…'}
+                'metricool': 'Creando el borrador en Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…', 'sesion_ia': 'Abriendo Chrome en tu Mac…', 'galeria': 'Preparando la galería…'}
 
 
 def paso(b, e, texto):

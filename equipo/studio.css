@@ -655,3 +655,50 @@
 .pz-foto { display: grid; gap: 8px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--trazo); border-radius: 12px; background: var(--humo); }
 .pz-foto-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pz-foto-fila input { flex: 1; min-width: 200px; }
+
+/* 22 dic · A y B lado a lado, visor grande, prompt de la foto y galería de la marca */
+.pz-ab { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pz-ab-op { margin: 0; display: grid; gap: 8px; padding: 8px; border: 1px solid var(--trazo); border-radius: 14px; background: var(--humo); }
+.pz-ab-op.elegida { border-color: var(--chispa); box-shadow: 0 0 0 2px var(--chispa); }
+.pz-ab-img { padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #0b1220; cursor: zoom-in; aspect-ratio: 4 / 5; }
+.pz-ab-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pz-ab-op figcaption { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pz-ab-op figcaption b { font: 600 15px Sora, sans-serif; }
+.pz-ab-op figcaption small { color: var(--tinta-3); flex: 1; }
+.sr-vers button.elegida { box-shadow: inset 0 -2px 0 var(--chispa); }
+.sr-laminas.una .sr-lamina img { object-fit: contain; }
+.pz-prompt { display: grid; gap: 4px; }
+.pz-prompt span { font-size: 12px; color: var(--tinta-3); }
+.pz-prompt textarea { resize: vertical; min-height: 72px; font-size: 14px; line-height: 1.45; }
+.pz-galeria { display: grid; gap: 6px; }
+.pz-galeria > span { font-size: 12px; color: var(--tinta-3); }
+.pz-galeria > div { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; align-items: center; }
+.pz-galeria button { flex: none; width: 64px; height: 80px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; background: none; }
+.pz-galeria button.actual, .pz-galeria button:hover { border-color: var(--chispa); }
+.pz-galeria img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pz-galeria-mas { flex: none; font-size: 13px; padding: 0 8px; }
+.gv-velo { position: fixed; inset: 0; z-index: 90; display: grid; grid-template-rows: auto 1fr auto; background: rgba(8, 12, 20, .94); color: #fff; }
+.gv-barra { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+.gv-barra b { font: 600 15px Sora, sans-serif; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gv-barra > span { opacity: .7; font-size: 13px; }
+.gv-x { background: none; border: 0; color: #fff; font-size: 30px; line-height: 1; cursor: pointer; padding: 0 6px; }
+.gv-centro { position: relative; display: grid; place-items: center; min-height: 0; padding: 0 64px; }
+.gv-centro img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.gv-flecha { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 30px; cursor: pointer; }
+.gv-flecha:hover { background: rgba(255, 255, 255, .26); }
+.gv-flecha.izq { left: 10px; } .gv-flecha.der { right: 10px; }
+.gv-tira { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px 14px; justify-content: safe center; }
+.gv-tira button { position: relative; flex: none; width: 56px; height: 70px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: none; cursor: pointer; opacity: .6; }
+.gv-tira button[aria-pressed="true"] { border-color: #FF9B3D; opacity: 1; }
+.gv-tira img { width: 100%; height: 100%; object-fit: cover; }
+.gv-tira em, .gv-celda em { position: absolute; left: 4px; top: 4px; font: 600 10px Inter, sans-serif; font-style: normal; background: rgba(0, 0, 0, .6); color: #fff; padding: 1px 5px; border-radius: 4px; }
+.gv-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+.gv-celda { position: relative; display: grid; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; color: var(--tinta); }
+.gv-celda img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 10px; border: 1px solid var(--trazo); transition: transform .15s; }
+.gv-celda:hover img { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(15, 26, 42, .18); }
+.gv-celda span { font-size: 12px; color: var(--tinta-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gv-pedir { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
+.gv-pedir .ob-campo { min-width: 120px; }
+.gv-filtro { margin-top: 8px; }
+.gv-filtro small { opacity: .6; margin-left: 4px; }
+@media (max-width: 700px) { .pz-ab { grid-template-columns: 1fr; } .gv-centro { padding: 0 8px; } .gv-flecha { display: none; } }

@@ -362,6 +362,7 @@ export function PiezaVista({ id, ctx }) {
   // 22 dic · Foto con IA de la pieza: se ajusta en la misma conversación de Gemini/ChatGPT o se pide una nueva; Claude rediseña encima.
   const [ajusteFoto, setAjusteFoto] = useState('');
   const poses = posesDe(db, m);
+  const promptBase = p.foto?.prompt || (p.foto?.escena ? `Fotografía publicitaria realista para redes sociales de «${m.nombre}». Escena: ${p.foto.escena}.${p.foto.persona ? ' La persona principal es ' + ((m.personas || []).find((x) => x.id === p.foto.persona)?.nombre || '') + '; conserva fielmente su rostro.' : ''} Sin texto ni logos; iluminación natural, estilo editorial; deja una zona limpia para el texto.` : '');
   const encargarFoto = (foto, aviso) => {
     guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente', foto }, yo);
     if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
@@ -372,7 +373,7 @@ export function PiezaVista({ id, ctx }) {
   const pedirFoto = (modo) => {
     if (!fotosIA(db).listo) return toast('Falta abrir sesión de Gemini o ChatGPT: Studio › Conexiones');
     if (modo === 'prompt') {
-      const txt = (promptFoto ?? p.foto?.prompt ?? '').trim();
+      const txt = (promptFoto ?? promptBase).trim();
       if (!txt) return toast('Escribe el prompt de la foto');
       const per = p.foto?.persona || null;
       return encargarFoto({ ...(p.foto || {}), persona: per, prompt: txt, ajuste: '', nueva: true, recurso: null }, 'Generando la foto con tu prompt (~1 min) y luego A y B');
@@ -431,7 +432,7 @@ export function PiezaVista({ id, ctx }) {
         ${!esVideo && p.motor === 'Claude' && html`<div class="pz-foto">
           <b>Foto${p.foto?.motor ? ' con IA · ' + (NOMBRE_MOTOR[p.foto.motor] || p.foto.motor) : ''}${p.foto?.persona ? ' · con ' + ((m.personas || []).find((x) => x.id === p.foto.persona)?.nombre || 'persona') : ''}</b>
           ${!enCurso(enc) && html`<label class="pz-prompt"><span>Prompt de la imagen · edítalo y da Enter para generar otra foto (Shift+Enter = salto de línea)</span>
-            <textarea class="control" rows="3" placeholder="Describe la foto: quién, dónde, postura, luz, encuadre…" value=${promptFoto ?? (p.foto?.prompt || '')}
+            <textarea class="control" rows="3" placeholder="Describe la foto: quién, dónde, postura, luz, encuadre…" value=${promptFoto ?? promptBase}
               onInput=${(e) => setPromptFoto(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); pedirFoto('prompt'); } }}></textarea></label>
             ${p.foto && html`<div class="pz-foto-fila"><input class="control" placeholder="O solo un ajuste: más luz, que sonría, otro fondo…" value=${ajusteFoto} onInput=${(e) => setAjusteFoto(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && pedirFoto(false)} />
               <button class="btn" onClick=${() => pedirFoto(false)}>${I('diseno')}Ajustar foto</button></div>`}

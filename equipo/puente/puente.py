@@ -473,8 +473,11 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
     if motor == 'api':
         return foto_api(m, texto, refs, aspecto, carpeta), per, {'motor': 'api', 'chat': None, 'prompt': texto[0] if manual else ' '.join(texto)}
     # App web: una conversación por marca (y la de la pieza para los ajustes), con el contexto de la marca al empezar.
-    chat = foto.get('chat') if foto.get('ajuste') else None
-    chat = chat or chat_de_marca(b, m, motor)
+    if 'chat_forzado' in foto:  # galería: su propia conversación (None = empezar una nueva)
+        chat = foto['chat_forzado']
+    else:
+        chat = foto.get('chat') if foto.get('ajuste') else None
+        chat = chat or chat_de_marca(b, m, motor)
     if foto.get('ajuste') and foto.get('chat'):
         pedido = f'Ajusta la última imagen que hiciste ({aspecto}, fotografía, sin texto): {foto["ajuste"].strip()}.' + (' Usa otra vez las fotos de referencia adjuntas para el rostro.' if refs else '')
     else:
@@ -490,7 +493,7 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
             marcar_sesion(motor, False)
         raise RuntimeError(f'{NOMBRE_MOTOR[motor]}: {r.get("error")}')
     marcar_sesion(motor, True)
-    if not foto.get('ajuste'):
+    if not foto.get('ajuste') and 'chat_forzado' not in foto:
         guardar_chat_de_marca(b, m, motor, r.get('chat'))
     return r['ruta'], per, {'motor': motor, 'chat': r.get('chat'), 'prompt': texto[0] if manual else ' '.join(texto)}
 
@@ -737,14 +740,17 @@ def trabajo_galeria(b, e):
     poses = [x for x in (e.get('lista_poses') or []) if isinstance(x, str) and x.strip()][:len(POSES)] or POSES[:n_poses]
     carpeta = tempfile.mkdtemp(prefix='puente-gal-')
     hechas, fallas = [], []
+    chat_gal = None  # una conversación para toda la galería; si una foto falla, la siguiente empieza limpia
     for i, pose in enumerate(poses, 1):
         paso(b, e, f'Foto {i} de {len(poses)}: {pose[:60]}…')
         sub = os.path.join(carpeta, f'p{i}')
         os.makedirs(sub, exist_ok=True)
         try:
-            ruta, per2, info = foto_ia(b, m, {'persona': per['id'] if per else None, 'escena': pose, 'motor': e.get('motor')}, 'post45', sub, pose)
+            ruta, per2, info = foto_ia(b, m, {'persona': per['id'] if per else None, 'escena': pose, 'motor': e.get('motor'), 'chat_forzado': chat_gal}, 'post45', sub, pose)
+            chat_gal = info.get('chat') or chat_gal
         except Exception as x:
-            fallas.append(str(x)[:120]); log('Galería, foto que no salió:', x)
+            chat_gal = None
+            fallas.append(str(x)[:120]); log('Galería, foto que no salió:', str(x)[:200])
             if 'sesión' in str(x) or 'autorización' in str(x) or 'captcha' in str(x).lower():
                 break
             continue

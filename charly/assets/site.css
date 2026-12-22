@@ -722,3 +722,37 @@ footer:after{width:120px;height:44px}
 .f1{left:-40px;top:110px}.f2{right:-30px;top:230px}.f3{left:-70px;bottom:120px}
 @media (max-width:860px){.f1{left:0}.f2{right:0}}
 @media (max-width:860px){.h3-foto{height:420px}.h3-aros{width:320px;height:320px;bottom:30px}.h3-charly{height:400px}.h3-txt{padding:32px 0 8px}}
+
+/* ===== Separación farma / médicos (22 dic, noche) ===== */
+.h3-med{margin-top:22px;font-size:15px;color:var(--piz)}
+.h3-med a{color:var(--azul);font-weight:600;text-decoration:none;border-bottom:1.5px solid var(--nar);padding-bottom:1px}
+.h3-med a:hover{color:#B35500}
+.hero-med .migas{font-size:14px;color:var(--piz);margin-bottom:16px}
+.hero-med .migas a{color:var(--piz);text-decoration:none}
+.hero-med h1{font-size:clamp(38px,4vw,56px)}
+.hero-med{background:linear-gradient(115deg,#FFFFFF 0%,#EEF6FC 50%,#CFE4F6 100%)}
+
+/* Dos rutas: farma ocupa 2/3, médicos 1/3 */
+.rutas3{padding:56px 0 8px;background:#fff}
+.rutas3 .w{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+.rutas3 a{text-decoration:none;border-radius:20px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.rutas3 a:hover{transform:translateY(-3px)}
+.r-pill{display:inline-block;border-radius:999px;padding:5px 14px;font:700 13px Manrope,Inter,sans-serif;margin-bottom:18px}
+.rutas3 h2{font-size:clamp(26px,2.6vw,36px);line-height:1.1;margin-bottom:18px}
+.rutas3 ul{list-style:none;padding:0;margin:0 0 26px}
+.rutas3 li{position:relative;padding:7px 0 7px 26px;font-size:16px}
+.rutas3 li:before{content:"";position:absolute;left:0;top:15px;width:12px;height:4px;border-radius:2px;background:var(--nar)}
+.r-farma{background:#001E5A url(../img/marca/cinta-esquina.svg) no-repeat right top/300px auto;color:#fff;display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:end;box-shadow:0 30px 60px -30px rgba(0,30,90,.6)}
+.r-farma .r-txt{padding:40px 0 40px 44px}
+.r-farma .r-pill{background:var(--nar);color:#fff}
+.r-farma h2{color:#fff}
+.r-farma li{color:var(--cielo)}
+.r-farma img{width:300px;height:auto;display:block;align-self:end}
+.r-med{background:#EEF6FC;color:var(--azul);padding:40px 32px;border:1px solid #D6E7F5}
+.r-med .r-pill{background:#fff;color:var(--azul);box-shadow:inset 0 0 0 1.5px var(--cielo)}
+.r-med li{color:var(--piz)}
+.r-med .liga{color:var(--azul)}
+.r-med:hover{box-shadow:0 24px 50px -30px rgba(0,30,90,.5)}
+@media (max-width:980px){.rutas3 .w{grid-template-columns:1fr}.r-farma{grid-template-columns:minmax(0,1fr) 220px}.r-farma img{width:220px}}
+@media (max-width:640px){.r-farma{grid-template-columns:1fr}.r-farma img{display:none}.r-farma .r-txt{padding:32px 24px}.r-med{padding:32px 24px}.rutas3{padding-top:36px}}
+.hero-med h1{margin-bottom:18px}.hero-med .h3-txt{padding-bottom:110px}

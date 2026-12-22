@@ -52,6 +52,7 @@
 <a class="btn pri grande" href="servicios/#sesion">Agenda 20 minutos conmigo</a>
 <a class="btn h3-sec" href="diagnosticos/">Haz el diagnóstico gratis</a>
 </div>
+<p class="h3-med">¿Tienes consultorio o clínica? <a href="medicos/">Entra a la sección para médicos</a></p>
 </div>
 <div class="h3-foto">
 <div class="h3-aros" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -62,20 +63,37 @@
 </div>
 </div>
 <div class="w">
-<form class="ruta-bar" action="servicios/" aria-label="Encuentra tu ruta">
-<label class="rb-campo"><span class="rb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4.5 4.5-7 8-7s7 2.5 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="rb-t"><small>Soy</small><select id="rb-soy">
-<option value="farma">Gerente de producto o de marca</option>
-<option value="farma">Director o gerente de unidad de negocio</option>
-<option value="farma">Fuerza de ventas o capacitación</option>
-<option value="med">Médico o director de clínica</option>
+<form class="ruta-bar" data-ruta="farma" aria-label="Encuentra tu ruta">
+<label class="rb-campo"><span class="rb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4.5 4.5-7 8-7s7 2.5 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="rb-t"><small>Soy</small><select class="rb-soy">
+<option>Gerente de producto o de marca</option>
+<option>Director o gerente de unidad de negocio</option>
+<option>Fuerza de ventas o capacitación</option>
+<option>Medical, acceso o regulatorio</option>
 </select></span></label>
-<label class="rb-campo"><span class="rb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></span><span class="rb-t"><small>Necesito</small><select id="rb-quiero"></select></span></label>
+<label class="rb-campo"><span class="rb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></span><span class="rb-t"><small>Necesito</small><select class="rb-quiero"></select></span></label>
 <button class="btn pri rb-ir" type="submit">Ver mi ruta</button>
 </form>
 </div>
 </section>
 <section class="equipos" aria-label="Equipos con los que trabajo">
 <div class="w"><p>Trabajo con equipos de</p><ul><li>Marketing</li><li>Fuerza de ventas</li><li>Medical</li><li>Acceso al mercado</li><li>Dirección general</li></ul></div>
+</section>
+<section class="rutas3" aria-label="Elige tu camino">
+<div class="w">
+<a class="r-farma" href="servicios/">
+<div class="r-txt"><span class="r-pill">Para la industria farmacéutica</span>
+<h2>Tu presupuesto se defiende con prescripciones, no con clics.</h2>
+<ul><li>Medición de punta a punta, del primer contacto a la receta</li><li>Brand plan y lanzamientos que se sostienen en la junta</li><li>Fuerza de ventas y digital sobre el mismo segmento</li><li>IA para tu equipo, con reglas claras</li></ul>
+<span class="btn pri">Ver servicios para farma</span></div>
+<img src="img/charly-tres.png" alt="" loading="lazy">
+</a>
+<a class="r-med" href="medicos/">
+<span class="r-pill">Para médicos y clínicas</span>
+<h2>Que tus pacientes confirmen, lleguen y regresen.</h2>
+<ul><li>Plantillas de WhatsApp para confirmar citas</li><li>Calculadora de costo por paciente</li><li>Diagnóstico del consultorio</li></ul>
+<span class="liga">Ir a médicos y clínicas</span>
+</a>
+</div>
 </section>
 
 <section class="mini-diag" aria-labelledby="md-t">
@@ -125,12 +143,7 @@
 </div>
 </section>
 
-<section class="med-banda">
-<div class="w">
-<div><h2>¿Tienes consultorio o clínica?</h2><p>Plantillas de WhatsApp, una calculadora de costo por paciente y un diagnóstico del consultorio. Gratis y sin registro.</p></div>
-<a class="btn osc" href="medicos/">Ir a la sección de médicos</a>
-</div>
-</section>
+
 <section class="navy banda s"><div class="hex"></div>
 <div class="w"><div><span class="k">Apuntes de los martes</span><h2>Cada martes, un apunte que te ahorra un error.</h2><p>Un tema de la industria farmacéutica explicado a fondo: lo que vi en 20 años y qué hacer al respecto. Cinco minutos de lectura en LinkedIn.</p></div>
 <div><form class="suscr" onsubmit="event.preventDefault();this.nextElementSibling.textContent='En la versión final este botón te llevará a suscribirte en LinkedIn.'"><label for="nl-correo" style="position:absolute;left:-9999px">Tu correo de trabajo</label><input id="nl-correo" type="email" placeholder="Tu correo de trabajo" required><button class="btn pri" type="submit">Suscribirme</button></form><small>Sin publicidad. Te das de baja cuando quieras.</small></div></div><div class="grain"></div></section>

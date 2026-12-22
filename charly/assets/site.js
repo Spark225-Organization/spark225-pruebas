@@ -47,13 +47,11 @@ c.querySelectorAll('.md-btn').forEach(function(g){var li=g.closest('li');g.query
 if(Object.keys(r).length===n){var s=0;for(var k in r)s+=r[k];res.querySelector('.md-tit').textContent=T[s][0];res.querySelector('.md-txt').textContent=T[s][1];res.hidden=false;res.classList.remove('nuevo');void res.offsetWidth;res.classList.add('nuevo')}})})});
 })();
 (function(){var b=document.querySelector('.cta-movil');if(!b)return;function f(){b.classList.toggle('ver',scrollY>560)}addEventListener('scroll',f,{passive:true});f()})();
-// barra «Soy / Necesito» de la portada
-(function(){
-var f=document.querySelector('.ruta-bar');if(!f)return;
-var soy=f.querySelector('#rb-soy'),q=f.querySelector('#rb-quiero');
-var O={farma:[['Medir si mi campaña movió la prescripción','servicios/#medicion'],['Armar un brand plan que se defienda','servicios/#estrategia'],['Usar IA en mi equipo, con reglas','servicios/#ia'],['Una conferencia para mi equipo','conferencias/'],['Saber por dónde empezar','diagnosticos/']],
-med:[['Llenar mi agenda de pacientes','medicos/'],['Que mis pacientes confirmen su cita','blog/mensaje-para-confirmar-cita-whatsapp/'],['Que regresen a la segunda consulta','blog/pacientes-que-no-regresan-segunda-cita/'],['Publicidad que cumpla con COFEPRIS','blog/aviso-de-publicidad-cofepris-medicos/'],['Un diagnóstico de mi consultorio','diagnosticos/#consultorio']]};
-function llena(){var l=O[soy.value];q.replaceChildren();l.forEach(function(o){var e=document.createElement('option');e.value=o[1];e.textContent=o[0];q.appendChild(e)})}
-soy.addEventListener('change',llena);llena();
+// barra «Soy / Necesito»: una para farma (inicio) y otra para médicos (/medicos/)
+document.querySelectorAll('.ruta-bar').forEach(function(f){
+var q=f.querySelector('.rb-quiero'),base=f.dataset.base||'';
+var O={farma:[['Medir si mi campaña movió la prescripción','servicios/#medicion'],['Armar un brand plan que se defienda','servicios/#estrategia'],['Alinear fuerza de ventas y digital','servicios/#estrategia'],['Usar IA en mi equipo, con reglas','servicios/#ia'],['Una conferencia para mi equipo','conferencias/'],['Saber por dónde empezar','diagnosticos/']],
+med:[['Llenar mi agenda de pacientes','blog/marketing-para-medicos/'],['Que mis pacientes confirmen su cita','herramientas/#whatsapp'],['Saber cuánto me cuesta un paciente nuevo','herramientas/#costo'],['Que regresen a la segunda consulta','blog/pacientes-que-no-regresan-segunda-cita/'],['Publicidad que cumpla con COFEPRIS','blog/aviso-de-publicidad-cofepris-medicos/'],['Saber por dónde empezar','diagnosticos/#consultorio']]};
+(O[f.dataset.ruta]||[]).forEach(function(o){var e=document.createElement('option');e.value=base+o[1];e.textContent=o[0];q.appendChild(e)});
 f.addEventListener('submit',function(e){e.preventDefault();location.href=q.value});
-})();
+});

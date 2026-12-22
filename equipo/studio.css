@@ -1019,3 +1019,5 @@
 .cv-ley { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; font-size: 12px; color: var(--tinta-3); }
 .cv-ley i { display: inline-block; width: 14px; height: 0; border-bottom: 3px solid var(--tinta-4); margin-right: -8px; }
 @media (max-width: 900px) { .iv-acc, .iv-cols { grid-template-columns: 1fr; } .iv-big { min-height: 0; } .cb { flex-wrap: wrap; } .cb-acc { margin-left: 0; justify-content: flex-start; } .au-ops { grid-template-columns: 1fr; } .cz-pasos button { font-size: 0; justify-content: center; } .cv-p { width: 28px; height: 34px; } .cv-d { min-height: 70px; } }
+.cb-flecha { font-style: normal; font-size: 16px; color: var(--tinta-3); }
+.cb-acc a.btn, .iv-big, .iv-fila, .cv-p { text-decoration: none; }

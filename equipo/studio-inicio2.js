@@ -39,7 +39,7 @@ export function BarraCliente({ ctx, m, ruta = 'inicio' }) {
   return html`<div class="cb">
     ${m ? html`<${Logo} m=${m} grande />` : html`<span class="st-logo grande">?</span>`}
     <label class="cb-sel"><small>Trabajando para</small>
-      <span class="cb-nombre"><b>${m ? m.nombre : 'Elige un cliente'}</b>${I('baja')}</span>
+      <span class="cb-nombre"><b>${m ? m.nombre : 'Elige un cliente'}</b><i class="cb-flecha" aria-hidden="true">▾</i></span>
       <select aria-label="Cambiar de cliente" value=${m?.id || ''} onChange=${(e) => cambiar(e.target.value)}>
         ${!m && html`<option value="">Elige un cliente</option>`}
         ${marcas.map((x) => html`<option key=${x.id} value=${x.id}>${x.nombre}</option>`)}

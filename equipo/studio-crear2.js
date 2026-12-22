@@ -11,6 +11,8 @@ import { FORMATOS, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeApro
 import { promptSeo } from './studio-seo.js?v=202612111700';
 import { avanceTri, triDe } from './studio-ficha.js?v=202612111700';
 import { posesDe } from './studio-galeria.js?v=202612111700';
+import { BarraCliente } from './studio-inicio2.js?v=202612111700';
+import { Espacios } from './studio-menu.js?v=202612111700';
 
 // Qué se puede generar. Cada tipo trae sus propias preguntas.
 export const TIPOS = [
@@ -52,8 +54,8 @@ export function huecoLibre(db, marca, red) {
 
 // Botón chip y bloque de pregunta.
 const chip = (on, txt, al, title, extra = '') => html`<button type="button" class=${'cz-chip' + (on ? ' on' : '') + extra} title=${title || ''} aria-pressed=${!!on} onClick=${al}>${txt}</button>`;
-const Pregunta = ({ n, t, sub, children, listo }) => html`<section class=${'pt-panel cz-preg' + (listo ? ' listo' : '')}>
-  <h2 class="cz-preg-t"><span class="cz-n">${listo ? I('check') : n}</span>${t}</h2>${sub && html`<p class="cz-sub">${sub}</p>`}${children}</section>`;
+const Pregunta = ({ n, t, sub, children }) => html`<section class="pt-panel cz-preg">
+  <h2 class="cz-preg-t"><span class="cz-n">${n}</span>${t}</h2>${sub && html`<p class="cz-sub">${sub}</p>`}${children}</section>`;
 
 export function Crear({ marcaId: fija, semilla, ctx }) {
   const { db, yo, toast } = ctx;
@@ -74,6 +76,8 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
     imagen: 'ia', fotoPrompt: '', fotoRec: null, refs: [], gustos: true,
   }));
   const [subiendo, setSubiendo] = useState('');
+  const [sinCliente] = useState(!mid);
+  const [paso, setPaso] = useState(0);
   const inRefs = useRef(null); const inFotos = useRef(null);
   const cd = (c) => setD((x) => ({ ...x, ...c }));
   const fIA = fotosIA(db);
@@ -171,17 +175,27 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
     : d.tipo === 'texto' ? 'Escribe el copy con el tono de la marca.'
     : `${necesitaIA ? (NOMBRE_MOTOR[fIA.motores[0]] || 'Gemini') + ' hace la foto y ' : ''}Claude diseña 2 opciones (A y B) ${d.tipo === 'carrusel' ? `del carrusel de ${d.laminas} láminas` : 'de la imagen'} y escribe el copy.`;
 
-  return html`<${Cabecera} titulo="Crear" sub="Contesta en orden; a la derecha ves lo que Claude va a hacer">
-      <a class="btn" href="#/studio/plan">${I('calendario')}Planear varias piezas</a><//>
+  // 22 dic · una pregunta por pantalla. El cliente se elige arriba (barra); solo se pregunta si no hay ninguno elegido.
+  const PASOS = [sinCliente && 'cliente', 'tipo', 'tema', 'como', 'cuando'].filter(Boolean);
+  const NOMBRES = { cliente: 'Cliente', tipo: 'Qué', tema: 'De qué trata', como: visual ? 'Cómo se ve' : 'Indicaciones', cuando: 'Cuándo' };
+  const ps = PASOS[Math.min(paso, PASOS.length - 1)];
+  const ver = (id) => ps === id;
+  const n = PASOS.indexOf(ps) + 1;
+  const puedeSeguir = ps === 'cliente' ? !!m : ps === 'tema' ? !!d.tema.trim() : true;
+  const ultimo = n === PASOS.length;
+  const siguiente = () => { if (!puedeSeguir) return toast(ps === 'cliente' ? 'Elige el cliente' : 'Escribe de qué trata'); setPaso(Math.min(PASOS.length - 1, n)); };
+  return html`<div class="solo-celular st-espacios-cel"><${Espacios} studio /></div>
+    <${BarraCliente} ctx=${ctx} m=${m} ruta="crear" />
+    <ol class="cz-pasos">${PASOS.map((id, i) => html`<li key=${id} class=${(i + 1 < n ? 'hecho' : '') + (i + 1 === n ? ' on' : '')}><button type="button" onClick=${() => (i + 1 <= n || (m && d.tema.trim())) && setPaso(i)}><em>${i + 1 < n ? I('check') : i + 1}</em>${NOMBRES[id]}</button></li>`)}</ol>
     <div class="cz">
       <div class="cz-pregs">
-        <${Pregunta} n="1" t="¿Para qué cliente?" listo=${!!m}>
+        ${ver('cliente') && html`<${Pregunta} n=${n} t="¿Para qué cliente?">
           <div class="cz-marcas">${marcas.map((x) => html`<button key=${x.id} type="button" class=${'cz-marca' + (x.id === mid ? ' on' : '')} onClick=${() => elegirMarca(x.id)}><${Logo} m=${x} /><span>${x.nombre}</span></button>`)}</div>
           ${m && html`<p class="cz-perfil">${[m.tono && 'Tono: ' + m.tono.slice(0, 80), personas.length && `${personas.length} persona${personas.length > 1 ? 's' : ''} con foto`, (gustosSi.length + gustosNo.length) && `${gustosSi.length + gustosNo.length} ejemplos de gusto`, m.medico && 'Contenido médico: lo aprueba el médico'].filter(Boolean).join(' · ') || 'Ficha sin llenar'}
             <a href=${'#/studio/marca/' + m.id}>Ver todo del cliente</a></p>`}
-        <//>
+        <//>`}
 
-        <${Pregunta} n="2" t="¿Qué vas a generar?" listo=${!!m}>
+        ${ver('tipo') && html`<${Pregunta} n=${n} t="¿Qué vas a generar?">
           <div class="cz-tipos">${TIPOS.map((t) => html`<button key=${t.id} type="button" class=${'cz-tipo' + (d.tipo === t.id ? ' on' : '')} onClick=${() => elegirTipo(t.id)}>${I(t.ico)}<b>${t.t}</b><small>${t.d}</small></button>`)}</div>
           ${tipo.formatos.length > 1 && html`<p class="cz-etq">Formato</p><div class="cz-chips">${tipo.formatos.map(([id, t]) => chip(d.formato === id, t, () => cd({ formato: id })))}</div>`}
           ${d.tipo === 'carrusel' && html`<p class="cz-etq">¿De cuántas láminas?</p><div class="cz-num">
@@ -192,9 +206,9 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
             ${d.tipoVideo === 'grabado' && html`<input class="control" placeholder="Enlace del video en Drive (lo puedes pegar después)" value=${d.video_drive} onInput=${(e) => cd({ video_drive: e.target.value })} />`}`}
           ${d.tipo === 'blog' && html`<p class="cz-etq">Extensión</p><div class="cz-chips">${[800, 1200, 2000].map((x) => chip(d.extension === x, `~${x} palabras`, () => cd({ extension: x })))}</div>`}
           ${d.tipo === 'anuncio' && html`<p class="cz-etq">Variantes</p><div class="cz-chips">${[3, 5].map((x) => chip(d.variantes === x, x + ' variantes', () => cd({ variantes: x })))}</div>`}
-        <//>
+        <//>`}
 
-        <${Pregunta} n="3" t="¿De qué trata?" listo=${!!d.tema.trim()} sub=${falta.length ? `Del plan del trimestre faltan ${falta.reduce((s, x) => s + x.plan - x.creadas, 0)} de este formato: esta cuenta.` : ''}>
+        ${ver('tema') && html`<${Pregunta} n=${n} t="¿De qué trata?" sub=${falta.length ? `Del plan del trimestre faltan ${falta.reduce((s, x) => s + x.plan - x.creadas, 0)} de este formato: esta cuenta.` : ''}>
           <textarea class="control cz-tema" rows="2" placeholder="En una frase: de qué trata la pieza" value=${d.tema} onInput=${(e) => cd({ tema: e.target.value })}></textarea>
           ${m && html`<div class="cz-sugs">
             ${ideas.map((x, i) => chip(d.tema === x.tema, html`${I('foco')}${x.tema}`, () => cd({ tema: x.tema, brief: x.brief || d.brief, pilar: x.pilar || d.pilar }), 'Idea de Claude'))}
@@ -206,9 +220,9 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
           ${(d.tipo === 'blog' || d.formato === 'google') && html`<input class="control" placeholder="Palabra clave que debe posicionar" value=${d.keyword} onInput=${(e) => cd({ keyword: e.target.value })} />`}
           ${d.tipo !== 'blog' && html`<p class="cz-etq">Llamada a la acción</p><div class="cz-chips">${CTAS.map((x) => chip(d.cta === x, x, () => cd({ cta: d.cta === x ? '' : x })))}
             <input class="control cz-cta" placeholder="Otra…" value=${CTAS.includes(d.cta) ? '' : d.cta} onInput=${(e) => cd({ cta: e.target.value })} /></div>`}
-        <//>
+        <//>`}
 
-        ${visual && html`<${Pregunta} n="4" t="¿Cómo se ve?" listo=${!!m}>
+        ${visual && ver('como') && html`<${Pregunta} n=${n} t="¿Cómo se ve?">
           <p class="cz-etq">Imagen</p>
           <div class="cz-chips">
             ${chip(d.imagen === 'ninguna', 'Solo diseño, sin foto', () => cd({ imagen: 'ninguna', fotoRec: null }))}
@@ -240,9 +254,9 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
           <p class="cz-etq">Estilo</p><div class="cz-chips">${ESTILOS.map((x) => chip(d.estilo === x, x, () => cd({ estilo: d.estilo === x ? '' : x })))}</div>
           <label class="cz-campo"><span>Algo más para Claude</span><textarea class="control" rows="2" placeholder="Ej.: que el dato vaya enorme; sin fotos de stock; usa la cita de Carlos…" value=${d.indicaciones} onInput=${(e) => cd({ indicaciones: e.target.value })}></textarea></label>
         <//>`}
-        ${!visual && html`<${Pregunta} n="4" t="Algo más para Claude"><textarea class="control" rows="2" placeholder="Indicaciones (opcional)" value=${d.indicaciones} onInput=${(e) => cd({ indicaciones: e.target.value })}></textarea><//>`}
+        ${!visual && ver('como') && html`<${Pregunta} n=${n} t="Algo más para Claude"><textarea class="control" rows="2" placeholder="Indicaciones (opcional)" value=${d.indicaciones} onInput=${(e) => cd({ indicaciones: e.target.value })}></textarea><//>`}
 
-        <${Pregunta} n="5" t="¿Dónde y cuándo?" listo=${!!m}>
+        ${ver('cuando') && html`<${Pregunta} n=${n} t="¿Dónde y cuándo?">
           <p class="cz-etq">${d.tipo === 'blog' ? 'Dónde vive' : 'Red'}</p><div class="cz-chips">${redes.map((r) => chip(red === r, r, () => cd({ red: r })))}</div>
           <p class="cz-etq">Cuándo</p><div class="cz-chips">
             ${chip(d.cuando === 'hueco', `Siguiente día libre · ${fechaCorta(hueco)}`, () => cd({ cuando: 'hueco' }))}
@@ -250,12 +264,17 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
             ${chip(d.cuando === 'sin', 'Sin fecha (la acomodo en Plan)', () => cd({ cuando: 'sin' }))}</div>
           ${d.cuando !== 'sin' && html`<div class="cz-fecha">${d.cuando === 'fecha' && html`<input class="control" type="date" value=${d.fecha} onChange=${(e) => cd({ fecha: e.target.value })} />`}
             <input class="control" type="time" value=${d.hora} onChange=${(e) => cd({ hora: e.target.value })} /></div>`}
-        <//>
+        <//>`}
+        <div class="cz-nav">
+          ${n > 1 && html`<button type="button" class="btn" onClick=${() => setPaso(n - 2)}>Atrás</button>`}
+          ${!ultimo && html`<button type="button" class="btn prim" onClick=${siguiente}>Siguiente${I('adelante')}</button>`}
+          ${ultimo && html`<button type="button" class="btn prim" disabled=${faltan.length > 0} onClick=${() => crear(true)}>${I('enviar')}${visual ? 'Generar 2 opciones' : 'Generar con Claude'}</button>`}
+        </div>
       </div>
 
       <aside class="cz-resumen">
         <div class="pt-panel">
-          <p class="cz-r-cab">${m ? html`<${Logo} m=${m} /><b>${m.nombre}</b>` : html`<b>Sin cliente</b>`}</p>
+          <p class="cz-r-cab">${I('chat')}<b>Lo que va a hacer Claude</b></p>
           <h3>${d.tema.trim() || 'De qué trata…'}</h3>
           <dl>
             <dt>Generas</dt><dd>${tipo.t}${tipo.formatos.length > 1 ? ' · ' + tipo.formatos.find(([id]) => id === d.formato)?.[1] : ''} ${detalleTipo}</dd>

@@ -47,8 +47,8 @@ export function TodoCliente({ m, db, yo, toast }) {
   return html`<div class="cl">
     <div class="cl-acc">
       <a class="cl-big prim" href=${'#/studio/crear/' + m.id}>${I('mas')}<b>Crear para ${m.nombre}</b><small>Claude te pregunta qué y cómo</small></a>
-      <a class="cl-big" href=${'#/studio/plan/' + m.id}>${I('calendario')}<b>Ver su plan</b><small>${viene.length ? `${viene.length} piezas por venir` : 'Nada programado'}</small></a>
-      <a class="cl-big" href="#/studio/revisar">${I('check')}<b>Revisar</b><small>${porRevisar ? `${porRevisar} esperando` : 'Nada pendiente'}</small></a>
+      <a class="cl-big" href=${'#/studio/calendario/' + m.id}>${I('calendario')}<b>Ver su calendario</b><small>${viene.length ? `${viene.length} piezas por venir` : 'Nada programado'}</small></a>
+      <a class="cl-big" href=${'#/studio/revisar/' + m.id}>${I('check')}<b>Revisar</b><small>${porRevisar ? `${porRevisar} esperando` : 'Nada pendiente'}</small></a>
     </div>
 
     <section class="pt-panel"><h2 class="pt-h">Perfil<a class="st-h-acc" href=${'#/studio/marca/' + m.id + '/identidad'}>${I('editar')}Editar</a></h2>
@@ -75,9 +75,9 @@ export function TodoCliente({ m, db, yo, toast }) {
       ${docs.length > 0 && html`<p class="cz-sub">Además ${docs.length} documento${docs.length > 1 ? 's' : ''} y video${docs.length > 1 ? 's' : ''} en la Biblioteca.</p>`}
     </section>
 
-    <section class="pt-panel"><h2 class="pt-h">Lo que viene<a class="st-h-acc" href=${'#/studio/plan/' + m.id}>${I('calendario')}Plan</a></h2>
+    <section class="pt-panel"><h2 class="pt-h">Lo que viene<a class="st-h-acc" href=${'#/studio/calendario/' + m.id}>${I('calendario')}Calendario</a></h2>
       ${viene.length ? html`<div class="cl-viene">${viene.map((p) => html`<a key=${p.id} class="sr-fila" href=${'#/studio/pieza/' + p.id}><b>${fechaCorta(p.fecha)}</b><span>${p.red} · ${fmtT(p.formato)}</span><span>${p.tema || 'Sin tema'}</span><span class="sr-estado" data-e=${p.estado}>${ESTADOS.find((e) => e.id === p.estado)?.t || p.estado}</span></a>`)}</div>`
-        : html`<p class="pt-vacio">Nada programado. <a href=${'#/studio/plan/' + m.id}>Planear con Claude</a></p>`}
+        : html`<p class="pt-vacio">Nada programado. <a href=${'#/studio/inicio/' + m.id}>Generar automático</a></p>`}
     </section>
   </div>`;
 }

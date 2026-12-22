@@ -11,9 +11,7 @@ export function porAprobarDe(db, yo) {
 
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
 export const MENU_STUDIO = [
-  { id: 'crear', etq: 'Crear', href: '#/studio', ico: 'mas' },
-  { id: 'plan', etq: 'Plan', href: '#/studio/plan', ico: 'calendario' },
-  { id: 'revisar', etq: 'Revisar', href: '#/studio/revisar', ico: 'check' },
+  { id: 'inicio', etq: 'Inicio', href: '#/studio', ico: 'inicio' },
   { id: 'clientes', etq: 'Clientes', href: '#/studio/marcas', ico: 'clientes' },
   { id: 'biblioteca', etq: 'Biblioteca', href: '#/studio/biblioteca', ico: 'archivo' },
   { id: 'investigacion', etq: 'Investigación', href: '#/studio/investigacion', ico: 'brujula' },
@@ -21,7 +19,8 @@ export const MENU_STUDIO = [
 ];
 export const enStudio = (ruta) => ruta === '/studio' || ruta.startsWith('/studio/');
 // 22 dic · 4 áreas: Crear · Plan · Revisar · Clientes (las rutas viejas caen en su área nueva).
-const SECCION = { inicio: 'crear', crear: 'crear', plan: 'plan', redes: 'plan', video: 'plan', seo: 'plan', pieza: 'plan', aprobar: 'revisar', revisar: 'revisar', marca: 'clientes', marcas: 'clientes', estudio: 'investigacion' };
+// 22 dic (2.º rediseño): 3 opciones. Todo el trabajo del cliente vive en Inicio; Investigación y Conexiones van en Ajustes.
+const SECCION = { inicio: 'inicio', crear: 'inicio', plan: 'inicio', 'plan-semana': 'inicio', calendario: 'inicio', redes: 'inicio', video: 'inicio', seo: 'inicio', pieza: 'inicio', aprobar: 'inicio', revisar: 'inicio', marca: 'clientes', marcas: 'clientes', estudio: 'investigacion' };
 const seccion = (ruta) => { const s = ruta.split('/')[2] || 'inicio'; return SECCION[s] || s; };
 
 // Selector de espacio: Portal | Studio. Va arriba del menú (escritorio) y arriba de cada pantalla de Studio (celular).
@@ -34,10 +33,10 @@ export function Espacios({ studio }) {
 export function ItemsStudio({ ruta, ctx }) {
   const s = seccion(ruta);
   const pend = ctx ? porAprobarDe(ctx.db, ctx.yo).length : 0;
-  const it = (m) => html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${s === m.id ? 'page' : null}>${I(m.ico)}<span>${m.etq}</span>${m.proximo && html`<em class="st-prox">Próximo</em>`}${m.id === 'revisar' && pend > 0 && html`<em class="st-cuenta">${pend}</em>`}</a>`;
-  return html`<div class="ml-grupo">${MENU_STUDIO.slice(0, 4).map(it)}</div>
-    <p class="ml-etq">Más</p>
-    <div class="ml-grupo">${MENU_STUDIO.slice(4).map(it)}</div>`;
+  const it = (m) => html`<a key=${m.id} href=${m.href} class="ml-it" aria-current=${s === m.id ? 'page' : null}>${I(m.ico)}<span>${m.etq}</span>${m.proximo && html`<em class="st-prox">Próximo</em>`}${m.id === 'inicio' && pend > 0 && html`<em class="st-cuenta">${pend}</em>`}</a>`;
+  return html`<div class="ml-grupo">${MENU_STUDIO.slice(0, 3).map(it)}</div>
+    <p class="ml-etq">Ajustes</p>
+    <div class="ml-grupo st-ajustes">${MENU_STUDIO.slice(3).map(it)}</div>`;
 }
 // Celular: la barra de abajo muestra lo de Studio.
 export function DockStudio({ ruta }) {

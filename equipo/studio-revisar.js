@@ -12,11 +12,11 @@ import { fechaCorta } from './studio-crear2.js?v=202612111700';
 const fmtT = (id) => (FORMATOS.find((f) => f.id === id) || {}).t || id;
 const nombreDe = (db, id) => db.personas.find((x) => x.id === id)?.corto || 'Alguien';
 
-export function Revisar({ ctx }) {
+export function Revisar({ ctx, marcaId }) {
   const { db, yo, toast } = ctx;
   const todas = porAprobarDe(db, yo).sort((a, b) => (a.fecha || '9').localeCompare(b.fecha || '9'));
   const marcas = [...new Set(todas.map((p) => p.marca))].map((id) => (db.studio_marcas || []).find((m) => m.id === id)).filter(Boolean);
-  const [filtro, setFiltro] = useState('todas');
+  const [filtro, setFiltro] = useState(marcaId && todas.some((p) => p.marca === marcaId) ? marcaId : 'todas');
   const [sel, setSel] = useState([]);
   const [notas, setNotas] = useState({});
   const [visor, setVisor] = useState(null);
@@ -83,6 +83,6 @@ export function Revisar({ ctx }) {
             <button class="btn" onClick=${() => cambios(p)}>Pedir cambios</button><a class="btn sr-sec" href=${'#/studio/pieza/' + p.id}>Abrir</a></div>
         </div>
       </article>`;
-    })}</div>` : html`<section class="pt-panel rv-vacio">${I('check')}<p>${todas.length ? 'Nada de este cliente.' : 'No tienes piezas por revisar.'}</p><a class="btn" href="#/studio/plan">Ir al plan</a></section>`}
+    })}</div>` : html`<section class="pt-panel rv-vacio">${I('check')}<p>${todas.length ? 'Nada de este cliente.' : 'No tienes piezas por revisar.'}</p><a class="btn" href="#/studio">Ir al inicio</a></section>`}
     ${visor !== null && items.length > 0 && html`<${Visor} items=${items} inicio=${visor} cerrar=${() => setVisor(null)} />`}`;
 }

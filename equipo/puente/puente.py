@@ -1301,7 +1301,7 @@ def pubmed(consultas, maximo=24):
     import xml.etree.ElementTree as ET
     pmids = []
     for c in consultas[:4]:
-        r = json.loads(ncbi('esearch.fcgi', term=c, retmax=12, sort='relevance', retmode='json', datetype='pdat', reldate=3650))
+        r = json.loads(ncbi('esearch.fcgi', term=f'({c}) AND hasabstract NOT "pubmed books"[filter]', retmax=12, sort='relevance', retmode='json', datetype='pdat', reldate=3650))
         for p in r.get('esearchresult', {}).get('idlist', []):
             if p not in pmids:
                 pmids.append(p)
@@ -1311,11 +1311,13 @@ def pubmed(consultas, maximo=24):
         return []
     raiz = ET.fromstring(ncbi('efetch.fcgi', id=','.join(pmids), retmode='xml'))
     arts = []
-    for a in raiz.findall('.//PubmedArticle'):
+    # 2.9 · también capítulos de libros médicos (PubmedBookArticle): en temas de pacientes suelen ser lo primero que sale
+    for a in raiz.findall('.//PubmedArticle') + raiz.findall('.//PubmedBookArticle'):
         txt = lambda x: ''.join(x.itertext()).strip() if x is not None else ''
         autores = [txt(au.find('LastName')) for au in a.findall('.//Author')][:3]
-        arts.append({'pmid': txt(a.find('.//PMID')), 'titulo': txt(a.find('.//ArticleTitle')), 'revista': txt(a.find('.//Journal/Title')),
-                     'año': txt(a.find('.//PubDate/Year')) or txt(a.find('.//PubDate/MedlineDate'))[:4],
+        arts.append({'pmid': txt(a.find('.//PMID')), 'titulo': txt(a.find('.//ArticleTitle')) or txt(a.find('.//BookTitle')),
+                     'revista': txt(a.find('.//Journal/Title')) or txt(a.find('.//Book/BookTitle')) or txt(a.find('.//PublisherName')),
+                     'año': txt(a.find('.//PubDate/Year')) or txt(a.find('.//PubDate/MedlineDate'))[:4] or txt(a.find('.//PubDate/Year')) or txt(a.find('.//ContributionDate/Year')),
                      'autores': ', '.join(x for x in autores if x) + (' et al.' if len(a.findall('.//Author')) > 3 else ''),
                      'tipo': ', '.join(txt(t) for t in a.findall('.//PublicationType'))[:120],
                      'resumen': ' '.join(txt(x) for x in a.findall('.//AbstractText'))[:1800]})
@@ -1350,7 +1352,8 @@ def evidencia_salud(m, tema=''):
     if not es_salud(m) or 'pubmed' in APAGADAS:
         return ''
     try:
-        q = json_de(preguntar_claude('Devuelve SOLO JSON {"consultas": ["...", "..."]} con 2 consultas de PubMed en inglés (palabras clave, sin comillas) '
+        q = json_de(preguntar_claude('Devuelve SOLO JSON {"consultas": ["...", "..."]} con 2 consultas de PubMed en inglés, precisas, con términos MeSH '
+                                     '(ej. "Gynecology"[MeSH] AND "Adolescent"[MeSH] AND "Office Visits"[MeSH]) '
                                      f'para encontrar evidencia reciente útil para contenido de pacientes de {m.get("especialidad") or "medicina general"}'
                                      + (f' sobre: {tema}' if tema else '') + '.', 3)).get('consultas') or []
         arts = pubmed(q, 8)
@@ -1359,7 +1362,7 @@ def evidencia_salud(m, tema=''):
         return ''
     if not arts:
         return ''
-    return '\nEVIDENCIA (PubMed, úsala para los datos y cita el PMID en el brief; no inventes otros datos):\n' + '\n'.join(
+    return '\nEVIDENCIA (PubMed). Usa solo los artículos que de verdad hablen del tema (ignora los demás); cita el PMID en el brief junto a cada dato; no inventes otros datos:\n' + '\n'.join(
         f"- PMID {a['pmid']} · {a['titulo']} ({a['revista']}, {a['año']}): {a['resumen'][:500]}" for a in arts)
 
 

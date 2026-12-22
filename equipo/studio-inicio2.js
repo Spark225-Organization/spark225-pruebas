@@ -303,7 +303,7 @@ export function InicioGeneral({ ctx }) {
       <a class="iv-big" href="#/studio/crear/_">${I('mas')}<b>Crear una pieza</b><small>Post, carrusel, reel, blog, portada…</small></a>
       <a class="iv-big" href="#/studio/revisar">${I('check')}<b>Revisar${R.revisar.length ? html` <em class="st-cuenta">${R.revisar.length}</em>` : ''}</b><small>${R.revisar.length ? 'De todos los clientes' : 'Nada pendiente'}</small></a>
     </div>
-    ${R.planes.map((plan) => { const mk = marcas.find((x) => x.id === plan.marca); return html`<p key=${plan.id} class="iv-aviso">${I('reloj')}<span><b>${mk?.nombre || ''}</b> · ${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} piezas del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`; })}
+    ${R.planes.map((plan) => { const mk = marcas.find((x) => x.id === plan.marca); return html`<p key=${plan.id} class="iv-aviso">${I('reloj')}<span><b>${mk?.nombre || ''}</b> · ${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} pieza${plan.cuantas === 1 ? '' : 's'} del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`; })}
     <${BotonMetricool} ctx=${ctx} piezas=${R.piezas} />
     <section class="pt-panel">
       <h2 class="pt-h">Tus clientes</h2>
@@ -353,10 +353,10 @@ export function InicioCliente({ marcaId, ctx }) {
     <${BarraCliente} ctx=${ctx} m=${m} />
     <div class="iv-acc">
       <button type="button" class="iv-big prim" onClick=${() => setAuto(true)}>${I('repetir')}<b>Generar automático</b><small>1 semana · 15 días · 1 mes</small></button>
-      <a class="iv-big" href=${'#/studio/crear/' + m.id}>${I('mas')}<b>Crear una pieza</b><small>Te pregunta paso a paso</small></a>
+      <a class="iv-big" href=${'#/studio/crear/' + m.id}>${I('mas')}<b>Crear una pieza</b><small>Dime el tema y Claude hace lo demás</small></a>
       <a class="iv-big" href=${'#/studio/revisar/' + m.id}>${I('check')}<b>Revisar${revisarTodas.length ? html` <em class="st-cuenta">${revisarTodas.length}</em>` : ''}</b><small>${revisar.length ? 'Elige A o B y aprueba' : 'Nada pendiente'}</small></a>
     </div>
-    ${plan && html`<p class="iv-aviso">${I('reloj')}<span>${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} piezas del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`}
+    ${plan && html`<p class="iv-aviso">${I('reloj')}<span>${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} pieza${plan.cuantas === 1 ? '' : 's'} del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`}
     <${BotonMetricool} ctx=${ctx} piezas=${piezas} />
     <section class="pt-panel iv-viene">
       <h2 class="pt-h">Lo que viene</h2>

@@ -405,8 +405,12 @@ def elegir_motor(foto):
     raise RuntimeError('Esta Mac no tiene cómo hacer fotos con IA: en Studio › Conexiones, «Abrir sesión de Gemini en mi Mac».')
 
 
+def quien_soy(b):
+    return config().get('para') or b.yo  # la persona dueña de esta Mac (su sesión de Gemini/ChatGPT)
+
+
 def chat_de_marca(b, m, servicio):
-    return ((m.get('ia_chats') or {}).get(b.yo) or {}).get(servicio)
+    return ((m.get('ia_chats') or {}).get(quien_soy(b)) or {}).get(servicio)
 
 
 def guardar_chat_de_marca(b, m, servicio, url):
@@ -414,7 +418,8 @@ def guardar_chat_de_marca(b, m, servicio, url):
         return
     m2 = b.doc('studio_marcas', m['id']) or m  # se relee para no pisar cambios de la ficha
     chats = m2.get('ia_chats') or {}
-    chats.setdefault(b.yo, {})[servicio] = url
+    chats.pop(b.yo, None) if b.yo != quien_soy(b) else None
+    chats.setdefault(quien_soy(b), {})[servicio] = url
     m2['ia_chats'] = chats
     b.guardar('studio_marcas', m2)
     m['ia_chats'] = chats

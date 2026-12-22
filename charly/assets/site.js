@@ -34,3 +34,16 @@ var px=document.querySelectorAll('[data-px]');
 function par(){px.forEach(function(e){var r=e.parentNode.getBoundingClientRect();var c=r.top+r.height/2-innerHeight/2;e.style.transform='translateY('+(c*-parseFloat(e.dataset.px))+'px)'})}
 if(px.length){addEventListener('scroll',par,{passive:true});par()}
 })();
+// mini diagnóstico de la portada
+(function(){
+var c=document.querySelector('.mini-diag');if(!c)return;
+var r={},res=c.querySelector('.md-res'),n=c.querySelectorAll('.md-preg li').length;
+var T=[
+['Hoy mides actividad, no conducta.','Es lo más común, y tiene arreglo. Empieza por un grupo pequeño de médicos y compáralo con uno parecido. El diagnóstico completo te dice por dónde.'],
+['Tienes piezas, falta conectarlas.','Hay buenas bases, pero todavía no puedes contar la historia completa en la junta. El diagnóstico completo te muestra el hueco más caro.'],
+['Vas por buen camino.','Te falta un punto para medir de punta a punta. Vale la pena ver cuál es antes del brand plan.'],
+['Mides lo que importa.','El siguiente paso es escalar lo que funciona y dejar de pagar lo que no. Revisémoslo por área en el diagnóstico completo.']];
+c.querySelectorAll('.md-btn').forEach(function(g){var li=g.closest('li');g.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});r[li.dataset.i]=+b.dataset.v;
+if(Object.keys(r).length===n){var s=0;for(var k in r)s+=r[k];res.querySelector('.md-tit').textContent=T[s][0];res.querySelector('.md-txt').textContent=T[s][1];res.hidden=false;res.classList.remove('nuevo');void res.offsetWidth;res.classList.add('nuevo')}})})});
+})();
+(function(){var b=document.querySelector('.cta-movil');if(!b)return;function f(){b.classList.toggle('ver',scrollY>560)}addEventListener('scroll',f,{passive:true});f()})();

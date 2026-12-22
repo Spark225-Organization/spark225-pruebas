@@ -342,7 +342,7 @@ function EditorMarca({ id, pest, ctx }) {
     if (!confirm(`¿Borrar la marca «${m.nombre}»? Sus recursos se quedan en la Biblioteca.`)) return;
     borrarMarca(m.id); location.hash = '#/studio/marcas'; toast('Marca borrada');
   };
-  return html`<${Cabecera} titulo=${m.nombre} sub=${db.clientes.find((c) => c.id === m.cliente)?.nombre || 'Marca'}>
+  return html`<${Cabecera} titulo=${m.nombre} sub=${db.clientes.find((c) => c.id === m.cliente)?.nombre || 'Cliente'}>
       <a class="btn" href="#/studio/biblioteca" onClick=${() => guardarPrefs(yo, { studioMarca: m.id })}>${I('archivo')}Biblioteca</a>
       <button class="btn" disabled=${fichaEnCurso} onClick=${() => setLlenar(!llenar)}>${I('chat')}Llenar con Claude</button>
       <button class="btn" onClick=${copiarKit}>${I('cadena')}Copiar kit para IA</button>

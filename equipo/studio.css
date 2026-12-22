@@ -781,8 +781,8 @@
 .pl-nav b { font: 600 15px Sora, sans-serif; min-width: 170px; text-align: center; text-transform: capitalize; }
 .pl-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--tinta-2); }
 .pl-resumen .btn { margin-left: auto; }
-.pl-semana { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; padding-bottom: 6px; }
-.pl-dia { display: flex; flex-direction: column; gap: 6px; min-height: 340px; padding: 8px; border-radius: 14px; background: var(--carbon); border: 1px solid var(--trazo); transition: background .12s, border-color .12s; }
+.pl-semana { display: grid; grid-template-columns: repeat(5, minmax(118px, 1fr)) repeat(2, minmax(96px, .75fr)); gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.pl-dia { display: flex; flex-direction: column; gap: 6px; min-height: 340px; padding: 8px; min-width: 0; border-radius: 14px; background: var(--carbon); border: 1px solid var(--trazo); transition: background .12s, border-color .12s; }
 .pl-dia.finde { background: transparent; }
 .pl-dia.pasado { opacity: .7; }
 .pl-dia.hoy { border-color: var(--chispa); }
@@ -794,22 +794,21 @@
 .pl-mas { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px; border-radius: 8px; border: 1px dashed var(--trazo-fuerte, var(--tinta-4)); background: none; color: var(--tinta-3); font-size: 12px; cursor: pointer; opacity: .55; }
 .pl-dia:hover .pl-mas { opacity: 1; }
 .pl-mas .i { width: 14px; height: 14px; }
-.pl-tarj { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 6px; border-radius: 10px; border: 1px solid var(--trazo); border-left: 3px solid var(--tinta-4); background: var(--grafito); text-align: left; color: var(--tinta); cursor: grab; }
+.pl-tarj { display: grid; gap: 4px; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--trazo); border-left: 3px solid var(--tinta-4); background: var(--grafito); text-align: left; color: var(--tinta); cursor: grab; min-width: 0; }
 .pl-tarj:hover { border-color: var(--trazo-fuerte, var(--tinta-4)); box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
 .pl-tarj[data-e="produccion"] { border-left-color: #E0B23C; }
 .pl-tarj[data-e="revision"] { border-left-color: var(--chispa); }
 .pl-tarj[data-e="cambios"] { border-left-color: var(--rojo); }
 .pl-tarj[data-e="aprobada"], .pl-tarj[data-e="programada"] { border-left-color: var(--verde); }
-.pl-tarj-img { position: relative; display: grid; place-items: center; width: 46px; height: 58px; border-radius: 6px; overflow: hidden; background: var(--humo); color: var(--tinta-3); }
-.pl-tarj-img img { width: 100%; height: 100%; object-fit: cover; }
-.pl-tarj-img .i { width: 18px; height: 18px; }
-.pl-tarj-img em { position: absolute; bottom: 2px; left: 2px; font: 600 9px Inter, sans-serif; font-style: normal; background: rgba(0, 0, 0, .65); color: #fff; padding: 0 3px; border-radius: 3px; }
-.pl-tarj-txt { display: grid; gap: 3px; min-width: 0; align-content: start; }
-.pl-tarj-cab { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.pl-tarj-cab .st-logo { width: 16px; height: 16px; border-radius: 4px; font-size: 8px; }
-.pl-tarj-cab small { font-size: 10.5px; color: var(--tinta-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pl-tarj b { font: 500 12.5px/1.25 Inter, sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pl-tarj .sr-estado { justify-self: start; font-size: 10px; padding: 1px 6px; }
+.pl-tarj-img { position: relative; display: block; height: 96px; margin: -3px -4px 2px; border-radius: 7px; overflow: hidden; background: var(--humo); }
+.pl-tarj-img img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.pl-tarj-img em { position: absolute; bottom: 3px; left: 3px; font: 600 9px Inter, sans-serif; font-style: normal; background: rgba(0, 0, 0, .65); color: #fff; padding: 0 4px; border-radius: 3px; }
+.pl-tarj-cab { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--tinta-3); }
+.pl-tarj-cab .st-logo { width: 16px; height: 16px; border-radius: 4px; font-size: 8px; flex: none; }
+.pl-tarj-cab .i { width: 13px; height: 13px; flex: none; }
+.pl-tarj-cab small { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-tarj b { font: 500 12.5px/1.3 Inter, sans-serif; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pl-tarj .sr-estado { justify-self: start; font-size: 10px; height: 18px; padding: 0 6px; }
 .pl-sin { margin-top: 14px; border: 1px solid var(--trazo); }
 .pl-ayuda { font: 400 12px Inter, sans-serif; color: var(--tinta-3); margin-left: 8px; }
 .pl-sin-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }

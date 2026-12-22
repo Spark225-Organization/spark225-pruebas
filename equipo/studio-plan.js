@@ -23,10 +23,10 @@ const ICO = (f) => (FORMATOS.find((x) => x.id === f)?.video ? 'video' : ['blog',
 
 function Tarjeta({ p, m, db, abrir, arrastrar }) {
   const r = portada(db, p);
-  return html`<button type="button" class="pl-tarj" data-e=${p.estado} draggable="true" onDragStart=${(e) => { e.dataTransfer.setData('text/plain', p.id); arrastrar(p.id); }} onDragEnd=${() => arrastrar(null)} onClick=${() => abrir(p.id)}>
-    <span class="pl-tarj-img">${r?.miniatura ? html`<img src=${r.miniatura} alt="" loading="lazy" />` : I(ICO(p.formato))}${(p.versiones || []).some((v) => v.etiqueta === 'B') && html`<em>A·B</em>`}</span>
-    <span class="pl-tarj-txt"><span class="pl-tarj-cab">${m && html`<${Logo} m=${m} />`}<small>${p.red} · ${fmtT(p.formato).replace(/ \d.*$/, '')}${p.hora ? ' · ' + p.hora : ''}</small></span>
-      <b>${p.tema || 'Sin tema'}</b><span class="sr-estado" data-e=${p.estado}>${estadoT(p.estado)}</span></span>
+  return html`<button type="button" class=${'pl-tarj' + (r?.miniatura ? ' con-img' : '')} data-e=${p.estado} draggable="true" onDragStart=${(e) => { e.dataTransfer.setData('text/plain', p.id); arrastrar(p.id); }} onDragEnd=${() => arrastrar(null)} onClick=${() => abrir(p.id)}>
+    ${r?.miniatura && html`<span class="pl-tarj-img"><img src=${r.miniatura} alt="" loading="lazy" />${(p.versiones || []).some((v) => v.etiqueta === 'B') && html`<em>A·B</em>`}</span>`}
+    <span class="pl-tarj-cab">${m && html`<${Logo} m=${m} />`}${I(ICO(p.formato))}<small>${p.red}${p.hora ? ' · ' + p.hora : ''}</small></span>
+    <b>${p.tema || 'Sin tema'}</b><span class="sr-estado" data-e=${p.estado}>${estadoT(p.estado)}</span>
   </button>`;
 }
 

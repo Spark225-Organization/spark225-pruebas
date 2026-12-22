@@ -4,7 +4,7 @@ import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/st
 import { I } from './ui.js?v=202612111700';
 
 const TIPO = {
-  pieza: ['Diseño', 120], copy: ['Copy', 20], parrilla: ['Parrilla del mes', 90], ideas: ['Ideas', 30], seo: ['Contenido SEO', 240],
+  pieza: ['Diseño', 120], copy: ['Copy', 20], parrilla: ['Plan con Claude', 90], ideas: ['Ideas', 30], seo: ['Contenido SEO', 240],
   seo_plan: ['Palabras SEO', 150], video_editar: ['Edición de video', 600], video_animar: ['Animación', 420], guion: ['Guion', 40],
   estudio: ['Investigación', 360], ficha: ['Ficha del cliente', 150], trimestre: ['Plan del trimestre', 90],
 };

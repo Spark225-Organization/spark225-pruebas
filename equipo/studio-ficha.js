@@ -34,7 +34,7 @@ export function kitFicha(m) {
 // Pestañas de la ficha. Las de los bloques C y E se muestran como próximas.
 export const PESTANAS = [
   { id: 'resumen', t: 'Resumen' }, { id: 'identidad', t: 'Identidad' }, { id: 'feeling', t: 'Feeling de marca' }, { id: 'plan', t: 'Plan de marca' },
-  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario' }, { id: 'seo', t: 'SEO' }, { id: 'sitio', t: 'Sitio y reportes' },
+  { id: 'trimestre', t: 'Plan trimestral' }, { id: 'calendario', t: 'Calendario' }, { id: 'seo', t: 'SEO' }, { id: 'personas', t: 'Personas y automático' }, { id: 'sitio', t: 'Sitio y reportes' },
 ];
 
 const campo = (obj, k, etq, ph, cambiar, filas = 3) => html`<label class="ob-campo"><span>${etq}</span>

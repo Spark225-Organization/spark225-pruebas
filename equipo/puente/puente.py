@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.3'
+VERSION = '2.4'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -188,6 +188,13 @@ class Base:
         self.vigente()
         self._pedir('POST', '/storage/v1/object/studio/' + urllib.parse.quote(ruta), contenido, {'Content-Type': mime, 'x-upsert': 'false'}, crudo=True, espera=900)
 
+    def bajar(self, ruta):
+        """Archivo privado de Storage (fotos de referencia de las personas de la marca)."""
+        self.vigente()
+        req = urllib.request.Request(URL + '/storage/v1/object/studio/' + urllib.parse.quote(ruta), headers={'apikey': KEY, 'Authorization': 'Bearer ' + self.token})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.read()
+
     def avisar(self, para, texto, ruta):
         if not para or para == self.yo:
             return
@@ -297,6 +304,94 @@ def data_url(ruta, mime='image/jpeg'):
     return f'data:{mime};base64,' + base64.b64encode(open(ruta, 'rb').read()).decode()
 
 
+# ---------- 2.4 · Fotos con IA (Gemini) y personas de la marca ----------
+LLAVERO_GEMINI = 'portal-studio-gemini'
+ASPECTO = {'post45': '4:5', 'carrusel': '4:5', 'infografia': '4:5', 'post11': '1:1', 'story': '9:16', 'reel': '9:16', 'horizontal': '16:9',
+           'video45': '4:5', 'video11': '1:1', 'video169': '16:9'}
+VISUALES = {'post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'}
+
+
+def gemini_clave():
+    r = subprocess.run(['security', 'find-generic-password', '-s', LLAVERO_GEMINI, '-w'], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
+def guardar_gemini():
+    print('Llave de Gemini para generar imágenes. Créala en https://aistudio.google.com/apikey con la cuenta de Spark (requiere facturación activa).')
+    clave = getpass.getpass('Pega la llave (no se muestra): ').strip()
+    try:
+        with urllib.request.urlopen(urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', headers={'x-goog-api-key': clave}), timeout=30) as r:
+            modelos = [x['name'].split('/')[-1] for x in json.loads(r.read()).get('models', [])]
+    except Exception as x:
+        raise SystemExit(f'Google no aceptó la llave ({x}). No se guardó nada.')
+    subprocess.run(['security', 'add-generic-password', '-U', '-s', LLAVERO_GEMINI, '-a', 'gemini', '-w', clave], check=True, capture_output=True)
+    img = [x for x in modelos if 'image' in x and 'gemini' in x]
+    c = config()
+    if img and not c.get('gemini_modelo'):
+        c['gemini_modelo'] = 'gemini-2.5-flash-image' if 'gemini-2.5-flash-image' in img else img[0]
+        json.dump(c, open(CONFIG, 'w'))
+    print('Listo: llave guardada en el Llavero. Modelo de imagen:', c.get('gemini_modelo') or 'gemini-2.5-flash-image')
+
+
+def persona_de(m, pid):
+    return next((x for x in (m.get('personas') or []) if x.get('id') == pid), None) if pid else None
+
+
+def foto_ia(b, m, foto, formato, carpeta, tema=''):
+    """Genera con Gemini la foto de la pieza; si lleva a una persona de la marca, usa sus fotos de referencia (solo con autorización)."""
+    exigir('geminiimg')
+    clave = gemini_clave()
+    if not clave:
+        raise RuntimeError('Esta Mac no tiene la llave de Gemini: guárdala con «puente.py gemini»')
+    per = persona_de(m, foto.get('persona'))
+    partes, refs = [], 0
+    if foto.get('persona') and not per:
+        raise RuntimeError('La persona elegida ya no está en la ficha de la marca')
+    if per:
+        if not (per.get('autorizacion') or {}).get('si'):
+            raise RuntimeError(f"Falta la autorización de {per.get('nombre')} para usar su imagen con IA (ficha › Personas)")
+        for i, f in enumerate((per.get('fotos') or [])[:4]):
+            try:
+                ruta = os.path.join(carpeta, f'ref-{i}.' + (f.get('ruta', '').rsplit('.', 1)[-1] or 'jpg'))
+                open(ruta, 'wb').write(b.bajar(f['ruta']))
+                partes.append({'inline_data': {'mime_type': 'image/jpeg', 'data': base64.b64encode(open(jpg(ruta, 1024, 85), 'rb').read()).decode()}})
+                refs += 1
+            except Exception as x:
+                log('No se pudo bajar una foto de referencia:', x)
+        if not refs:
+            raise RuntimeError(f"{per.get('nombre')} no tiene fotos de referencia en la ficha")
+    colores = ', '.join(c.get('hex', '') for c in (m.get('colores') or [])[:4])
+    escena = (foto.get('escena') or '').strip() or f'Escena que ilustre: {tema}'
+    texto = [f'Fotografía publicitaria realista para redes sociales de «{m.get("nombre")}». Escena: {escena}.']
+    if per:
+        texto.append(f"La persona principal es {per.get('nombre')} ({per.get('rol') or 'vocero de la marca'}{', ' + per['descripcion'] if per.get('descripcion') else ''}). "
+                     f'Las {refs} imágenes adjuntas son fotos reales de esa persona: conserva fielmente su rostro, rasgos, tono de piel y complexión; que se reconozca a primera vista.')
+        if per.get('medico'):
+            texto.append('Es profesional de la salud: escena profesional y sobria; nunca recomendando un producto ni con pacientes identificables.')
+    texto.append('Sin texto, letras, logos ni marcas de agua en la imagen. Iluminación natural, estilo editorial, profundidad de campo; deja una zona limpia para poner texto encima.'
+                 + (f' Que los tonos armonicen con estos colores de marca: {colores}.' if colores else ''))
+    cuerpo = {'contents': [{'parts': [{'text': ' '.join(texto)}] + partes}],
+              'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': ASPECTO.get(formato, '4:5')}}}
+    modelo = config().get('gemini_modelo') or 'gemini-2.5-flash-image'
+    req = urllib.request.Request(f'https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent', data=json.dumps(cuerpo).encode(), method='POST',
+                                 headers={'x-goog-api-key': clave, 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=240) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as x:
+        raise RuntimeError(f'Gemini respondió {x.code}: {x.read().decode()[:250]}')
+    for c in res.get('candidates') or []:
+        for parte in (c.get('content') or {}).get('parts') or []:
+            dato = parte.get('inlineData') or parte.get('inline_data')
+            if dato and dato.get('data'):
+                ext = 'png' if 'png' in (dato.get('mimeType') or dato.get('mime_type') or '') else 'jpg'
+                ruta = os.path.join(carpeta, 'foto.' + ext)
+                open(ruta, 'wb').write(base64.b64decode(dato['data']))
+                return ruta, per
+    motivo = (res.get('promptFeedback') or {}).get('blockReason') or ((res.get('candidates') or [{}])[0].get('finishReason'))
+    raise RuntimeError('Gemini no regresó imagen' + (f' ({motivo})' if motivo else ''))
+
+
 # ---------- Trabajos ----------
 REGLAS_HTML = """
 FORMATO DE RESPUESTA (obligatorio): responde SOLO con un objeto JSON, sin texto antes ni después:
@@ -333,6 +428,16 @@ def trabajo_pieza(b, e):
     cuantas = 'Entre 5 y 8 láminas: portada con gancho, una idea por lámina y cierre con llamada a la acción.' if carrusel else 'Una sola lámina.'
     prompt = (e.get('prompt') or '') + '\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n') if e.get('indicaciones') else '')
     prompt += REGLAS_HTML % {'w': w, 'h': h, 'logo': txt_logo, 'cuantas': cuantas}
+    foto = e.get('foto') or p.get('foto')
+    ruta_foto, persona = None, None
+    if foto and p.get('formato') in VISUALES and 'geminiimg' not in APAGADAS:
+        paso(b, e, 'Gemini genera la foto' + (' con ' + (persona_de(m, foto.get('persona')) or {}).get('nombre', '') if foto.get('persona') else '') + '…')
+        ruta_foto, persona = foto_ia(b, m, foto, p.get('formato'), carpeta, p.get('tema') or '')
+        nombre_foto = os.path.basename(ruta_foto)
+        prompt += (f'\nFOTO: en la misma carpeta está «{nombre_foto}», una fotografía hecha para esta pieza ({ASPECTO.get(p.get("formato"), "4:5")}). '
+                   f'Úsala {"en la portada y en el cierre" if carrusel else ""} como imagen principal a sangre completa (<img src="{nombre_foto}"> con object-fit: cover), '
+                   'sin deformarla ni taparle la cara a la persona; pon el texto en la zona más limpia, con un degradado o bloque de color de la marca para que se lea.')
+        paso(b, e, 'Claude diseña la pieza sobre la foto…')
     log('Claude diseña', p.get('tema') or p['id'])
     r = json_de(preguntar_claude(prompt))
     laminas = [x for x in r.get('laminas') or [] if isinstance(x, str) and '<' in x][:10]
@@ -355,6 +460,15 @@ def trabajo_pieza(b, e):
                                       'miniatura': data_url(mini), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
         ids.append(rid)
     paso(b, e, 'Guardando en la Biblioteca…')
+    if ruta_foto:  # la foto sola también queda en la Biblioteca, marcada como hecha con IA
+        rid = uid('rc')
+        ext = ruta_foto.rsplit('.', 1)[-1]
+        datos = open(ruta_foto, 'rb').read()
+        b.subir(f"{m['id']}/{rid}-gemini.{ext}", datos, 'image/' + ('png' if ext == 'png' else 'jpeg'))
+        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'Foto IA · {base_nombre}', 'tipo': 'imagen', 'herramienta': 'Gemini', 'ia': True,
+                                      'nota': (foto.get('escena') or '') + (f" · con {persona.get('nombre')}" if persona else ''),
+                                      'archivo': {'ruta': f"{m['id']}/{rid}-gemini.{ext}", 'mime': 'image/' + ('png' if ext == 'png' else 'jpeg'), 'tam': len(datos), 'nombre': 'foto.' + ext},
+                                      'miniatura': data_url(jpg(ruta_foto, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
     if carrusel and len(jpgs) > 1:  # LinkedIn publica carruseles como documento PDF
         pdf = pdf_de_jpgs(jpgs, os.path.join(carpeta, 'carrusel.pdf'))
         rid = uid('rc')
@@ -374,8 +488,14 @@ def trabajo_pieza(b, e):
     p['versiones'] = versiones
     if r.get('copy') and not (p.get('copy') or '').strip():
         p['copy'] = r['copy']
-    nota = 'Claude hizo la versión %d' % len(versiones) + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
+    nota = 'Claude hizo la versión %d' % len(versiones) + (' con foto de Gemini' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
+    if ruta_foto:
+        p['ia'] = True  # al publicar, marcar el post como contenido hecho con IA
+        if persona:
+            p['personas'] = [persona['id']]
+            p['comentarios'].append({'quien': e.get('por'), 'cuando': ahora(), 'sistema': True, 'texto': f"La foto muestra a {persona.get('nombre')} generado con IA: "
+                                     + ('necesita su visto bueno antes de publicar (COFEPRIS).' if persona.get('medico') else 'confirma que se ve bien antes de aprobar.')})
     p['estado'] = 'revision' if (p.get('copy') or '').strip() else 'produccion'
     p['actualizado'] = ahora()
     b.guardar('studio_piezas', p)
@@ -384,6 +504,81 @@ def trabajo_pieza(b, e):
         b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
     b.avisar(e.get('por'), f"Claude terminó la versión {len(versiones)} de «{p.get('tema') or 'pieza'}».", ruta)
     return f'{len(ids)} archivo(s)'
+
+
+# ---------- 2.4 · Modo automático: cada semana Claude prepara las piezas que vienen y las manda a diseñar ----------
+def prompt_pieza(p, m):
+    w, h = FORMATOS.get(p.get('formato'), (1080, 1350))
+    l = [f"Diseña una pieza gráfica para {p.get('red')} de la marca «{m.get('nombre')}».", f'Formato: {p.get("formato")}, {w} × {h} px.']
+    for k, t in (('tema', 'Tema'), ('brief', 'Idea'), ('copy', 'Copy del post')):
+        if p.get(k):
+            l.append(f'{t}: {p[k]}')
+    l += ['', 'KIT DE MARCA', kit_texto(m)]
+    if (m.get('colores') or []):
+        l.append('COLORES: ' + ' · '.join(f"{c.get('nombre') or 'color'} {c.get('hex')}" for c in m['colores']))
+    if m.get('tipografias'):
+        l.append('TIPOGRAFÍAS: ' + json.dumps(m['tipografias'], ensure_ascii=False)[:300])
+    if m.get('medico'):
+        l.append('Contenido de salud: sin promesas de curación, sin antes y después, sin datos de pacientes (COFEPRIS).')
+    return '\n'.join(l)
+
+
+def automatico(b):
+    """Para las marcas con modo automático: llena la parrilla si hace falta y manda a diseñar las piezas de las próximas semanas, hasta su cupo semanal."""
+    hoy = datetime.date.today()
+    for m in b.docs('studio_marcas'):
+        a = m.get('auto') or {}
+        if not a.get('activo'):
+            continue
+        cupo = int(a.get('porSemana') or 3)
+        piezas = b.docs('studio_piezas', **{'datos->>marca': 'eq.' + m['id']})
+        hechas = [p for p in piezas if p.get('autoCuando') and segundos_desde(p['autoCuando']) < 7 * 86400]
+        if len(hechas) >= cupo:
+            continue
+        desde, hasta = (hoy + datetime.timedelta(days=2)).isoformat(), (hoy + datetime.timedelta(days=21)).isoformat()
+        ideas = sorted([p for p in piezas if p.get('estado') == 'idea' and not p.get('versiones') and not p.get('autoCuando')
+                        and p.get('formato') in VISUALES and desde <= (p.get('fecha') or '') <= hasta], key=lambda p: p['fecha'])[:cupo - len(hechas)]
+        por = m.get('aprueba') or b.yo
+        if not ideas:  # no hay qué diseñar: Claude propone la parrilla del mes (una vez por semana como máximo)
+            recientes = [e for e in b.docs('studio_encargos', **{'datos->>tipo': 'eq.parrilla', 'datos->>marca': 'eq.' + m['id']}) if segundos_desde(e.get('creado')) < 7 * 86400]
+            if not recientes:
+                mes = (hoy + datetime.timedelta(days=10)).strftime('%Y-%m')
+                b.guardar('studio_encargos', {'id': uid('en'), 'tipo': 'parrilla', 'marca': m['id'], 'mes': mes, 'cuantas': cupo * 4, 'prompt': kit_texto(m), 'auto': True,
+                                              'indicaciones': 'Modo automático: prioriza formatos visuales (post45, carrusel, story).', 'estado': 'pendiente', 'por': por, 'creado': ahora()})
+                log('Automático: pido parrilla', m['nombre'], mes)
+            continue
+        personas = [x for x in (m.get('personas') or []) if (x.get('autorizacion') or {}).get('si') and x.get('fotos')] if a.get('personas', True) else []
+        con_foto = a.get('fotos', True) and 'geminiimg' not in APAGADAS and bool(gemini_clave())
+        lista = [{'id': p['id'], 'fecha': p.get('fecha'), 'red': p.get('red'), 'formato': p.get('formato'), 'tema': p.get('tema'), 'brief': p.get('brief'), 'copy': p.get('copy')} for p in ideas]
+        prompt = f"""Eres director creativo de Spark225 para la marca «{m.get('nombre')}». Prepara estas piezas para que se diseñen solas.
+
+{kit_texto(m)}
+
+PIEZAS: {json.dumps(lista, ensure_ascii=False)}
+{'PERSONAS DE LA MARCA (con autorización para usar su imagen): ' + json.dumps([{'id': x['id'], 'nombre': x.get('nombre'), 'rol': x.get('rol'), 'medico': bool(x.get('medico')), 'descripcion': x.get('descripcion', '')} for x in personas], ensure_ascii=False) if personas else 'No hay personas de la marca: las fotos van sin personas reconocibles.'}
+
+Para cada pieza: mejora el brief (ángulo concreto) y escribe el copy si falta (voz de la marca, con llamada a la acción).
+{'''Decide si lleva FOTO generada con IA: {"persona": id o null, "escena": "lugar, acción, ropa, luz y encuadre, sin texto"}.
+Usa a una persona de la marca cuando dar la cara genere confianza (opinión, consejo, detrás de cámaras); no en todas. Con médicos: escenas profesionales
+(consultorio, hospital, conferencia), nunca recomendando un producto ni con pacientes identificables. Si la pieza es de datos o lista, foto null.''' if con_foto else 'No hay generador de fotos: pon "foto": null.'}
+Responde SOLO con JSON: {{"piezas": [{{"id": "…", "brief": "…", "copy": "…", "foto": {{"persona": null, "escena": "…"}} }}]}}"""
+        log('Automático: Claude prepara', len(ideas), 'piezas de', m['nombre'])
+        r = json_de(preguntar_claude(prompt))
+        for x in r.get('piezas') or []:
+            p = next((y for y in ideas if y['id'] == x.get('id')), None)
+            if not p:
+                continue
+            foto = x.get('foto') if con_foto and isinstance(x.get('foto'), dict) else None
+            if foto and foto.get('persona') and not any(y['id'] == foto['persona'] for y in personas):
+                foto['persona'] = None
+            p = b.doc('studio_piezas', p['id']) or p
+            p.update(brief=x.get('brief') or p.get('brief') or '', copy=p.get('copy') or x.get('copy') or '', estado='produccion', autoCuando=ahora(), actualizado=ahora())
+            if foto:
+                p['foto'] = foto
+            p['comentarios'] = (p.get('comentarios') or []) + [{'quien': por, 'cuando': ahora(), 'texto': 'Modo automático: Claude la mandó a diseñar', 'sistema': True}]
+            b.guardar('studio_piezas', p)
+            b.guardar('studio_encargos', {'id': uid('en'), 'tipo': 'pieza', 'pieza': p['id'], 'marca': m['id'], 'prompt': prompt_pieza(p, m), 'foto': foto,
+                                          'indicaciones': '', 'estado': 'pendiente', 'por': por, 'auto': True, 'creado': ahora()})
 
 
 def trabajo_parrilla(b, e):
@@ -657,7 +852,7 @@ def mes_txt(m):
 
 
 APAGADAS = set()  # 2.2 · herramientas que un administrador apagó en Studio › Conexiones (se relee en cada revisión)
-NOMBRE_HERR = {'semrush': 'Semrush', 'metricool': 'Metricool', 'pubmed': 'PubMed', 'editor': 'Editor Spark', 'heygen': 'HeyGen', 'higgsfield': 'Higgsfield'}
+NOMBRE_HERR = {'semrush': 'Semrush', 'metricool': 'Metricool', 'pubmed': 'PubMed', 'editor': 'Editor Spark', 'heygen': 'HeyGen', 'higgsfield': 'Higgsfield', 'geminiimg': 'Gemini (imágenes)'}
 
 
 def exigir(herr):
@@ -1322,7 +1517,7 @@ def wp_dominio(d):
     return re.sub(r'^www\.', '', re.sub(r'^https?://', '', (d or '').strip().lower()).split('/')[0])
 
 
-def md_html(md):
+def md_wp(md):
     """Markdown sencillo → HTML para WordPress (títulos, listas, negritas, cursivas y enlaces)."""
     def linea(t):
         t = html_mod.escape(t, quote=False)
@@ -1360,7 +1555,7 @@ def trabajo_wordpress(b, e):
         raise RuntimeError(f'Esta Mac no tiene la clave de WordPress de {d}: guárdala con «puente.py wordpress {d}»')
     s = p.get('seo') or {}
     cuerpo = (s.get('cuerpo') or '') + (('\n\n## Preguntas frecuentes\n\n' + '\n\n'.join(f"**{f.get('p')}**\n\n{f.get('r')}" for f in s['faq'])) if s.get('faq') else '')
-    post = {'title': s.get('titulo') or p.get('tema') or 'Sin título', 'content': md_html(cuerpo), 'excerpt': s.get('meta') or '', 'status': 'draft'}
+    post = {'title': s.get('titulo') or p.get('tema') or 'Sin título', 'content': md_wp(cuerpo), 'excerpt': s.get('meta') or '', 'status': 'draft'}
     if s.get('slug'):
         post['slug'] = s['slug'].strip('/').split('/')[-1]
     auth = base64.b64encode(f"{clave['usuario']}:{clave['clave']}".encode()).decode()
@@ -1425,7 +1620,7 @@ def leer_conectores():
 def latido(b, estado='activo'):
     c = config()
     b.guardar('studio_encargos', {'id': ID_LATIDO, 'tipo': 'latido', 'cuando': ahora(), 'estado': estado, 'maquina': MAQUINA, 'version': VERSION,
-                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores(), 'wp': sorted((c.get('wp') or {}).keys())})
+                                  'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores(), 'wp': sorted((c.get('wp') or {}).keys()), 'gemini': bool(gemini_clave())})
 
 
 # 2.0 · Studio muestra en qué paso va cada encargo (tarjeta de progreso).
@@ -1523,6 +1718,8 @@ def configurar():
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == 'token':
         return guardar_token()
+    if len(sys.argv) > 1 and sys.argv[1] == 'gemini':
+        return guardar_gemini()
     if len(sys.argv) > 1 and sys.argv[1] == 'wordpress':
         return guardar_wordpress(sys.argv[2] if len(sys.argv) > 2 else '')
     if len(sys.argv) > 1 and sys.argv[1] == 'configurar':
@@ -1549,6 +1746,13 @@ def main():
                 mensuales(b)
             except Exception as x:
                 log('Fallo al revisar reportes mensuales:', x)
+            try:
+                con = b.doc('studio_encargos', 'studio-conexiones') or {}
+                APAGADAS.clear()
+                APAGADAS.update(con.get('apagadas') or [])
+                automatico(b)
+            except Exception as x:
+                log('Fallo el modo automático:', x)
         try:
             revisar(b)
         except SystemExit:

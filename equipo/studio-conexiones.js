@@ -17,9 +17,10 @@ export const HERRAMIENTAS = [
   { id: 'consensus', t: 'Consensus', hace: 'Resumen de estudios científicos', conector: 'Consensus', grupo: 'Investigación' },
   { id: 'metricool', t: 'Metricool', hace: 'Lee métricas de redes para reportes (no publica)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
   { id: 'metaads', t: 'Meta Ads', hace: 'Lee campañas de Meta para reportes (no cambia nada)', conector: 'MCP Meta Ads', grupo: 'Redes' },
-  { id: 'heygen', t: 'HeyGen', hace: 'Videos con avatar', conector: 'HyperFrames by HeyGen', grupo: 'Video' },
-  { id: 'higgsfield', t: 'Higgsfield', hace: 'Video e imagen con IA generativa', conector: 'Higgsfield', grupo: 'Video' },
-  { id: 'editor', t: 'Editor Spark', hace: 'Corta, subtitula y anima videos grabados en la Mac del puente', grupo: 'Video', local: true },
+  { id: 'geminiimg', t: 'Gemini (imágenes)', hace: 'Fotos con IA para las piezas, con las caras de las personas de la marca', grupo: 'Imagen y video', local: 'gemini' },
+  { id: 'heygen', t: 'HeyGen', hace: 'Videos con avatar', conector: 'HyperFrames by HeyGen', grupo: 'Imagen y video' },
+  { id: 'higgsfield', t: 'Higgsfield', hace: 'Video e imagen con IA generativa', conector: 'Higgsfield', grupo: 'Imagen y video' },
+  { id: 'editor', t: 'Editor Spark', hace: 'Corta, subtitula y anima videos grabados en la Mac del puente', grupo: 'Imagen y video', local: true },
   { id: 'gdocs', t: 'Google Docs y Drive', hace: 'Guardar blogs y reportes en Docs', conector: 'Google Docs', grupo: 'Documentos' },
   { id: 'chatgpt', t: 'ChatGPT', hace: 'Opción manual: Studio arma el prompt y tú lo pegas', grupo: 'Otras IA', manual: true },
   { id: 'gemini', t: 'Gemini', hace: 'Opción manual: Studio arma el prompt y tú lo pegas', grupo: 'Otras IA', manual: true },
@@ -60,6 +61,7 @@ export function Conexiones({ ctx }) {
   const estadoDe = (h) => {
     if (off.includes(h.id)) return { c: 'off', t: 'Apagada' };
     if (h.manual) return { c: 'ok', t: 'Manual' };
+    if (h.local === 'gemini') return lats.some((l) => vivo(l) && l.gemini) ? { c: 'ok', t: 'Llave en una Mac' } : { c: 'falta', t: 'Falta la llave' };
     if (h.local) return { c: lats.some(vivo) ? 'ok' : 'gris', t: lats.some(vivo) ? 'En la Mac del puente' : 'Sin Mac prendida' };
     if (!(h.conector in vistos)) return { c: 'gris', t: lats.some(vivo) ? 'No está en Claude' : 'Sin Mac prendida' };
     return vistos[h.conector] ? { c: 'ok', t: 'Conectada' } : { c: 'falta', t: 'Falta autorizar' };

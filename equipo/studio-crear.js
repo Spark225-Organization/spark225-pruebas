@@ -6,6 +6,7 @@ import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.mo
 import { I } from './ui.js?v=202612111700';
 import { guardarStudio, guardarMarca } from './store.js?v=202612111700';
 import { Cabecera, Logo, marcasDe } from './studio.js?v=202612111700';
+import { personasListas } from './studio-personas.js?v=202612111700';
 import { FORMATOS, TIPOS_VIDEO, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612111700';
 import { promptSeo, esSeo } from './studio-seo.js?v=202612111700';
 import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612111700';
@@ -112,6 +113,11 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
     const red = (m && idea?.red && redesPara(m, formato).includes(idea.red)) ? idea.red : m ? redesPara(m, formato)[0] : 'LinkedIn';
     return { formato, red, fecha: fechaSem || (m ? huecoLibre(db, m, red) : ''), hora: '10:00', tipoVideo: 'animacion', tema: idea?.tema || '', brief: idea?.brief || '', keyword: idea?.keyword || '', pilar: idea?.pilar || '', video_drive: '' };
   });
+  // 22 dic: foto hecha con IA (Gemini), con o sin una persona de la marca. Por omisión sí, si hay una Mac con la llave.
+  const VISUALES = ['post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'];
+  const geminiListo = (db.studio_encargos || []).some((l) => l.tipo === 'latido' && l.gemini && Date.now() - new Date(l.cuando).getTime() < 6 * 60000)
+    && !((db.studio_encargos || []).find((e) => e.id === 'studio-conexiones')?.apagadas || []).includes('geminiimg');
+  const [foto, setFoto] = useState(() => (geminiListo ? { persona: null, escena: '' } : null));
   if (!m) return html`<${Cabecera} titulo="Crear" /><section class="pt-panel"><p class="pt-vacio">Este cliente ya no existe.</p></section>`;
   const cd = (c) => setD((x) => ({ ...x, ...c }));
   const f = fmt(d.formato);
@@ -136,8 +142,10 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
     if (!d.tema.trim()) { setPaso(3); return toast('Escribe de qué trata'); }
     if (d.formato === 'blog' && !d.keyword.trim() && conClaude) { setPaso(3); return toast('El artículo necesita una palabra clave'); }
     const tipoVideo = video ? d.tipoVideo : undefined;
+    const conFoto = !!foto && VISUALES.includes(d.formato);
     const p = guardarStudio('studio_piezas', { marca: m.id, red: d.red, fecha: d.fecha || null, hora: d.hora || '10:00', formato: d.formato, tipoVideo, tema: d.tema.trim(), brief: d.brief.trim(),
       keyword: d.keyword.trim() || undefined, pilar: d.pilar || undefined, video_drive: d.video_drive.trim() || undefined, copy: '', motor: 'Claude', estado: 'idea', versiones: [],
+      foto: conFoto ? foto : undefined,
       comentarios: [{ quien: yo, cuando: new Date().toISOString(), texto: deLista ? 'Creada desde una idea de Claude' : deChat ? 'Creada desde el chat de Studio' : 'Creada con el asistente', sistema: true }] }, yo);
     // Se liga la palabra SEO a la pieza para que no se vuelva a sugerir.
     if (d.keyword && (m.seo?.keywords || []).some((k) => k.kw === d.keyword)) guardarMarca({ ...m, seo: { ...m.seo, keywords: m.seo.keywords.map((k) => (k.kw === d.keyword ? { ...k, pieza: p.id } : k)) } }, yo);
@@ -152,7 +160,7 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
       else { tipo = 'pieza'; prompt = promptPieza(p, m, db, 'Claude'); }
     }
     if (tipo) {
-      guardarStudio('studio_encargos', { tipo, pieza: p.id, marca: m.id, prompt, indicaciones: '', estado: 'pendiente' }, yo);
+      guardarStudio('studio_encargos', { tipo, pieza: p.id, marca: m.id, prompt, indicaciones: '', estado: 'pendiente', foto: tipo === 'pieza' && conFoto ? foto : undefined }, yo);
       guardarStudio('studio_piezas', { ...p, estado: 'produccion' }, yo);
       toast(puenteActivo(db) ? 'Claude ya está trabajando en ella' : 'En fila: se hará cuando la Mac del puente esté prendida');
     } else toast(conClaude && video ? 'Pieza creada: pega el enlace de Drive del video para editarlo' : 'Pieza creada');
@@ -162,7 +170,7 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
   const lo = video ? (TIPOS_VIDEO.find((x) => x.id === d.tipoVideo)?.t || '') : '';
   const queHara = seo ? { blog: 'Investiga la palabra en Semrush y escribe el artículo con su meta descripción.', meta: 'Escribe variantes del anuncio (texto principal, titular y llamada a la acción).', google: 'Escribe titulares y descripciones para la campaña de búsqueda.', landing: 'Arma la landing con sus secciones y textos.' }[d.formato]
     : video ? { animacion: 'Hace la animación de marca y te deja el video listo para revisar.', heygen: 'Escribe el guion para el avatar de HeyGen.', generativa: 'Escribe los prompts de escena para el generador de video.', grabado: d.video_drive.trim() ? 'Edita tu video: cortes, subtítulos, reencuadre y logo.' : 'Crea la pieza; pega el enlace del video en Drive para que Claude lo edite.' }[d.tipoVideo]
-    : d.formato === 'texto' ? 'Escribe el copy con el tono de la marca.' : `Diseña ${f.laminas ? 'el carrusel' : 'la imagen'} con sus colores, tipografías y logo, y escribe el copy.`;
+    : d.formato === 'texto' ? 'Escribe el copy con el tono de la marca.' : `${foto && VISUALES.includes(d.formato) ? `Gemini genera la foto${foto.persona ? ' con ' + ((m.personas || []).find((x) => x.id === foto.persona)?.nombre || '') : ''} y Claude ` : ''}diseña ${f.laminas ? 'el carrusel' : 'la imagen'} con sus colores, tipografías y logo, y escribe el copy.`;
 
   return html`<${Cabecera} titulo="Crear una pieza" sub=${m.nombre + (deLista ? ' · desde una idea de Claude' : deChat ? ' · desde el chat' : '')}>
       <a class="btn" href=${base(area, m)}>${I('adelante', 'rot-180')}Volver</a><//>
@@ -195,6 +203,12 @@ export function CrearPieza({ area, marcaId, semilla, ctx }) {
         ${fechas.map((x) => sug(d.tema.includes(x.t), html`${I('calendario')}${x.t} <em>${fechaLarga(x.fecha)}</em>`, () => cd({ tema: x.t, brief: d.brief || `Pieza para ${x.t} (${fechaLarga(x.fecha)}).` }), 'Fecha clave del trimestre'))}</div>`}
       <label class="ob-campo"><span>Tema</span><input class="control cr-tema" placeholder="De qué trata, en una frase" value=${d.tema} onInput=${(e) => cd({ tema: e.target.value })} /></label>
       <label class="ob-campo"><span>Ángulo o datos (opcional)</span><textarea class="control" rows="2" placeholder="Enfoque, dato clave, llamada a la acción…" value=${d.brief} onInput=${(e) => cd({ brief: e.target.value })}></textarea></label>
+      ${VISUALES.includes(d.formato) && html`<p class="cr-etq">Foto con IA</p>
+        <div class="cr-chips">${sug(!foto, 'Sin foto (solo diseño)', () => setFoto(null))}
+          ${sug(foto && !foto.persona, html`${I('diseno')}Foto sin personas`, () => (geminiListo ? setFoto({ persona: null, escena: foto?.escena || '' }) : toast('Falta conectar Gemini en una Mac del puente')))}
+          ${personasListas(m).map((x) => sug(foto?.persona === x.id, html`${x.fotos[0]?.miniatura ? html`<img class="cr-cara" src=${x.fotos[0].miniatura} alt="" />` : I('persona')}Con ${x.nombre}`, () => (geminiListo ? setFoto({ persona: x.id, escena: foto?.escena || '' }) : toast('Falta conectar Gemini en una Mac del puente')), x.rol))}</div>
+        ${foto && html`<input class="control" placeholder="Escena (opcional): ej. en su consultorio, explicando con una tableta, luz de ventana" value=${foto.escena} onInput=${(e) => setFoto({ ...foto, escena: e.target.value })} />`}
+        ${!personasListas(m).length && html`<p class="st-meta">Para que salgan el vocero o los médicos, agrégalos en la ficha › <a href=${'#/studio/marca/' + m.id + '/personas'}>Personas y automático</a>.</p>`}`}
       ${(d.formato === 'blog' || d.formato === 'google') && html`<label class="ob-campo"><span>Palabra clave</span><input class="control" placeholder="La búsqueda que debe posicionar" value=${d.keyword} onInput=${(e) => cd({ keyword: e.target.value })} /></label>`}
       <div class="cr-sig"><button class="btn sr-sec" onClick=${() => setPaso(2)}>Atrás</button><button class="btn prim" onClick=${() => (d.tema.trim() ? setPaso(4) : toast('Escribe de qué trata'))}>Siguiente${I('adelante')}</button></div>
     </section>`}

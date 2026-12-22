@@ -626,3 +626,25 @@
 .ws-guia summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .ws-guia ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
 .ws-wp { border: 1px dashed #E47739; border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+
+/* ---------- Personas y automático (22 dic) ---------- */
+.pe-tit { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pe-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pe-card { border: 1px solid var(--trazo); border-radius: 12px; background: var(--humo); overflow: hidden; }
+.pe-cab { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.pe-cara { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; background: var(--carbon); }
+.pe-cara img { width: 100%; height: 100%; object-fit: cover; }
+.pe-nom { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.pe-nom small { color: var(--tinta-2); font-size: 12.5px; }
+.pe-cab em { font-style: normal; }
+.pe-cuerpo { padding: 4px 14px 14px; display: grid; gap: 10px; border-top: 1px solid var(--trazo); }
+.pe-fotos { display: flex; flex-wrap: wrap; gap: 8px; }
+.pe-foto { position: relative; width: 76px; height: 76px; border-radius: 10px; overflow: hidden; background: var(--carbon); display: grid; place-items: center; }
+.pe-foto img { width: 100%; height: 100%; object-fit: cover; }
+.pe-foto button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.pe-foto button svg { width: 12px; height: 12px; }
+.pe-mas { border: 1.5px dashed var(--trazo); cursor: pointer; background: none; }
+.pe-aut { align-items: flex-start; }
+.pe-aviso { color: #b85a1c; }
+.pe-quitar { justify-self: start; }
+.cr-cara { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: -5px; }

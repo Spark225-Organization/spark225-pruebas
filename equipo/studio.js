@@ -137,7 +137,7 @@ export function kitMarca(m, db) {
 
 // ---------- Utilidades de pantalla ----------
 export const marcasDe = (db) => (db.studio_marcas || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-const recursosDe = (db) => db.studio_recursos || [];
+const recursosDe = (db) => (db.studio_recursos || []).filter((r) => !r.borrado);
 export function Logo({ m, grande }) {
   const src = m?.logos?.[0]?.src;
   const color = m?.colores?.[0]?.hex || '#4E5964';

@@ -46,7 +46,8 @@ export function BarraCliente({ ctx, m, ruta = 'inicio' }) {
         <option value="__nuevo">+ Nuevo cliente…</option>
       </select></label>
     <div class="cb-acc">
-      ${m && ruta !== 'inicio' && html`<a class="btn" href=${'#/studio/inicio/' + m.id}>${I('inicio')}Inicio</a>`}
+      <a class="btn" href="#/studio">${I('inicio')}Todos los clientes</a>
+      ${m && ruta !== 'inicio' && html`<a class="btn" href=${'#/studio/inicio/' + m.id}>${I('clientes')}Inicio del cliente</a>`}
       ${m && html`<a class="btn" href=${'#/studio/marca/' + m.id}>${I('persona')}Ficha</a>`}
       ${m && ruta !== 'calendario' && html`<a class="btn" href=${'#/studio/calendario/' + m.id}>${I('calendario')}Ver calendario</a>`}
       <button class="btn" onClick=${() => setNuevo(true)}>${I('mas')}Nuevo cliente</button>
@@ -102,57 +103,122 @@ const RITMOS = {
   ligero: { t: 'Ligero', d: '3 piezas por semana', sem: { post45: 2, carrusel: 1 } },
   normal: { t: 'Normal', d: '5 piezas por semana', sem: { post45: 2, carrusel: 1, story: 1, reel: 1 } },
   intenso: { t: 'Intenso', d: '8 piezas por semana', sem: { post45: 3, carrusel: 2, story: 2, reel: 1 } },
+  claude: { t: 'Que decida Claude', d: 'Según su plan y sus fechas', sem: null },
 };
 const TIPOS_AUTO = [['post45', 'Visuales'], ['carrusel', 'Carruseles'], ['story', 'Stories'], ['reel', 'Reels'], ['blog', 'Blogs'], ['texto', 'Solo texto']];
 const NOMBRE_T = { post45: ['visual', 'visuales'], carrusel: ['carrusel', 'carruseles'], story: ['story', 'stories'], reel: ['reel', 'reels'], blog: ['blog', 'blogs'], texto: ['texto', 'textos'] };
-const mezclaDe = (ritmo, dias) => { const k = Math.max(1, Math.round(dias / 7)); const s = RITMOS[ritmo].sem; return Object.fromEntries(TIPOS_AUTO.map(([id]) => [id, (s[id] || 0) * k])); };
+const semanas = (dias) => Math.max(1, Math.round(dias / 7));
+const mezclaDe = (ritmo, dias) => { const s = RITMOS[ritmo].sem; return s ? Object.fromEntries(TIPOS_AUTO.map(([id]) => [id, (s[id] || 0) * semanas(dias)])) : {}; };
 
-export function Automatico({ ctx, m, cerrar }) {
+export function Automatico({ ctx, m: m0, cerrar }) {
   const { db, yo, toast } = ctx;
-  const propias = [...new Set((m.perfiles || []).map((p) => p.red).filter((r) => r && !['Sitio web', 'WhatsApp'].includes(r)))];
-  const [d, setD] = useState({ periodo: 'semana', ritmo: 'normal', mezcla: mezclaDe('normal', 7), ajustar: false, redes: propias.length ? propias : ['LinkedIn', 'Instagram'], temas: '', disenar: true });
+  const marcas = marcasDe(db).filter((x) => !x.archivada);
+  const [mid, setMid] = useState(m0?.id || null);
+  const m = marcas.find((x) => x.id === mid);
+  const propias = m ? [...new Set((m.perfiles || []).map((p) => p.red).filter((r) => r && !['Sitio web', 'WhatsApp'].includes(r)))] : [];
+  const [d, setD] = useState({ periodo: 'semana', ritmo: 'normal', mezcla: mezclaDe('normal', 7), ajustar: false, redes: null, temas: '', disenar: true });
   const cd = (c) => setD((x) => ({ ...x, ...c }));
+  const redes = d.redes || (propias.length ? propias : ['LinkedIn', 'Instagram']);
   const dias = PERIODOS.find((p) => p[0] === d.periodo)[2];
   const desde = mas(hoyIso(), 1); const hasta = mas(desde, dias - 1);
-  const total = Object.values(d.mezcla).reduce((s, n) => s + n, 0);
-  const partes = TIPOS_AUTO.filter(([id]) => d.mezcla[id]).map(([id]) => `${d.mezcla[id]} ${NOMBRE_T[id][d.mezcla[id] === 1 ? 0 : 1]}`);
-  const lista = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes.slice(-1) : partes[0] || '';
+  const decide = d.ritmo === 'claude' && !d.ajustar;
+  const total = decide ? 5 * semanas(dias) : Object.values(d.mezcla).reduce((s, n) => s + n, 0);
+  const partes = decide ? [] : TIPOS_AUTO.filter(([id]) => d.mezcla[id]).map(([id]) => `${d.mezcla[id]} ${NOMBRE_T[id][d.mezcla[id] === 1 ? 0 : 1]}`);
+  const lista = decide ? 'Claude elige la mezcla' : partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes.slice(-1) : partes[0] || '';
   const pon = (c) => { const n = { ...d, ...c }; if (!n.ajustar) n.mezcla = mezclaDe(n.ritmo, PERIODOS.find((p) => p[0] === n.periodo)[2]); setD(n); };
   const ir = () => {
+    if (!m) return toast('Elige el cliente');
     if (!total) return toast('Elige al menos una pieza');
-    if (!d.redes.length) return toast('Elige al menos una red');
-    guardarStudio('studio_encargos', { tipo: 'parrilla', marca: m.id, mes: desde.slice(0, 7), desde, hasta, mezcla: d.mezcla, cuantas: total, redes: d.redes, indicaciones: d.temas.trim(), evitar: '', disenar: d.disenar, auto: true, estado: 'pendiente' }, yo);
+    if (!redes.length) return toast('Elige al menos una red');
+    guardarStudio('studio_encargos', { tipo: 'parrilla', marca: m.id, mes: desde.slice(0, 7), desde, hasta, mezcla: decide ? {} : d.mezcla, cuantas: total, redes, indicaciones: d.temas.trim(), evitar: '', disenar: d.disenar, auto: true, estado: 'pendiente' }, yo);
     toast(puenteActivo(db) ? `Claude ya está armando ${total} piezas: te avisa cuando estén para revisar` : 'En fila: arranca cuando la Mac del puente esté prendida');
     cerrar();
   };
   return html`<div class="st-velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}>
     <div class="pt-panel pq au" role="dialog" aria-label="Generar automático">
-      <div class="pq-cab"><${Logo} m=${m} /><b>Generar automático · ${m.nombre}</b><button class="gv-x oscuro" aria-label="Cerrar" onClick=${cerrar}>${I('x')}</button></div>
+      <div class="pq-cab"><b>${I('repetir')}Generar automático</b><button class="gv-x oscuro" aria-label="Cerrar" onClick=${cerrar}>${I('x')}</button></div>
+      <p class="au-etq">¿Para qué cliente?</p>
+      <div class="cz-marcas">${marcas.map((x) => html`<button key=${x.id} type="button" class=${'cz-marca' + (x.id === mid ? ' on' : '')} onClick=${() => { setMid(x.id); cd({ redes: null }); }}><${Logo} m=${x} /><span>${x.nombre}</span></button>`)}</div>
       <p class="au-etq">¿Para cuánto tiempo?</p>
       <div class="au-ops">${PERIODOS.map(([id, t, n]) => html`<button key=${id} type="button" class=${'au-op' + (d.periodo === id ? ' on' : '')} onClick=${() => pon({ periodo: id })}><b>${t}</b><small>${fechaCorta(mas(hoyIso(), 1))} → ${fechaCorta(mas(hoyIso(), n))}</small></button>`)}</div>
       <p class="au-etq">¿Cuánto contenido?</p>
-      <div class="au-ops">${Object.entries(RITMOS).map(([id, r]) => html`<button key=${id} type="button" class=${'au-op' + (d.ritmo === id && !d.ajustar ? ' on' : '')} onClick=${() => pon({ ritmo: id, ajustar: false })}><b>${r.t}</b><small>${r.d}</small></button>`)}</div>
+      <div class="au-ops cuatro">${Object.entries(RITMOS).map(([id, r]) => html`<button key=${id} type="button" class=${'au-op' + (d.ritmo === id && !d.ajustar ? ' on' : '')} onClick=${() => pon({ ritmo: id, ajustar: false })}><b>${r.t}</b><small>${r.d}</small></button>`)}</div>
       <button type="button" class="au-ajustar" onClick=${() => cd({ ajustar: !d.ajustar })}>${I(d.ajustar ? 'menos' : 'ajustes')}${d.ajustar ? 'Volver a ligero, normal o intenso' : 'Ajustar cuántas de cada tipo'}</button>
       ${d.ajustar && html`<div class="pq-mezs">${TIPOS_AUTO.map(([id, t]) => html`<div key=${id} class="pq-mez"><span>${t}</span>
         <button type="button" class="icon-btn" aria-label=${'Menos ' + t} onClick=${() => cd({ mezcla: { ...d.mezcla, [id]: Math.max(0, d.mezcla[id] - 1) } })}>−</button><b>${d.mezcla[id]}</b>
         <button type="button" class="icon-btn" aria-label=${'Más ' + t} onClick=${() => cd({ mezcla: { ...d.mezcla, [id]: Math.min(30, d.mezcla[id] + 1) } })}>+</button></div>`)}</div>`}
       <p class="au-etq">¿En qué redes?</p>
-      <div class="cz-chips">${[...new Set([...propias, 'LinkedIn', 'Instagram', 'Facebook'])].map((r) => html`<button key=${r} type="button" class=${'cz-chip' + (d.redes.includes(r) ? ' on' : '')} onClick=${() => cd({ redes: d.redes.includes(r) ? d.redes.filter((x) => x !== r) : [...d.redes, r] })}>${r}</button>`)}</div>
+      <div class="cz-chips">${[...new Set([...propias, 'LinkedIn', 'Instagram', 'Facebook'])].map((r) => html`<button key=${r} type="button" class=${'cz-chip' + (redes.includes(r) ? ' on' : '')} onClick=${() => cd({ redes: redes.includes(r) ? redes.filter((x) => x !== r) : [...redes, r] })}>${r}</button>`)}</div>
       <p class="au-etq">¿Algo en particular? <small>(opcional)</small></p>
       <textarea class="control" rows="2" placeholder="Fechas, lanzamientos, temas que sí o que no…" value=${d.temas} onInput=${(e) => cd({ temas: e.target.value })}></textarea>
       <label class="st-check"><input type="checkbox" checked=${d.disenar} onChange=${(e) => cd({ disenar: e.target.checked })} /><span>Que también diseñe los visuales (2 opciones de cada uno)</span></label>
-      <p class="au-resumen">${I('chat')}<span>Claude va a hacer <b>${total} pieza${total === 1 ? '' : 's'}</b>${lista ? ` (${lista})` : ''} del <b>${fechaCorta(desde)}</b> al <b>${fechaCorta(hasta)}</b> en ${d.redes.join(' y ') || '—'}: temas, copy y fechas${d.disenar ? ', y los diseños en A y B' : ''}. Tú solo revisas y apruebas; nada se publica solo.</span></p>
+      <p class="au-resumen">${I('chat')}<span>${m ? html`Para <b>${m.nombre}</b>, ` : 'Elige el cliente. '}Claude va a hacer <b>${decide ? 'unas ' : ''}${total} pieza${total === 1 ? '' : 's'}</b>${lista ? ` (${lista})` : ''} del <b>${fechaCorta(desde)}</b> al <b>${fechaCorta(hasta)}</b> en ${redes.join(' y ') || '—'}: temas, copy y fechas${d.disenar ? ', y los diseños en A y B' : ''}. Tú solo revisas y apruebas; nada se publica solo.</span></p>
       <div class="pq-pie"><button class="btn" onClick=${cerrar}>Cancelar</button><button class="btn prim" onClick=${ir}>${I('enviar')}Generar ${total} pieza${total === 1 ? '' : 's'}</button></div>
     </div></div>`;
 }
 
 // ---------- Inicio del cliente ----------
-function Fila({ p, db }) {
+function Fila({ p, db, conMarca }) {
   const r = portada(db, p);
+  const mk = conMarca && (db.studio_marcas || []).find((x) => x.id === p.marca);
   return html`<a class="iv-fila" href=${'#/studio/pieza/' + p.id}>
     <span class="iv-mini">${r?.miniatura ? html`<img src=${r.miniatura} alt="" loading="lazy" />` : I(ICO(p.formato))}</span>
-    <span class="iv-txt"><b>${p.tema || 'Sin tema'}</b><small>${fmtT(p.formato)} · ${p.red || '—'} · ${p.fecha ? fechaCorta(p.fecha) : 'sin fecha'}</small></span></a>`;
+    <span class="iv-txt"><b>${p.tema || 'Sin tema'}</b><small>${mk ? mk.nombre + ' · ' : ''}${fmtT(p.formato)} · ${p.red || '—'} · ${p.fecha ? fechaCorta(p.fecha) : 'sin fecha'}</small></span></a>`;
 }
+// ---------- Inicio general: todos los clientes de un vistazo ----------
+function resumenDe(db, yo, ids) {
+  const hoy = hoyIso();
+  const piezas = (db.studio_piezas || []).filter((p) => ids.includes(p.marca));
+  const encs = (db.studio_encargos || []).filter((e) => ids.includes(e.marca) && ['pendiente', 'trabajando'].includes(e.estado));
+  const enPieza = new Set(encs.map((e) => e.pieza).filter(Boolean));
+  return {
+    piezas, encs,
+    trabajando: piezas.filter((p) => p.estado === 'produccion' || enPieza.has(p.id)),
+    revisar: piezas.filter((p) => ['revision', 'cambios'].includes(p.estado)),
+    listas: piezas.filter((p) => ['aprobada', 'programada'].includes(p.estado) && (!p.fecha || p.fecha >= hoy)).sort((a, b) => (a.fecha || '9').localeCompare(b.fecha || '9')),
+    ideas: piezas.filter((p) => p.estado === 'idea' && !enPieza.has(p.id)),
+    planes: encs.filter((e) => e.tipo === 'parrilla'),
+  };
+}
+export function InicioGeneral({ ctx }) {
+  const { db, yo } = ctx;
+  const [auto, setAuto] = useState(false);
+  const [nuevo, setNuevo] = useState(false);
+  const marcas = marcasDe(db).filter((m) => !m.archivada);
+  const R = resumenDe(db, yo, marcas.map((m) => m.id));
+  const col = (t, ico, lista, vacio, mas) => html`<section class="iv-col"><h3>${I(ico)}${t}<em>${lista.length}</em></h3>
+    ${lista.length ? lista.slice(0, 6).map((p) => html`<${Fila} key=${p.id} p=${p} db=${db} conMarca />`) : html`<p class="iv-nada">${vacio}</p>`}
+    ${lista.length > 6 && mas}</section>`;
+  return html`<${Cabecera} titulo="Spark Studio" sub="Todos tus clientes de un vistazo">
+      <button class="btn" onClick=${() => setNuevo(true)}>${I('mas')}Nuevo cliente</button><//>
+    <div class="iv-acc">
+      <button type="button" class="iv-big prim" onClick=${() => setAuto(true)}>${I('repetir')}<b>Generar automático</b><small>Eliges cliente y periodo; Claude hace el resto</small></button>
+      <a class="iv-big" href="#/studio/crear/_">${I('mas')}<b>Crear una pieza</b><small>Post, carrusel, reel, blog, portada…</small></a>
+      <a class="iv-big" href="#/studio/revisar">${I('check')}<b>Revisar${R.revisar.length ? html` <em class="st-cuenta">${R.revisar.length}</em>` : ''}</b><small>${R.revisar.length ? 'De todos los clientes' : 'Nada pendiente'}</small></a>
+    </div>
+    ${R.planes.map((plan) => { const mk = marcas.find((x) => x.id === plan.marca); return html`<p key=${plan.id} class="iv-aviso">${I('reloj')}<span><b>${mk?.nombre || ''}</b> · ${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} piezas del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`; })}
+    <section class="pt-panel">
+      <h2 class="pt-h">Tus clientes</h2>
+      <div class="ig-clientes">
+        ${marcas.map((m) => { const r = resumenDe(db, yo, [m.id]); const prox = r.listas[0]; return html`<a key=${m.id} class="ig-cli" href=${'#/studio/inicio/' + m.id} onClick=${() => guardarPrefs(yo, { studioMarca: m.id })}>
+          <span class="ig-cli-cab"><${Logo} m=${m} /><b>${m.nombre}</b></span>
+          <span class="ig-cli-num">${r.revisar.length > 0 && html`<em class="rev">${r.revisar.length} por revisar</em>`}${r.trabajando.length > 0 && html`<em>${r.trabajando.length} en proceso</em>`}${r.ideas.length > 0 && html`<em>${r.ideas.length} ideas</em>`}${!r.revisar.length && !r.trabajando.length && !r.ideas.length && html`<em>Sin pendientes</em>`}</span>
+          <small>${prox ? `Lo siguiente: ${prox.fecha ? fechaCorta(prox.fecha) : 'sin fecha'} · ${prox.tema || ''}` : 'Nada programado'}</small></a>`; })}
+        <button type="button" class="ig-cli ig-nuevo" onClick=${() => setNuevo(true)}>${I('mas')}<b>Nuevo cliente</b><small>4 preguntas</small></button>
+      </div>
+    </section>
+    <section class="pt-panel iv-viene">
+      <h2 class="pt-h">Lo que viene</h2>
+      <div class="iv-cols">
+        ${col('Claude trabajando', 'reloj', R.trabajando, 'Nada en proceso.')}
+        ${col('Para revisar', 'ojo', R.revisar, 'Nada por revisar.', html`<a class="iv-mas" href="#/studio/revisar">Ver todas</a>`)}
+        ${col('Listas', 'check', R.listas, 'Aún no hay piezas aprobadas.')}
+      </div>
+    </section>
+    ${auto && html`<${Automatico} ctx=${ctx} m=${null} cerrar=${() => setAuto(false)} />`}
+    ${nuevo && html`<${NuevoCliente} ctx=${ctx} cerrar=${() => setNuevo(false)} />`}`;
+}
+
 export function InicioCliente({ marcaId, ctx }) {
   const { db, yo } = ctx;
   const [auto, setAuto] = useState(false);

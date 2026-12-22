@@ -22,7 +22,7 @@ import { Crear } from './studio-crear2.js?v=202612111700';
 import { Plan } from './studio-plan.js?v=202612111700';
 import { Revisar } from './studio-revisar.js?v=202612111700';
 import { TodoCliente } from './studio-cliente.js?v=202612111700';
-import { InicioCliente, CalendarioVista } from './studio-inicio2.js?v=202612111700';
+import { InicioCliente, InicioGeneral, CalendarioVista } from './studio-inicio2.js?v=202612111700';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
@@ -166,18 +166,19 @@ function VistaStudio({ ruta, ctx }) {
   if (sec === 'biblioteca') return html`<${Biblioteca} ctx=${ctx} />`;
   if (sec === 'conexiones') return html`<${Conexiones} ctx=${ctx} />`;
   // 22 dic · rediseño en 4 áreas. Las rutas viejas (redes, video, seo, aprobar, …/crear) caen en Crear, Plan o Revisar.
-  if (sec === 'crear') return html`<${Crear} key=${'cr' + id + (partes[4] || '')} marcaId=${id === '_' ? null : id} semilla=${partes[4]} ctx=${ctx} />`;
+  if (sec === 'crear') return html`<${Crear} key=${'cr' + id + (partes[4] || '')} marcaId=${id} semilla=${partes[4]} ctx=${ctx} />`;
   if (['redes', 'video', 'seo'].includes(sec) && id && partes[4] === 'crear') return html`<${Crear} key=${'cr' + id + (partes[5] || '')} marcaId=${id} semilla=${partes[5]} ctx=${ctx} />`;
   // 22 dic (2.º rediseño): el calendario es solo para ver; el tablero con arrastre (Plan) queda en #/studio/plan-semana.
   if (sec === 'plan-semana') return html`<${Plan} key=${'pl' + id} marcaId=${id} ctx=${ctx} />`;
   if (sec === 'calendario' || sec === 'plan') return html`<${CalendarioVista} key=${'cv' + id} marcaId=${id} ctx=${ctx} />`;
-  if (sec === 'inicio' || ['redes', 'video', 'seo'].includes(sec)) return html`<${InicioCliente} key=${'in' + id} marcaId=${id} ctx=${ctx} />`;
+  if ((sec === 'inicio' || ['redes', 'video', 'seo'].includes(sec)) && id) return html`<${InicioCliente} key=${'in' + id} marcaId=${id} ctx=${ctx} />`;
+  if (sec === 'inicio' && !id) return (ctx.db.studio_marcas || []).some((m) => !m.archivada) ? html`<${InicioGeneral} key="ig" ctx=${ctx} />` : html`<${InicioCliente} key="in" ctx=${ctx} />`;
   if (sec === 'pieza') return html`<${PiezaVista} key=${id} id=${id} ctx=${ctx} />`;
   if (sec === 'aprobar' || sec === 'revisar') return html`<${Revisar} key=${'rv' + id} marcaId=${id} ctx=${ctx} />`;
   if (sec === 'investigacion') return html`<${Investigacion} key=${id} marcaId=${id} ctx=${ctx} />`;
   if (sec === 'estudio') return html`<${EstudioVista} key=${id} id=${id} ctx=${ctx} />`;
   if (PROXIMOS[sec]) return html`<${Proximo} p=${PROXIMOS[sec]} />`;
-  return html`<${InicioCliente} key="in" ctx=${ctx} />`;
+  return (ctx.db.studio_marcas || []).some((m) => !m.archivada) ? html`<${InicioGeneral} key="ig" ctx=${ctx} />` : html`<${InicioCliente} key="in" ctx=${ctx} />`;
 }
 
 const PROXIMOS = {

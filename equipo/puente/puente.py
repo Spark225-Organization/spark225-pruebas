@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.7'
+VERSION = '2.8'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -31,6 +31,7 @@ FORMATOS = {  # igual que FORMATOS en studio-redes.js
     'post45': (1080, 1350), 'post11': (1080, 1080), 'carrusel': (1080, 1350), 'story': (1080, 1920),
     'horizontal': (1200, 627), 'infografia': (1080, 1350), 'texto': (0, 0), 'blog': (0, 0), 'meta': (0, 0), 'google': (0, 0), 'landing': (0, 0),
     'reel': (1080, 1920), 'video45': (1080, 1350), 'video11': (1080, 1080), 'video169': (1920, 1080),
+    'banner_li': (1584, 396), 'portada_fb': (1640, 624), 'banner_yt': (2560, 1440), 'perfil': (800, 800),
 }
 VIDEO = {'reel', 'video45', 'video11', 'video169'}
 # Motor de video del Editor Spark (app de Mac del 24 nov): ffmpeg fijo, transcripción y render de animaciones.
@@ -312,8 +313,8 @@ def data_url(ruta, mime='image/jpeg'):
 # ---------- 2.4 · Fotos con IA (Gemini) y personas de la marca ----------
 LLAVERO_GEMINI = 'portal-studio-gemini'
 ASPECTO = {'post45': '4:5', 'carrusel': '4:5', 'infografia': '4:5', 'post11': '1:1', 'story': '9:16', 'reel': '9:16', 'horizontal': '16:9',
-           'video45': '4:5', 'video11': '1:1', 'video169': '16:9'}
-VISUALES = {'post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'}
+           'video45': '4:5', 'video11': '1:1', 'video169': '16:9', 'banner_li': '16:9', 'portada_fb': '16:9', 'banner_yt': '16:9', 'perfil': '1:1'}
+VISUALES = {'post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia', 'banner_li', 'portada_fb', 'banner_yt', 'perfil'}
 
 
 def gemini_clave():

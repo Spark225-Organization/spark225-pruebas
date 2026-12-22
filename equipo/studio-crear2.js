@@ -23,9 +23,10 @@ export const TIPOS = [
   { id: 'blog', t: 'Blog', d: 'Artículo con SEO', ico: 'documento', formatos: [['blog', 'Artículo']] },
   { id: 'anuncio', t: 'Anuncio', d: 'Meta o Google', ico: 'bandera', formatos: [['meta', 'Meta (Instagram y Facebook)'], ['google', 'Google (búsqueda)']] },
   { id: 'texto', t: 'Solo texto', d: 'El copy, sin imagen', ico: 'nota', formatos: [['texto', 'Solo texto']] },
+  { id: 'perfil', t: 'Portada o perfil', d: 'Banner y foto de la cuenta', ico: 'persona', formatos: [['banner_li', 'Portada LinkedIn'], ['portada_fb', 'Portada Facebook'], ['banner_yt', 'Banner YouTube'], ['perfil', 'Foto de perfil']] },
 ];
 export const tipoDeFormato = (f) => TIPOS.find((t) => t.formatos.some(([id]) => id === f))?.id || 'visual';
-const VISUALES = ['visual', 'carrusel', 'story'];
+const VISUALES = ['visual', 'carrusel', 'story', 'perfil'];
 const CTAS = ['Agenda una cita', 'Lee el artículo', 'Comenta', 'Escríbenos', 'Descarga', 'Sin llamada'];
 const ESTILOS = ['Editorial', 'Minimalista', 'Con datos grandes', 'Atrevido', 'Cálido y humano'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -36,6 +37,8 @@ const fmt = (id) => FORMATOS.find((f) => f.id === id) || FORMATOS[0];
 const REDES_TIPO = { reel: ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'Facebook'], blog: ['Blog', 'Sitio web'], anuncio: ['Instagram', 'Facebook', 'Google'] };
 function redesPara(m, tipo, formato) {
   if (formato === 'google') return ['Google'];
+  const fija = { banner_li: 'LinkedIn', portada_fb: 'Facebook', banner_yt: 'YouTube' }[formato];
+  if (fija) return [fija];
   if (formato === 'meta') return ['Instagram', 'Facebook'];
   const propias = [...new Set((m?.perfiles || []).map((p) => p.red).filter(Boolean))];
   const lim = REDES_TIPO[tipo];
@@ -61,7 +64,7 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db).filter((m) => !m.archivada);
   const pref = prefsDe(yo).studioMarca;
-  const [mid, setMid] = useState(marcas.some((m) => m.id === fija) ? fija : marcas.some((m) => m.id === pref) ? pref : null);
+  const [mid, setMid] = useState(fija === '_' ? null : marcas.some((m) => m.id === fija) ? fija : marcas.some((m) => m.id === pref) ? pref : null);
   const m = marcas.find((x) => x.id === mid);
   // Semilla: idea de Claude, día del plan o chat.
   const deChat = semilla === 'chat' ? (() => { try { return JSON.parse(sessionStorage.getItem('studio-semilla') || 'null'); } catch (_) { return null; } })() : null;

@@ -22,6 +22,9 @@ export const FORMATOS = [
   { id: 'video45', t: 'Video 4:5', w: 1080, h: 1350, video: true },
   { id: 'video11', t: 'Video 1:1', w: 1080, h: 1080, video: true },
   { id: 'video169', t: 'Video 16:9', w: 1920, h: 1080, video: true },
+  // 22 dic · perfiles de las cuentas: portadas y foto de perfil.
+  { id: 'banner_li', t: 'Portada LinkedIn', w: 1584, h: 396, perfil: true }, { id: 'portada_fb', t: 'Portada Facebook', w: 1640, h: 624, perfil: true },
+  { id: 'banner_yt', t: 'Banner YouTube', w: 2560, h: 1440, perfil: true }, { id: 'perfil', t: 'Foto de perfil', w: 800, h: 800, perfil: true },
   ...FORMATOS_SEO,
 ];
 // Bloque 3 · Video: cómo se produce un video.
@@ -77,6 +80,8 @@ export function promptPieza(p, m, db, motor) {
     ? `Diseña una pieza gráfica para ${p.red} de la marca «${m.nombre}».`
     : `Crea una imagen para ${p.red} de la marca «${m.nombre}».`];
   if (f.w) l.push(`Formato: ${f.t}, ${f.w} × ${f.h} px.`);
+  if (f.id === 'perfil') l.push('Es la FOTO DE PERFIL de la cuenta: se ve en círculo y muy chica; la cara o el logo centrados y grandes, fondo limpio, sin texto.');
+  else if (f.perfil) l.push(`Es la PORTADA de la cuenta en ${f.t.split(' ').pop()}: la foto de perfil tapa la esquina inferior izquierda y en celular se recortan los lados; deja lo importante al centro, poco texto (una frase y, si acaso, una línea de apoyo) y nada pegado a las orillas.`);
   const det = p.detalles || {};
   if (f.laminas) l.push(`Carrusel de ${det.laminas ? 'exactamente ' + det.laminas : '5 a 8'} láminas: portada con gancho, desarrollo con una idea por lámina y cierre con llamada a la acción.`);
   if (det.cta) l.push(`Llamada a la acción: ${det.cta}`);

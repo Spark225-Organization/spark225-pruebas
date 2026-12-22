@@ -740,14 +740,14 @@ def trabajo_galeria(b, e):
     poses = [x for x in (e.get('lista_poses') or []) if isinstance(x, str) and x.strip()][:len(POSES)] or POSES[:n_poses]
     carpeta = tempfile.mkdtemp(prefix='puente-gal-')
     hechas, fallas = [], []
-    chat_gal = None  # una conversación para toda la galería; si una foto falla, la siguiente empieza limpia
+    chat_gal = None
     for i, pose in enumerate(poses, 1):
         paso(b, e, f'Foto {i} de {len(poses)}: {pose[:60]}…')
         sub = os.path.join(carpeta, f'p{i}')
         os.makedirs(sub, exist_ok=True)
         try:
             ruta, per2, info = foto_ia(b, m, {'persona': per['id'] if per else None, 'escena': pose, 'motor': e.get('motor'), 'chat_forzado': chat_gal}, 'post45', sub, pose)
-            chat_gal = info.get('chat') or chat_gal
+            # cada postura en su propia conversación: en la misma, Gemini tiende a repetir la foto anterior
         except Exception as x:
             chat_gal = None
             fallas.append(str(x)[:120]); log('Galería, foto que no salió:', str(x)[:200])

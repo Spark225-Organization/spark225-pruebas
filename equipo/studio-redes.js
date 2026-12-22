@@ -120,7 +120,7 @@ export function promptVideo(p, m, db, tipo) {
 const COL_REDES = ['Facebook', 'Twitter/X', 'LinkedIn', 'GBP', 'Instagram', 'Pinterest', 'TikTok', 'YouTube', 'Threads', 'Bluesky'];
 const RED_A_COL = { Facebook: 'Facebook', X: 'Twitter/X', LinkedIn: 'LinkedIn', Instagram: 'Instagram', TikTok: 'TikTok', YouTube: 'YouTube' };
 // Enlaces privados firmados por 7 días de la última versión: Metricool los descarga (CSV o borrador directo).
-async function mediosDe(p, db) {
+export async function mediosDe(p, db) {
   const v = ultimaVersion(p);
   const recs = (v?.recursos || []).map((id) => recursoDe(db, id)).filter((r) => r?.archivo);
   const pdf = recs.find((r) => (r.archivo.mime || '').includes('pdf'));
@@ -486,7 +486,7 @@ export function PiezaVista({ id, ctx }) {
           ${['idea', 'produccion', 'cambios'].includes(p.estado) && html`<button class="btn prim" onClick=${aRevision}>${I('enviar')}Mandar a revisión</button>`}
           ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" onClick=${pedirCambios}>Pedir cambios</button>`}
           ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
-          ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a Metricool (borrador)'}</button>`}
+          ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !formato(p.formato).perfil && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a Metricool (borrador)'}</button>`}
           ${p.estado === 'aprobada' && aprueba && p.formato === 'blog' && m.web?.plataforma === 'wordpress' && !enCurso(encWp) && html`<button class="btn" onClick=${aWordpress} title="Se sube como borrador; se publica desde WordPress.">${I('subir')}${p.wordpress ? 'Subir otra vez a WordPress' : 'Subir a WordPress (borrador)'}</button>`}
           ${p.metricool?.url && html`<a class="btn sr-sec" href=${p.metricool.url} target="_blank" rel="noopener">${I('externo')}Ver en Metricool</a>`}
           ${p.wordpress?.editar && html`<a class="btn sr-sec" href=${p.wordpress.editar} target="_blank" rel="noopener">${I('externo')}Abrir borrador en WordPress</a>`}

@@ -15,7 +15,7 @@ export const HERRAMIENTAS = [
   { id: 'semrush', t: 'Semrush', hace: 'Palabras clave, competencia y SEO de los blogs', conector: 'Semrush', grupo: 'Investigación' },
   { id: 'pubmed', t: 'PubMed', hace: 'Evidencia médica con cita para contenido de salud', conector: 'PubMed', grupo: 'Investigación' },
   { id: 'consensus', t: 'Consensus', hace: 'Resumen de estudios científicos', conector: 'Consensus', grupo: 'Investigación' },
-  { id: 'metricool', t: 'Metricool', hace: 'Lee métricas de redes para reportes (no publica)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
+  { id: 'metricool', t: 'Metricool', hace: 'Lee métricas para reportes y crea borradores de lo aprobado (no publica solo)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
   { id: 'metaads', t: 'Meta Ads', hace: 'Lee campañas de Meta para reportes (no cambia nada)', conector: 'MCP Meta Ads', grupo: 'Redes' },
   { id: 'geminiimg', t: 'Fotos con IA (Gemini o ChatGPT)', hace: 'Fotos para las piezas, con las caras de las personas de la marca, usando tu sesión de Gemini o ChatGPT', grupo: 'Imagen y video', local: 'gemini' },
   { id: 'heygen', t: 'HeyGen', hace: 'Videos con avatar', conector: 'HyperFrames by HeyGen', grupo: 'Imagen y video' },

@@ -7,7 +7,7 @@ import { I } from './ui.js?v=202612111700';
 import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio } from './store.js?v=202612111700';
 import { Cabecera, Logo, marcasDe } from './studio.js?v=202612111700';
 import { Espacios } from './studio-menu.js?v=202612111700';
-import { FORMATOS, puenteActivo, porAprobarDe } from './studio-redes.js?v=202612111700';
+import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, mediosDe } from './studio-redes.js?v=202612111700';
 import { fechaCorta } from './studio-crear2.js?v=202612111700';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -163,8 +163,39 @@ function Fila({ p, db, conMarca }) {
   const mk = conMarca && (db.studio_marcas || []).find((x) => x.id === p.marca);
   return html`<a class="iv-fila" href=${'#/studio/pieza/' + p.id}>
     <span class="iv-mini">${r?.miniatura ? html`<img src=${r.miniatura} alt="" loading="lazy" />` : I(ICO(p.formato))}</span>
-    <span class="iv-txt"><b>${p.tema || 'Sin tema'}</b><small>${mk ? mk.nombre + ' · ' : ''}${fmtT(p.formato)} · ${p.red || '—'} · ${p.fecha ? fechaCorta(p.fecha) : 'sin fecha'}</small></span></a>`;
+    <span class="iv-txt"><b>${p.tema || 'Sin tema'}</b>${p.metricool && html`<em class="iv-mc">En Metricool</em>`}<small>${mk ? mk.nombre + ' · ' : ''}${fmtT(p.formato)} · ${p.red || '—'} · ${p.fecha ? fechaCorta(p.fecha) : 'sin fecha'}</small></span></a>`;
 }
+// ---------- Mandar lo aprobado a Metricool como BORRADOR (ahí se revisa y se programa; nada se publica solo) ----------
+const RED_MC = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Threads'];
+function paraMetricool(db, yo, piezas) {
+  const ahoraIso = new Date().toISOString().slice(0, 16);
+  const enCurso = new Set((db.studio_encargos || []).filter((e) => e.tipo === 'metricool' && ['pendiente', 'trabajando'].includes(e.estado)).map((e) => e.pieza));
+  const base = piezas.filter((p) => p.estado === 'aprobada' && !p.metricool && !enCurso.has(p.id) && RED_MC.includes(p.red) && !FORMATOS.find((f) => f.id === p.formato)?.perfil
+    && !['blog', 'landing', 'meta', 'google'].includes(p.formato));
+  const marca = (p) => (db.studio_marcas || []).find((m) => m.id === p.marca);
+  const listas = base.filter((p) => p.fecha && `${p.fecha}T${p.hora || '10:00'}` > ahoraIso && puedeAprobar(marca(p), yo) && !(marca(p)?.medico && !p.medicoOk));
+  return { listas, sinFecha: base.length - listas.length, enCurso: enCurso.size };
+}
+function BotonMetricool({ ctx, piezas }) {
+  const { db, yo, toast } = ctx;
+  const [mandando, setMandando] = useState(false);
+  const mc = paraMetricool(db, yo, piezas);
+  const enMc = piezas.filter((p) => p.metricool).length;
+  if (!mc.listas.length && !mc.sinFecha && !enMc && !mc.enCurso) return null;
+  const mandar = async () => {
+    if (!confirm(`¿Mandar ${mc.listas.length} pieza${mc.listas.length === 1 ? '' : 's'} aprobada${mc.listas.length === 1 ? '' : 's'} a Metricool como borrador? No se publica nada: ahí las revisas y las programas.`)) return;
+    setMandando(true);
+    for (const p of mc.listas) guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: p.marca, medios: await mediosDe(p, db), estado: 'pendiente' }, yo);
+    setMandando(false);
+    toast(puenteActivo(db) ? `Mandando ${mc.listas.length} borradores a Metricool…` : 'En fila: se mandan cuando la Mac del puente esté prendida');
+  };
+  return html`<div class="mc-barra">${I('enviar')}<span>
+      ${mc.listas.length ? html`<b>${mc.listas.length} aprobada${mc.listas.length === 1 ? '' : 's'}</b> lista${mc.listas.length === 1 ? '' : 's'} para Metricool. ` : ''}
+      ${enMc ? `${enMc} ya en Metricool. ` : ''}${mc.enCurso ? `${mc.enCurso} mandándose. ` : ''}
+      ${mc.sinFecha ? html`<small>${mc.sinFecha} aprobada${mc.sinFecha === 1 ? '' : 's'} sin fecha futura o sin visto bueno del médico: ábrelas para ponérselo.</small>` : ''}</span>
+    ${mc.listas.length > 0 && html`<button class="btn prim" disabled=${mandando} onClick=${mandar}>${mandando ? 'Preparando…' : 'Mandar a Metricool (borrador)'}</button>`}</div>`;
+}
+
 // ---------- Inicio general: todos los clientes de un vistazo ----------
 function resumenDe(db, yo, ids) {
   const hoy = hoyIso();
@@ -197,6 +228,7 @@ export function InicioGeneral({ ctx }) {
       <a class="iv-big" href="#/studio/revisar">${I('check')}<b>Revisar${R.revisar.length ? html` <em class="st-cuenta">${R.revisar.length}</em>` : ''}</b><small>${R.revisar.length ? 'De todos los clientes' : 'Nada pendiente'}</small></a>
     </div>
     ${R.planes.map((plan) => { const mk = marcas.find((x) => x.id === plan.marca); return html`<p key=${plan.id} class="iv-aviso">${I('reloj')}<span><b>${mk?.nombre || ''}</b> · ${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} piezas del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`; })}
+    <${BotonMetricool} ctx=${ctx} piezas=${R.piezas} />
     <section class="pt-panel">
       <h2 class="pt-h">Tus clientes</h2>
       <div class="ig-clientes">
@@ -249,6 +281,7 @@ export function InicioCliente({ marcaId, ctx }) {
       <a class="iv-big" href=${'#/studio/revisar/' + m.id}>${I('check')}<b>Revisar${revisarTodas.length ? html` <em class="st-cuenta">${revisarTodas.length}</em>` : ''}</b><small>${revisar.length ? 'Elige A o B y aprueba' : 'Nada pendiente'}</small></a>
     </div>
     ${plan && html`<p class="iv-aviso">${I('reloj')}<span>${plan.estado === 'trabajando' ? 'Claude está armando' : puenteActivo(db) ? 'Por empezar:' : 'En fila (puente apagado):'} ${plan.cuantas || ''} piezas del ${fechaCorta(plan.desde)} al ${fechaCorta(plan.hasta)}.</span></p>`}
+    <${BotonMetricool} ctx=${ctx} piezas=${piezas} />
     <section class="pt-panel iv-viene">
       <h2 class="pt-h">Lo que viene</h2>
       <div class="iv-cols">

@@ -756,3 +756,7 @@ footer:after{width:120px;height:44px}
 @media (max-width:980px){.rutas3 .w{grid-template-columns:1fr}.r-farma{grid-template-columns:minmax(0,1fr) 220px}.r-farma img{width:220px}}
 @media (max-width:640px){.r-farma{grid-template-columns:1fr}.r-farma img{display:none}.r-farma .r-txt{padding:32px 24px}.r-med{padding:32px 24px}.rutas3{padding-top:36px}}
 .hero-med h1{margin-bottom:18px}.hero-med .h3-txt{padding-bottom:110px}
+.rb-destino{grid-column:1/-1;margin:2px 18px 6px;font-size:14px;color:var(--piz)}
+.rb-destino:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nar);margin-right:8px;vertical-align:1px}
+[id]{scroll-margin-top:120px}
+.hero3 h1{font-size:clamp(36px,3.7vw,54px);max-width:700px}.hero-med h1{font-size:clamp(36px,3.5vw,52px)}

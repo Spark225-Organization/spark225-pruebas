@@ -1014,8 +1014,8 @@ Responde SOLO con JSON, sin texto antes ni después:
         else:
             b.guardar('studio_piezas', p)
         n += 1
-    b.avisar(e.get('por'), f"Claude planeó {n} piezas para {m['nombre']}" + (f' y está diseñando {disenar}' if disenar else '') + '.', '#/studio/inicio/' + m['id'])
-    return f'{n} piezas' + (f', {disenar} a diseñar' if disenar else '')
+    b.avisar(e.get('por'), f"Claude planeó {n} pieza{'' if n == 1 else 's'} para {m['nombre']}" + (f' y está diseñando {disenar}' if disenar else '') + '.', '#/studio/inicio/' + m['id'])
+    return f"{n} pieza{'' if n == 1 else 's'}" + (f', {disenar} a diseñar' if disenar else '')
 
 
 # ---------- Video (bloque 3) ----------

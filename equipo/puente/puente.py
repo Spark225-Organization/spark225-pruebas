@@ -541,6 +541,8 @@ CALIDAD DE DISEÑO (que se vea producido, de agencia, nunca plano):
 - Detalles de acabado: tarjetas o etiquetas flotantes con borde de 1 px translúcido, una línea o trazo de acento, números grandes, íconos simples en SVG en línea, márgenes generosos y retícula clara.
 - Jerarquía tipográfica marcada: título pesado con interletra negativa, una palabra clave en el color de acento, texto secundario más ligero. Máximo 3 tamaños.
 - Sigue el ESTILO VISUAL DE LA MARCA al pie de la letra para que todas las piezas se vean de la misma familia.
+PROHIBIDO: inventar URLs, dominios, @usuarios o teléfonos (usa solo los que vienen en la ficha; si no hay, no pongas ninguno);
+tapar la cara de una persona con texto, tarjetas o degradados (deja libre de la frente a los hombros); deformar la foto.
 """
 
 

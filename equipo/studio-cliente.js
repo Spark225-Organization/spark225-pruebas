@@ -1,13 +1,13 @@
 // Spark Studio · Todo del cliente (22 dic 2026, rediseño). La portada de cada cliente: su perfil, cómo le gustan los artes
 // (ejemplos «sí» y «no» que Claude ve antes de diseñar), sus archivos, personas y galería, y lo que viene.
 import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarMarca, cambiarRecurso } from './store.js?v=202612281140';
-import { subirRecursos } from './studio.js?v=202612281140';
-import { personasListas } from './studio-personas.js?v=202612281140';
-import { Rejilla, posesDe } from './studio-galeria.js?v=202612281140';
-import { FORMATOS, ESTADOS } from './studio-redes.js?v=202612281140';
-import { fechaCorta } from './studio-crear2.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarMarca, cambiarRecurso } from './store.js?v=202612281157';
+import { subirRecursos } from './studio.js?v=202612281157';
+import { personasListas } from './studio-personas.js?v=202612281157';
+import { Rejilla, posesDe } from './studio-galeria.js?v=202612281157';
+import { FORMATOS, ESTADOS } from './studio-redes.js?v=202612281157';
+import { fechaCorta } from './studio-crear2.js?v=202612281157';
 
 const fmtT = (id) => (FORMATOS.find((f) => f.id === id) || {}).t || id;
 

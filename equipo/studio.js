@@ -3,29 +3,29 @@
 // Bloques 2–5: Redes, Video, SEO y anuncios (studio-redes.js, studio-seo.js) e Investigación (studio-investigacion.js).
 // Nada de datos reales aquí: el branding de cada cliente vive en la base (studio_marcas), no en el código.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurso, nuevoIdStudio, nube, prefsDe, guardarPrefs, esAdmin, store, personasUnicas } from './store.js?v=202612281140';
-import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612281140';
-import { Parrilla, PiezaVista, PorAprobar, porAprobarDe, FORMATOS } from './studio-redes.js?v=202612281140';
-import { esSeo } from './studio-seo.js?v=202612281140';
-import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta, PlanTrimestral, CalendarioCliente, SeoCliente, ResumenCliente } from './studio-ficha.js?v=202612281140';
-import { puenteActivo } from './studio-redes.js?v=202612281140';
-import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612281140';
-import { ClienteHub, CrearPieza } from './studio-crear.js?v=202612281140';
-import { ProgresoEncargos } from './studio-encargos.js?v=202612281140';
-import { ChatStudio } from './studio-chat.js?v=202612281140';
-import { Conexiones } from './studio-conexiones.js?v=202612281140';
-import { SitioCliente } from './studio-sitio.js?v=202612281140';
-import { PersonasAuto } from './studio-personas.js?v=202612281140';
-import { GaleriaMarca } from './studio-galeria.js?v=202612281140';
-import { Crear } from './studio-crear2.js?v=202612281140';
-import { Plan } from './studio-plan.js?v=202612281140';
-import { Revisar } from './studio-revisar.js?v=202612281140';
-import { TodoCliente } from './studio-cliente.js?v=202612281140';
-import { InicioCliente, InicioGeneral, CalendarioVista, CrearRapido } from './studio-inicio2.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarMarca, borrarMarca, agregarRecurso, cambiarRecurso, quitarRecurso, nuevoIdStudio, nube, prefsDe, guardarPrefs, esAdmin, store, personasUnicas } from './store.js?v=202612281157';
+import { subirArchivoStudio, enlaceArchivoStudio, bajarArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612281157';
+import { Parrilla, PiezaVista, PorAprobar, porAprobarDe, FORMATOS } from './studio-redes.js?v=202612281157';
+import { esSeo } from './studio-seo.js?v=202612281157';
+import { kitFicha, PESTANAS, FeelingMarca, PlanMarca, LlenarClaude, Propuesta, PlanTrimestral, CalendarioCliente, SeoCliente, ResumenCliente } from './studio-ficha.js?v=202612281157';
+import { puenteActivo } from './studio-redes.js?v=202612281157';
+import { Investigacion, EstudioVista } from './studio-investigacion.js?v=202612281157';
+import { ClienteHub, CrearPieza } from './studio-crear.js?v=202612281157';
+import { ProgresoEncargos } from './studio-encargos.js?v=202612281157';
+import { ChatStudio } from './studio-chat.js?v=202612281157';
+import { Conexiones } from './studio-conexiones.js?v=202612281157';
+import { SitioCliente } from './studio-sitio.js?v=202612281157';
+import { PersonasAuto } from './studio-personas.js?v=202612281157';
+import { GaleriaMarca } from './studio-galeria.js?v=202612281157';
+import { Crear } from './studio-crear2.js?v=202612281157';
+import { Plan } from './studio-plan.js?v=202612281157';
+import { Revisar } from './studio-revisar.js?v=202612281157';
+import { TodoCliente } from './studio-cliente.js?v=202612281157';
+import { InicioCliente, InicioGeneral, CalendarioVista, CrearRapido } from './studio-inicio2.js?v=202612281157';
 
-export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612281140';
-import { Espacios } from './studio-menu.js?v=202612281140';
+export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612281157';
+import { Espacios } from './studio-menu.js?v=202612281157';
 
 // ---------- Archivos: Storage de Supabase con sesión; en la demo, en este navegador (IndexedDB) ----------
 const abrirIDB = () => new Promise((ok, mal) => {

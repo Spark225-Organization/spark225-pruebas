@@ -1,7 +1,7 @@
 // Spark Studio · tarjeta de progreso (16 dic): todo lo que le pides a Claude se ve trabajando, con el paso en que va,
 // el tiempo que lleva y cuánto suele tardar. Al terminar te lleva al resultado. Así nada parece trabado.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
 
 const TIPO = {
   pieza: ['Diseño', 120], copy: ['Copy', 20], parrilla: ['Plan con Claude', 90], ideas: ['Ideas', 30], seo: ['Contenido SEO', 240],

@@ -1,12 +1,12 @@
 // Inicio personalizable: cada persona agrega, quita y reordena sus widgets.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612281140';
-import { alternarFoco, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona, acuerdoPendiente, minutaDuplicada } from './store.js?v=202612281140';
-import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612281140';
-import { hoyISO } from './datos.js?v=202612281140';
-import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612281140';
-import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612281140';
-import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612281140';
+import { WIDGETS, CAPACIDAD_SEMANA, sumarDias } from './datos.js?v=202612281157';
+import { alternarFoco, enFocoDe, vigentes, participa, estatusVisible, horasEstimadas, layoutDe, guardarLayout, personalDe, guardarPersonal, visiblePara, historialGlobal, marcarCorreo, correoAActividad, sinLeerChat, prefsDe, guardarPrefs, simularTranscripcion, ponerCorreos, minutaDeCorreo, crear, nuevaVacia, enFiltroInicio, avisoImportante, completarAsistentes, mismaPersona, acuerdoPendiente, minutaDuplicada } from './store.js?v=202612281157';
+import { I, Avatar, fechaRelativa, diasEntre, minutos, hhmm, duracion, haceCuanto } from './ui.js?v=202612281157';
+import { hoyISO } from './datos.js?v=202612281157';
+import { iniciarArrastre, useArrastre } from './arrastre.js?v=202612281157';
+import { correosRecientes, leerTranscripcion, agendaDeHoy, juntasPorAceptar, asistentesDeJunta } from './google.js?v=202612281157';
+import { googleConectado as tokenGoogle, entrarConGoogle } from './nube.js?v=202612281157';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -86,14 +86,14 @@ const cab = (icono, texto, extra) => html`<div class="w-t">${I(icono)}<span>${te
 function WFoco({ ctx, suyas, hoy, persona }) {
   const [elegir, setElegir] = useState(false);
   const deHoy = suyas.filter((a) => a.fecha === hoy);
-  const foco = suyas.filter((a) => a.foco === hoy && a.responsable === persona);
+  const foco = suyas.filter((a) => enFocoDe(a, persona, hoy));
   const hechas = deHoy.filter((a) => a.estatus === 'hecho').length;
   const pct = deHoy.length ? hechas / deHoy.length : 0;
   const C = 2 * Math.PI * 28;
   const propio = persona === ctx.yo;
   const abiertos = foco.filter((a) => a.estatus !== 'hecho').length;
   // Candidatas: tus abiertas, primero las vencidas y las de hoy, luego por fecha.
-  const candidatas = suyas.filter((a) => a.responsable === persona && a.estatus !== 'hecho' && a.foco !== hoy)
+  const candidatas = suyas.filter((a) => a.estatus !== 'hecho' && !enFocoDe(a, persona, hoy))
     .sort((a, b) => (a.sinFecha - b.sinFecha) || (a.fecha || '9').localeCompare(b.fecha || '9')).slice(0, 12);
   const alternar = (a) => { const r = alternarFoco(a.id, ctx.yo); if (!r.ok) ctx.toast(r.motivo || 'Máximo 3 en foco'); else if (r.on && abiertos + 1 >= 3) setElegir(false); };
   return html`<div class="w w-foco">
@@ -556,12 +556,12 @@ export function FocoAncho({ ctx, hoy }) {
   const suyas = vigentes().filter((a) => participa(a, persona) && visiblePara(a, ctx.yo));
   const deHoy = suyas.filter((a) => a.fecha === hoy);
   const hechas = deHoy.filter((a) => a.estatus === 'hecho').length;
-  const foco = suyas.filter((a) => a.foco === hoy && a.responsable === persona);
+  const foco = suyas.filter((a) => enFocoDe(a, persona, hoy));
   const abiertos = foco.filter((a) => a.estatus !== 'hecho').length;
   const finSemana = sumarDias(hoy, 6);
   const norm = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const cli = (a) => ctx.db.clientes.find((x) => x.id === a.cliente);
-  const abiertas = suyas.filter((a) => a.responsable === persona && a.estatus !== 'hecho' && a.foco !== hoy);
+  const abiertas = suyas.filter((a) => a.estatus !== 'hecho' && !enFocoDe(a, persona, hoy));
   const FILTROS = [
     ['vencidas', 'Vencidas', (a) => !a.sinFecha && a.fecha < hoy],
     ['hoy', 'Hoy', (a) => !a.sinFecha && a.fecha === hoy],

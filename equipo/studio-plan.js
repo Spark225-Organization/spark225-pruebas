@@ -2,12 +2,12 @@
 // piezas en miniatura que se arrastran de día, bandeja «Sin fecha», panel lateral de la pieza y «Planear con Claude»,
 // que pregunta cliente, periodo, mezcla, redes y temas, y acomoda todo.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarStudio, prefsDe, guardarPrefs } from './store.js?v=202612281140';
-import { Cabecera, Logo, marcasDe } from './studio.js?v=202612281140';
-import { FORMATOS, ESTADOS, promptPieza, puenteActivo } from './studio-redes.js?v=202612281140';
-import { ImgGrande } from './studio-galeria.js?v=202612281140';
-import { fechaCorta } from './studio-crear2.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarStudio, prefsDe, guardarPrefs } from './store.js?v=202612281157';
+import { Cabecera, Logo, marcasDe } from './studio.js?v=202612281157';
+import { FORMATOS, ESTADOS, promptPieza, puenteActivo } from './studio-redes.js?v=202612281157';
+import { ImgGrande } from './studio-galeria.js?v=202612281157';
+import { fechaCorta } from './studio-crear2.js?v=202612281157';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];

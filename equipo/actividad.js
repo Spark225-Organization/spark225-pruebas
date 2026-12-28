@@ -1,12 +1,12 @@
 // Panel de una actividad: todo a la vista: archivos arriba, historial hasta abajo (Adán, 28 dic).
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612281140';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612281140';
-import { AvisoDuplicada } from './asistente.js?v=202612281140';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612281140';
-import { colaborador } from './nube.js?v=202612281140';
-import { LoQueNecesita } from './necesita.js?v=202612281140';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612281140';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612281157';
+import { nuevaVacia, focoLleno, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612281157';
+import { AvisoDuplicada } from './asistente.js?v=202612281157';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612281157';
+import { colaborador } from './nube.js?v=202612281157';
+import { LoQueNecesita } from './necesita.js?v=202612281157';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612281157';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -155,10 +155,9 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
     <aside class="cajon" role="dialog" aria-modal="true" aria-label=${esNueva ? 'Nueva actividad' : b.titulo} style=${`--c:${cliente?.color || 'var(--tinta-3)'}`}>
       <div class="cajon-cab">
         <button class=${'icon-btn' + (b.foco === hoy ? ' activo' : '')} aria-pressed=${b.foco === hoy} title="Foco de hoy" onClick=${() => {
-          if (b.foco === hoy) return set('foco', null);
-          const n = vigentes().filter((a) => a.responsable === b.responsable && a.foco === hoy && a.id !== b.id && a.estatus !== 'hecho').length;
-          if (n >= 3) return toast('Máximo 3 en foco');
-          set('foco', hoy);
+          if (b.foco === hoy) { set('foco', null); return set('focoDe', null); }
+          if (focoLleno(b, yo)) return toast('Máximo 3 en foco');
+          set('foco', hoy); set('focoDe', yo);
         }}>${I('foco')}</button>
         <span class="cajon-ruta">${cliente && html`<${Migas} partes=${[{ t: cliente.nombre, href: '#/cliente/' + cliente.id }, ...(b.proyecto && !b.proyecto.startsWith('g-') && db.proyectos.find((p) => p.id === b.proyecto) ? [{ t: db.proyectos.find((p) => p.id === b.proyecto).nombre, href: '#/proyecto/' + b.proyecto }] : [{ t: 'Sin proyecto' }])]} />`}</span>
         ${!esNueva && (original.archivada

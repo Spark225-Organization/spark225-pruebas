@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612281140';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612281157';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -403,13 +403,24 @@ export function siguienteEstatus(e) {
   return { pendiente: 'en_curso', en_curso: 'hecho', hecho: 'pendiente', esperando: 'en_curso', bloqueado: 'en_curso' }[e] || 'pendiente';
 }
 
+// Foco de una persona (28 dic): lo ve quien está a cargo (también desde su cuenta espejo) y el colaborador que le puso la estrella.
+// Las estrellas de antes no guardaban quién la puso (focoDe): esas las ven todos los que están en la tarea.
+export function enFocoDe(a, uId, hoy = hoyISO()) {
+  if (a.foco !== hoy) return false;
+  if (mismaPersona(a.responsable, uId)) return true;
+  return participa(a, uId) && (!a.focoDe || mismaPersona(a.focoDe, uId));
+}
+// Lugares ocupados del foco de quien marca la estrella (o de quien está a cargo, si quien la marca no participa).
+export function focoLleno(a, uId) {
+  const quien = participa(a, uId) ? uId : a.responsable;
+  return vigentes().filter((x) => x.id !== a.id && x.estatus !== 'hecho' && enFocoDe(x, quien)).length >= 3;
+}
 export function alternarFoco(id, uId) {
   const a = act(id); if (!a) return { ok: false };
   const hoy = hoyISO();
-  if (a.foco === hoy) { a.foco = null; guardar(); return { ok: true, on: false }; }
-  const enFoco = vigentes().filter((x) => x.responsable === a.responsable && x.foco === hoy && x.estatus !== 'hecho').length;
-  if (enFoco >= 3) return { ok: false, motivo: 'Ya hay 3 actividades en foco hoy. Quita una primero.' };
-  a.foco = hoy; log(a, uId, 'la marcó como foco de hoy'); guardar();
+  if (a.foco === hoy) { a.foco = null; a.focoDe = null; guardar(); return { ok: true, on: false }; }
+  if (focoLleno(a, uId)) return { ok: false, motivo: 'Ya hay 3 actividades en foco hoy. Quita una primero.' };
+  a.foco = hoy; a.focoDe = uId; log(a, uId, 'la marcó como foco de hoy'); guardar();
   return { ok: true, on: true };
 }
 
@@ -598,7 +609,7 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612281140';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612281157';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos', 'studio_estudios']);

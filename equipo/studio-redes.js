@@ -2,13 +2,13 @@
 // prompts para ChatGPT y Gemini, aprobación del dueño de la marca y CSV para Metricool (borrador; nada se publica solo).
 // El puente de Claude (bloque 2b) toma después los encargos de «Pedir a Claude».
 import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612281140';
-import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612281140';
-import { enlaceArchivoStudio } from './nube.js?v=202612281140';
-import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612281140';
-import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612281140';
-import { Visor, ImgGrande, posesDe } from './studio-galeria.js?v=202612281140';
-import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612281140';
+import { I, Avatar } from './ui.js?v=202612281157';
+import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612281157';
+import { enlaceArchivoStudio } from './nube.js?v=202612281157';
+import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612281157';
+import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612281157';
+import { Visor, ImgGrande, posesDe } from './studio-galeria.js?v=202612281157';
+import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612281157';
 
 export const FORMATOS = [
   { id: 'post45', t: 'Post 4:5', w: 1080, h: 1350 },
@@ -49,8 +49,8 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
-import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612281140';
-import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612281140';
+import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612281157';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612281157';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
 // Puente de Claude en la Mac: cada Mac conectada deja un latido cada 2 min (tipo «latido»; desde la 2.2, uno por Mac).

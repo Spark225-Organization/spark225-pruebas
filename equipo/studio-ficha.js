@@ -2,8 +2,8 @@
 // Es la base de la que Spark Studio saca todo: va en el kit de marca de cada prompt y del puente.
 // «Llenar con Claude» pide al puente una propuesta (sitio web + Semrush); se revisa y se aplica, nunca se sobreescribe sola.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarMarca, guardarStudio } from './store.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarMarca, guardarStudio } from './store.js?v=202612281157';
 
 export const ARQUETIPOS = ['Cuidador', 'Sabio', 'Héroe', 'Creador', 'Explorador', 'Gobernante', 'Inocente', 'Mago', 'Amante', 'Bufón', 'Rebelde', 'Persona común'];
 const lineas = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean);

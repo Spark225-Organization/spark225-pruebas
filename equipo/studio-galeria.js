@@ -1,12 +1,12 @@
 // Spark Studio · 22 dic · Visor de imágenes (grande, con flechas) y Galería de la marca:
 // posturas de la persona y plantillas de diseño hechas por el puente, listas para reusar en las piezas.
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarStudio, quitarStudio } from './store.js?v=202612281140';
-import { archivos } from './studio.js?v=202612281140';
-import { puenteActivo } from './studio-redes.js?v=202612281140';
-import { fotosIA } from './studio-conexiones.js?v=202612281140';
-import { personasListas } from './studio-personas.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarStudio, quitarStudio } from './store.js?v=202612281157';
+import { archivos } from './studio.js?v=202612281157';
+import { puenteActivo } from './studio-redes.js?v=202612281157';
+import { fotosIA } from './studio-conexiones.js?v=202612281157';
+import { personasListas } from './studio-personas.js?v=202612281157';
 
 const URLS = new Map(); // ruta → url firmada (dura la sesión)
 export function useUrl(r) {

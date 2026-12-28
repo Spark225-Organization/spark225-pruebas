@@ -3,9 +3,9 @@
 // - Los interruptores viven en studio_encargos/studio-conexiones ({apagadas:[ids]}): el puente y Studio dejan de usar lo apagado.
 // - Conectar una herramienta (Semrush, Higgsfield…) se hace en claude.ai con la cuenta de cada quien: aquí solo se ve y se prende o apaga.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarStudio, esAdmin } from './store.js?v=202612281140';
-import { Cabecera } from './studio.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarStudio, esAdmin } from './store.js?v=202612281157';
+import { Cabecera } from './studio.js?v=202612281157';
 
 export const ID_CONEXIONES = 'studio-conexiones';
 const SEIS_MIN = 6 * 60000;

@@ -3,10 +3,10 @@
 // (encargo «chat»), que responde y propone acciones con botones. Nada se publica desde aquí.
 // La conversación se queda en este navegador; las respuestas de Claude viven en su encargo.
 import { html, useState, useEffect, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarStudio, guardarMarca } from './store.js?v=202612281140';
-import { marcasDe, Logo } from './studio.js?v=202612281140';
-import { FORMATOS, puenteActivo } from './studio-redes.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarStudio, guardarMarca } from './store.js?v=202612281157';
+import { marcasDe, Logo } from './studio.js?v=202612281157';
+import { FORMATOS, puenteActivo } from './studio-redes.js?v=202612281157';
 
 export const LIBRE = 'mklibre';
 const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

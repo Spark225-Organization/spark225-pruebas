@@ -3,12 +3,12 @@
 // y reporte mensual al cliente (todo junto). Claude los hace en el puente de la Mac; el resultado se ve aquí y en PDF.
 // Cada hallazgo se puede convertir en una pieza de Redes, Video o SEO. Sin precios de Spark; cifras solo con fuente.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281140';
-import { guardarStudio, quitarStudio, guardarMarca, guardarPrefs, prefsDe } from './store.js?v=202612281140';
-import { enlaceArchivoStudio } from './nube.js?v=202612281140';
-import { Cabecera, marcasDe, archivos } from './studio.js?v=202612281140';
-import { puenteActivo } from './studio-redes.js?v=202612281140';
-import { mdAHtml } from './studio-seo.js?v=202612281140';
+import { I } from './ui.js?v=202612281157';
+import { guardarStudio, quitarStudio, guardarMarca, guardarPrefs, prefsDe } from './store.js?v=202612281157';
+import { enlaceArchivoStudio } from './nube.js?v=202612281157';
+import { Cabecera, marcasDe, archivos } from './studio.js?v=202612281157';
+import { puenteActivo } from './studio-redes.js?v=202612281157';
+import { mdAHtml } from './studio-seo.js?v=202612281157';
 
 export const TIPOS_ESTUDIO = [
   { id: 'competencia', t: 'Competencia y mercado', ico: 'brujula', con: 'Semrush', hace: 'Qué hacen los competidores, sus palabras clave y anuncios, y los huecos para la marca' },

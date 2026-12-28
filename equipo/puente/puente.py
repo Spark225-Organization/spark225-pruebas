@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '3.1'
+VERSION = '3.2'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -351,13 +351,129 @@ NOMBRE_MOTOR = {'gemini': 'Gemini', 'chatgpt': 'ChatGPT', 'api': 'Gemini (API)'}
 SESION_IA = {'proc': None}
 
 
+# 3.2 · ChatGPT por Codex, la herramienta oficial de OpenAI: usa el plan de ChatGPT de la persona, sin API ni navegador automatizado.
+CODEX_CASA = os.path.join(DIR_PUENTE, 'codex')  # sesión propia del puente: no toca la de la app de ChatGPT
+
+
+def codex_bin():
+    for r in (shutil.which('codex'), os.path.expanduser('~/.local/bin/codex'), '/opt/homebrew/bin/codex', '/usr/local/bin/codex',
+              '/Applications/ChatGPT.app/Contents/Resources/codex', '/Applications/Codex.app/Contents/Resources/codex'):
+        if r and os.access(r, os.X_OK):
+            return r
+    return None
+
+
+def codex_env():
+    os.makedirs(CODEX_CASA, mode=0o700, exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k not in ('OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_ACCESS_TOKEN')}  # nunca con API: solo el plan
+    env['CODEX_HOME'] = CODEX_CASA
+    return env
+
+
+def codex_sesion():
+    x = codex_bin()
+    if not x:
+        return False
+    try:
+        return subprocess.run([x, 'login', 'status'], capture_output=True, text=True, timeout=30, env=codex_env()).returncode == 0
+    except Exception:
+        return False
+
+
+def codex_instalar():
+    """Instala Codex con el instalador oficial (en ~/.local/bin). Solo cuando la persona pidió conectar ChatGPT."""
+    sh = urllib.request.urlopen(urllib.request.Request('https://chatgpt.com/codex/install.sh', headers={'User-Agent': 'curl/8'}), timeout=60).read()
+    r = subprocess.run(['/bin/sh'], input=sh, capture_output=True, timeout=600, env=dict(os.environ, CODEX_NON_INTERACTIVE='1'))
+    if not codex_bin():
+        raise RuntimeError('No se pudo instalar Codex: ' + (r.stderr or r.stdout).decode(errors='replace').strip()[-250:])
+
+
+def error_codex(t):
+    b = t.lower()
+    if 'sign in again' in b or 'not logged in' in b or '401' in b or 'token could not be refreshed' in b:
+        return 'No hay sesión de ChatGPT en esta Mac: conéctalo otra vez en Studio › Conexiones.'
+    if 'usage limit' in b or 'rate limit' in b or '429' in b:
+        return 'Se acabó por ahora el límite de tu plan de ChatGPT (sin imagen). ' + t[:200]
+    return t[:350]
+
+
+def codex_imagen(ped, espera=420):
+    """Pide una imagen a ChatGPT. ped = {texto, refs, chat, salida}. Regresa lo mismo que ia_web: {ok, ruta, chat, texto} o {ok: False, error}."""
+    x = codex_bin()
+    if not x or not codex_sesion():
+        return {'ok': False, 'error': 'No hay sesión de ChatGPT en esta Mac: conéctalo en Studio › Conexiones.'}
+    previo = (ped.get('chat') or '')
+    previo = previo[6:] if re.fullmatch(r'codex:[0-9a-fA-F-]{20,}', previo) else None
+    def imagenes():
+        return {os.path.join(d, f) for d, _, fs in os.walk(os.path.join(CODEX_CASA, 'generated_images')) for f in fs if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))}
+    antes = imagenes()
+    cierre = ('\n\nHaz la imagen con tu herramienta integrada de generación de imágenes: UNA sola imagen, sin preguntar nada. '
+             'No uses la terminal, no escribas código ni dibujes con SVG. Al terminar responde solo: listo.')
+    vacia = tempfile.mkdtemp(prefix='puente-cx-')
+    try:
+        for hilo in ([previo, None] if previo else [None]):  # si esa conversación es de otra Mac, se empieza una nueva
+            args = [x, 'exec', '-s', 'read-only', '-C', vacia] + (['resume'] if hilo else [])
+            for r in ped.get('refs') or []:
+                args += ['-i', r]
+            args += ['--json', '--skip-git-repo-check', '--ignore-user-config', '--disable', 'apps'] + ([hilo] if hilo else []) + ['-']
+            texto = '$imagegen ' + (ped['texto'] if hilo or not previo else ped.get('completo') or ped['texto']) + cierre
+            try:
+                p = subprocess.run(args, input=texto, capture_output=True, text=True, timeout=espera, env=codex_env())
+            except subprocess.TimeoutExpired:
+                return {'ok': False, 'error': 'ChatGPT tardó demasiado en generar la imagen'}
+            nuevo, dicho, fallo = hilo, '', ''
+            for l in p.stdout.splitlines():
+                try:
+                    ev = json.loads(l)
+                except ValueError:
+                    continue
+                if ev.get('type') == 'thread.started':
+                    nuevo = ev.get('thread_id') or nuevo
+                elif ev.get('type') in ('error', 'turn.failed'):
+                    fallo = (ev.get('error') or {}).get('message') or ev.get('message') or fallo
+                elif ev.get('type') == 'item.completed' and (ev.get('item') or {}).get('type') == 'agent_message':
+                    dicho = ev['item'].get('text') or dicho
+            # las imágenes quedan en generated_images/<conversación>/; solo cuentan las de este pedido
+            hechas = [f for f in imagenes() - antes if (not nuevo or nuevo in f) and os.path.getsize(f) > 20000]
+            if hechas:
+                f = max(hechas, key=os.path.getmtime)
+                ruta = ped['salida'] + os.path.splitext(f)[1].lower()
+                shutil.copy(f, ruta)
+                return {'ok': True, 'ruta': ruta, 'chat': 'codex:' + nuevo if nuevo else None, 'texto': dicho[:600]}
+            if fallo:
+                error = error_codex(fallo)
+                if 'No hay sesión' in error:
+                    subprocess.run([x, 'logout'], capture_output=True, timeout=30, env=codex_env())  # vencida: que Conexiones lo muestre
+                    return {'ok': False, 'error': error}
+                if 'límite' in error:
+                    return {'ok': False, 'error': error}
+            else:
+                error = 'ChatGPT respondió sin imagen: ' + (dicho or (p.stderr or '').strip()[-200:] or 'sin detalle')[:300]
+        return {'ok': False, 'error': error}
+    finally:
+        shutil.rmtree(vacia, ignore_errors=True)
+
+
+def generar_ia(ped):
+    """Una imagen con la IA pedida: ChatGPT por Codex; Gemini por su app web."""
+    if ped['servicio'] == 'chatgpt':
+        return codex_imagen(ped)
+    ruta = ped['salida'] + '-pedido.json'
+    json.dump(ped, open(ruta, 'w'))
+    return ia_web(['generar', ruta])
+
+
+def motor_disponible(servicio):
+    return bool(codex_bin()) if servicio == 'chatgpt' else ia_web_instalado()
+
+
 def ia_web_instalado():
     return os.path.exists(IA_WEB) and os.path.exists(PY_WEB)
 
 
 def ia_web(args, timeout=420):
-    if SESION_IA['proc'] and SESION_IA['proc'].poll() is None:
-        raise RuntimeError('La ventana para iniciar sesión en Gemini/ChatGPT sigue abierta en la Mac: ciérrala y vuelve a intentar.')
+    if SESION_IA['proc'] and SESION_IA['proc'].poll() is None and not SESION_IA.get('desde'):
+        raise RuntimeError('La ventana para iniciar sesión en Gemini sigue abierta en la Mac: ciérrala y vuelve a intentar.')
     r = subprocess.run([PY_WEB, '-I', IA_WEB] + args, capture_output=True, text=True, timeout=timeout)
     ult = [l for l in (r.stdout or '').strip().splitlines() if l.startswith('{')]
     if not ult:
@@ -366,19 +482,19 @@ def ia_web(args, timeout=420):
 
 
 def ia_web_estado(forzar=False):
-    """¿Hay sesión de Gemini/ChatGPT en el Chrome del puente? Se revisa cada 6 h (abre Chrome fuera de pantalla unos segundos)."""
+    """¿Hay sesión de ChatGPT (Codex) y de Gemini (Chrome del puente)? Se revisa cada 6 h; la de Gemini abre Chrome fuera de pantalla unos segundos."""
     c = config()
     est = c.get('ia_web') or {}
-    if not ia_web_instalado():
-        return {}
     if forzar or time.time() - est.get('cuando', 0) > 6 * 3600:
-        try:
-            nuevo = ia_web(['estado'], 150)
-            if 'gemini' in nuevo:
-                est = {'gemini': bool(nuevo['gemini']), 'chatgpt': bool(nuevo['chatgpt']), 'cuando': time.time()}
-                c = config(); c['ia_web'] = est; json.dump(c, open(CONFIG, 'w'))
-        except Exception as x:
-            log('No se pudo revisar la sesión de IA web:', x)
+        est = {'gemini': bool(est.get('gemini')), 'chatgpt': codex_sesion(), 'cuando': time.time()}
+        if ia_web_instalado():
+            try:
+                nuevo = ia_web(['estado'], 150)
+                if 'gemini' in nuevo:
+                    est['gemini'] = bool(nuevo['gemini'])
+            except Exception as x:
+                log('No se pudo revisar la sesión de Gemini:', x)
+        c = config(); c['ia_web'] = est; json.dump(c, open(CONFIG, 'w'))
     return est
 
 
@@ -392,26 +508,22 @@ def marcar_sesion(servicio, ok):
 
 
 def elegir_motor(foto):
-    """Motor de la foto: el que pidió la pieza o el preferido de esta Mac; si no, la app web con sesión y, al final, la API."""
-    est = (config().get('ia_web') or {}) if ia_web_instalado() else {}
+    """Motor de la foto: el que pidió la pieza o el preferido de esta Mac; si no, ChatGPT, luego Gemini y al final la API de Gemini."""
     pedido = foto.get('motor') or config().get('motor_foto')
     if pedido == 'api' and gemini_clave():
         return 'api'
-    if pedido in ('gemini', 'chatgpt') and est.get(pedido):
-        return pedido
-    otro = {'gemini': 'chatgpt', 'chatgpt': 'gemini'}.get(pedido)
-    if otro and est.get(otro):
-        return otro  # esta Mac no tiene sesión del que se pidió, pero sí del otro
-    if pedido in ('gemini', 'chatgpt') and ia_web_instalado():
-        return pedido  # que intente: si no hay sesión, el error lo dice claro
-    for s in ('gemini', 'chatgpt'):
-        if est.get(s):
+    orden = [pedido] if pedido in ('gemini', 'chatgpt') else []
+    orden += [s for s in ('chatgpt', 'gemini') if s not in orden]
+    for s in orden:  # si el pedido no tiene sesión aquí o se quedó sin límite, el otro
+        if ia_lista(s):
             return s
     if gemini_clave():
         return 'api'
-    if ia_web_instalado():
-        return 'gemini'
-    raise RuntimeError('Esta Mac no tiene cómo hacer fotos con IA: en Studio › Conexiones, «Abrir sesión de Gemini en mi Mac».')
+    est = config().get('ia_web') or {}
+    for s in orden:
+        if est.get(s) and motor_disponible(s):
+            return s  # en pausa, pero es el único: que intente
+    raise RuntimeError('No hay sesión de ChatGPT ni de Gemini en esta Mac: conéctala en Studio › Conexiones.')
 
 
 def quien_soy(b):
@@ -486,23 +598,27 @@ def foto_ia(b, m, foto, formato, carpeta, tema=''):
         chat = foto['chat_forzado']
     else:
         chat = foto.get('chat') if foto.get('ajuste') else None
-        chat = chat or chat_de_marca(b, m, motor)
-    if foto.get('ajuste') and foto.get('chat'):
+        if chat and chat.startswith('codex:') != (motor == 'chatgpt'):
+            chat = None  # esa conversación es de la otra IA
+        if motor == 'gemini':
+            chat = chat or chat_de_marca(b, m, motor)  # en ChatGPT cada foto va aparte: arrastrar la conversación gasta más el plan
+    mismo = bool(foto.get('chat')) and chat == foto.get('chat')
+    if foto.get('ajuste') and mismo:
         pedido = f'Ajusta la última imagen que hiciste ({aspecto}, fotografía, sin texto): {foto["ajuste"].strip()}.' + (' Usa otra vez las fotos de referencia adjuntas para el rostro.' if refs else '')
     else:
         intro = '' if chat else (f'En esta conversación te pediré las fotos para la publicidad de «{m.get("nombre")}»'
                                  + (f' ({m.get("giro") or m.get("descripcion") or ""})' if (m.get('giro') or m.get('descripcion')) else '')
                                  + (f', con tono {m.get("tono")}' if m.get('tono') else '') + '. Mantén un estilo visual consistente entre fotos. ')
         pedido = intro + f'Genera una imagen en formato {aspecto} ({ {"4:5": "vertical", "9:16": "vertical alta", "1:1": "cuadrada", "16:9": "horizontal"}.get(aspecto, "vertical") }). ' + ' '.join(texto)
-    ped = {'servicio': motor, 'chat': chat, 'texto': pedido, 'refs': refs, 'salida': os.path.join(carpeta, 'foto')}
-    json.dump(ped, open(os.path.join(carpeta, 'pedido.json'), 'w'))
-    r = ia_web(['generar', os.path.join(carpeta, 'pedido.json')])
+    completo = f'Genera una imagen en formato {aspecto}. ' + ' '.join(texto)
+    r = generar_ia({'servicio': motor, 'chat': chat, 'texto': pedido, 'completo': completo, 'refs': refs, 'salida': os.path.join(carpeta, 'foto')})
     if not r.get('ok'):
+        pausar_ia(motor, r.get('error') or '')
         if 'sesión' in (r.get('error') or ''):
             marcar_sesion(motor, False)
         raise RuntimeError(f'{NOMBRE_MOTOR[motor]}: {r.get("error")}')
     marcar_sesion(motor, True)
-    if not foto.get('ajuste') and 'chat_forzado' not in foto:
+    if motor == 'gemini' and not foto.get('ajuste') and 'chat_forzado' not in foto:
         guardar_chat_de_marca(b, m, motor, r.get('chat'))
     return r['ruta'], per, {'motor': motor, 'chat': r.get('chat'), 'prompt': texto[0] if manual else ' '.join(texto)}
 
@@ -536,11 +652,22 @@ def foto_api(m, texto, refs, aspecto, carpeta):
 
 def trabajo_sesion_ia(b, e):
     """Abre en la Mac de quien lo pidió el Chrome del puente para iniciar sesión en Gemini y ChatGPT (un clic desde Conexiones)."""
+    if e.get('servicio') == 'chatgpt':
+        if SESION_IA['proc'] and SESION_IA['proc'].poll() is None:
+            SESION_IA['proc'].terminate()  # un intento anterior a medias: se empieza de nuevo
+        if not codex_bin():
+            paso(b, e, 'Instalando Codex, la herramienta oficial de OpenAI…')
+            codex_instalar()
+        SESION_IA['proc'] = subprocess.Popen([codex_bin(), 'login'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=codex_env())
+        SESION_IA['desde'] = time.time()
+        return 'Se abrió tu navegador: entra con tu cuenta de ChatGPT y autoriza'
     if not ia_web_instalado():
         raise RuntimeError('A esta Mac le falta el navegador del puente: vuelve a correr el instalador de Conexiones (un comando).')
     if SESION_IA['proc'] and SESION_IA['proc'].poll() is None:
-        return 'La ventana ya está abierta'
-    SESION_IA['proc'] = subprocess.Popen([PY_WEB, '-I', IA_WEB, 'sesion'] + ([e['servicio']] if e.get('servicio') in ('gemini', 'chatgpt') else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not SESION_IA.pop('desde', None):
+            return 'La ventana ya está abierta'
+        SESION_IA['proc'].terminate()  # era un inicio de ChatGPT a medias
+    SESION_IA['proc'] = subprocess.Popen([PY_WEB, '-I', IA_WEB, 'sesion'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return 'Se abrió Chrome en la Mac: inicia sesión y ciérralo'
 
 
@@ -622,7 +749,7 @@ IA_PAUSA = {}  # servicio → hasta cuándo no pedirle más (se acabó su cupo o
 
 
 def ia_lista(servicio):
-    return ia_web_instalado() and bool((config().get('ia_web') or {}).get(servicio)) and time.time() > IA_PAUSA.get(servicio, 0)
+    return motor_disponible(servicio) and bool((config().get('ia_web') or {}).get(servicio)) and time.time() > IA_PAUSA.get(servicio, 0)
 
 
 def motor_arte():
@@ -664,9 +791,7 @@ def arte_ia(b, e, m, p, arte, servicio, w, h, carpeta, txt_logo):
     chat, ajuste = None, ''
     for intento in (1, 2):
         paso(b, e, f'{NOMBRE_MOTOR[servicio]} {"hace la propuesta B completa" if intento == 1 else "corrige su propuesta"}…')
-        ruta_ped = os.path.join(carpeta, f'arte-{intento}.json')
-        json.dump({'servicio': servicio, 'chat': chat, 'texto': ajuste or pedido, 'refs': [], 'salida': os.path.join(carpeta, f'arte-{intento}')}, open(ruta_ped, 'w'))
-        r = ia_web(['generar', ruta_ped])
+        r = generar_ia({'servicio': servicio, 'chat': chat, 'texto': ajuste or pedido, 'refs': [], 'salida': os.path.join(carpeta, f'arte-{intento}')})
         if not r.get('ok'):
             pausar_ia(servicio, r.get('error') or '')
             raise RuntimeError(f'{NOMBRE_MOTOR[servicio]}: {r.get("error")}')
@@ -778,7 +903,6 @@ def trabajo_pieza(b, e):
             if not foto.get('auto'):
                 raise
             log('No salió la foto automática, la pieza sigue sin foto:', str(x)[:200])
-            pausar_ia(foto.get('motor') or 'gemini', str(x))
     if ruta_foto and not reusada:
         herr_foto = NOMBRE_MOTOR.get(info_foto['motor'], 'Gemini').replace(' (API)', '')
         nombre_foto = os.path.basename(ruta_foto)
@@ -2219,7 +2343,7 @@ def latido(b, estado='activo'):
     c = config()
     b.guardar('studio_encargos', {'id': ID_LATIDO, 'tipo': 'latido', 'cuando': ahora(), 'estado': estado, 'maquina': MAQUINA, 'version': VERSION,
                                   'para': c.get('para') or b.yo, 'principal': bool(c.get('principal')), 'cuenta': b.yo, 'conectores': leer_conectores(), 'wp': sorted((c.get('wp') or {}).keys()), 'gemini': bool(gemini_clave()),
-                                  'iaweb': ({k: bool((c.get('ia_web') or {}).get(k)) for k in ('gemini', 'chatgpt')} if ia_web_instalado() else None),
+                                  'iaweb': ({k: bool((c.get('ia_web') or {}).get(k)) for k in ('gemini', 'chatgpt')} if ia_web_instalado() or codex_bin() else None),
                                   'motor_foto': c.get('motor_foto')})
 
 
@@ -2297,7 +2421,37 @@ def revisar(b):
         b.guardar('studio_encargos', e)
 
 
+def conectar_chatgpt():
+    """Desde la Terminal: instala Codex si falta, inicia sesión con ChatGPT en el navegador normal y hace una imagen de prueba."""
+    if not codex_bin():
+        print('Instalando Codex, la herramienta oficial de OpenAI…', flush=True)
+        codex_instalar()
+    if not codex_sesion():
+        print('Se abre tu navegador: entra con tu cuenta de ChatGPT y autoriza.', flush=True)
+        subprocess.run([codex_bin(), 'login'], env=codex_env())
+    if not codex_sesion():
+        raise SystemExit('No se terminó de conectar ChatGPT. Puedes intentarlo en Studio › Conexiones › «Conectar ChatGPT».')
+    marcar_sesion('chatgpt', True)
+    print('ChatGPT conectado. Haciendo una imagen de prueba (1 o 2 minutos)…', flush=True)
+    r = codex_imagen({'texto': 'Fotografía realista: una taza de café sobre un escritorio claro junto a una ventana, luz de mañana. Formato vertical 4:5. Sin texto ni logos.',
+                      'refs': [], 'chat': None, 'salida': os.path.join(CODEX_CASA, 'prueba')})
+    if r.get('ok'):
+        print('Funciona: ChatGPT ya hace imágenes para Studio.')
+        subprocess.run(['open', r['ruta']])
+    else:
+        if 'No hay sesión' in r['error']:
+            marcar_sesion('chatgpt', False)
+        print('ChatGPT entró, pero no hizo la imagen: ' + r['error'])
+
+
 def configurar():
+    try:  # si esta Mac ya tenía sesión del Portal, no se vuelve a pedir
+        b = Base()
+        b.vigente()
+        print('Tu sesión del Portal sigue abierta en esta Mac: no hace falta la contraseña.')
+        return
+    except (SystemExit, Exception):
+        pass
     print('Entra con tu cuenta del Portal de colaboradores (el mismo correo y contraseña de pruebas.spark225.com).')
     print('Si entras con Google y no tienes contraseña, créala en https://pruebas.spark225.com/equipo/#/clave (con tu sesión del Portal abierta).')
     email = input('Correo: ').strip().lower()
@@ -2324,6 +2478,8 @@ def main():
         return guardar_gemini()
     if len(sys.argv) > 1 and sys.argv[1] == 'wordpress':
         return guardar_wordpress(sys.argv[2] if len(sys.argv) > 2 else '')
+    if len(sys.argv) > 1 and sys.argv[1] == 'chatgpt':
+        return conectar_chatgpt()
     if len(sys.argv) > 1 and sys.argv[1] == 'configurar':
         return configurar()
     b = Base()
@@ -2355,8 +2511,12 @@ def main():
                 automatico(b)
             except Exception as x:
                 log('Fallo el modo automático:', x)
+        if SESION_IA['proc'] and SESION_IA['proc'].poll() is None and time.time() - SESION_IA.get('desde', time.time()) > 900:
+            SESION_IA['proc'].terminate()  # nadie terminó de entrar a ChatGPT en 15 min
+            time.sleep(1)
         if SESION_IA['proc'] and SESION_IA['proc'].poll() is not None:
             SESION_IA['proc'] = None
+            SESION_IA.pop('desde', None)
             ia_web_estado(forzar=True)
             latido(b)
         elif not SESION_IA['proc']:

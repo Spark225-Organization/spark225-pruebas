@@ -459,7 +459,7 @@ export function PiezaVista({ id, ctx }) {
               <button class="btn" onClick=${() => pedirFoto(false)}>${I('diseno')}Ajustar foto</button></div>`}
             ${poses.length > 0 && html`<div class="pz-galeria"><span>O usa una foto de la galería:</span><div>${poses.slice(0, 12).map((r) => html`<button key=${r.id} class=${p.foto_recurso === r.id ? 'actual' : ''} title=${r.nota || r.nombre} onClick=${() => usarFotoGaleria(r)}><img src=${r.miniatura} alt=${r.nombre} /></button>`)}
               <a class="pz-galeria-mas" href=${`#/studio/marca/${m.id}/galeria`}>Galería</a></div></div>`}`}
-          ${p.foto?.chat && html`<small class="st-meta"><a href=${p.foto.chat} target="_blank" rel="noopener">Ver la conversación en ${NOMBRE_MOTOR[p.foto.motor] || 'la IA'}</a> (con la misma cuenta). «Otra versión con Claude» reusa la foto actual.</small>`}
+          ${/^https:/.test(p.foto?.chat || '') && html`<small class="st-meta"><a href=${p.foto.chat} target="_blank" rel="noopener">Ver la conversación en ${NOMBRE_MOTOR[p.foto.motor] || 'la IA'}</a> (con la misma cuenta). «Otra versión con Claude» reusa la foto actual.</small>`}
         </div>`}
         ${usaPuente && html`<div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>`}
         ${origen && html`<p class="st-meta">Arte de <a href=${'#/studio/pieza/' + origen.id}>${origen.tema || 'otra pieza'}</a></p>`}

@@ -42,14 +42,12 @@ if [ ! -x "$DEST/venv-web/bin/python" ]; then /usr/bin/python3 -m venv "$DEST/ve
 "$DEST/venv-web/bin/pip" install -q --disable-pip-version-check --upgrade playwright || echo "Aviso: no se pudo instalar el navegador del puente; las fotos con IA no estarán en esta Mac."
 [ -n "$PARA" ] && [ ! -f "$DEST/config.json" ] && printf '{"para": "%s"}' "$PARA" > "$DEST/config.json"
 c "3/3 · Entra con tu cuenta del Portal"
+launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true  # si ya había un puente corriendo, se detiene mientras se actualiza
 /usr/bin/python3 "$DEST/puente.py" configurar </dev/tty
-launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
-if [ -x "$DEST/venv-web/bin/python" ]; then
-  c "Último paso · Conecta tu ChatGPT (opcional)"
-  echo "Se abre un Chrome aparte: entra con tu cuenta de ChatGPT y la ventana se cierra sola."
-  read -r -p "Enter para conectarlo ahora, o escribe n y Enter para dejarlo después: " R </dev/tty || R=n
-  case "$R" in [nN]*) ;; *) "$DEST/venv-web/bin/python" -I "$DEST/ia_web.py" sesion chatgpt 2>/dev/null | grep -q '"entro": true' && echo "ChatGPT conectado." || echo "No se terminó de conectar. Puedes hacerlo en Studio › Conexiones › «Conectar ChatGPT»." ;; esac
-fi
+c "Último paso · Conecta tu ChatGPT (opcional, con plan de pago)"
+echo "Usa Codex, la herramienta oficial de OpenAI, con tu plan de ChatGPT. Si no la tienes, se instala sola."
+read -r -p "Enter para conectarlo ahora, o escribe n y Enter para dejarlo después: " R </dev/tty || R=n
+case "$R" in [nN]*) ;; *) /usr/bin/python3 "$DEST/puente.py" chatgpt || echo "Puedes conectarlo después en Studio › Conexiones." ;; esac
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

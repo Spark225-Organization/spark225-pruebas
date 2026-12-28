@@ -35,8 +35,8 @@ const vivo = (l) => l.estado === 'activo' && Date.now() - new Date(l.cuando).get
 export const fotosIA = (db) => {
   const v = latidos(db).filter(vivo);
   const motores = [];
-  if (v.some((l) => l.iaweb?.gemini)) motores.push('gemini');
   if (v.some((l) => l.iaweb?.chatgpt)) motores.push('chatgpt');
+  if (v.some((l) => l.iaweb?.gemini)) motores.push('gemini');
   if (!motores.includes('gemini') && v.some((l) => l.gemini)) motores.push('api');
   return { listo: motores.length > 0 && herramientaActiva(db, 'geminiimg'), motores };
 };
@@ -67,9 +67,10 @@ export function Conexiones({ ctx }) {
   };
   const abrirSesion = (servicio) => {
     if (!mia || !vivo(mia)) return toast('Tu Mac tiene que estar prendida con el puente');
+    if (servicio === 'chatgpt' && parseFloat(mia.version) < 3.2) { setAbierto(true); return toast('Tu Mac necesita actualizarse: copia el comando de arriba y pégalo en Terminal (ya no pide tu contraseña)'); }
     if (!('iaweb' in mia) || mia.iaweb === null) return toast('Tu Mac necesita el puente nuevo: corre otra vez el comando de «Reinstalar»');
     guardarStudio('studio_encargos', { tipo: 'sesion_ia', servicio: servicio || null, para: yo, estado: 'pendiente' }, yo);
-    toast(servicio === 'chatgpt' ? 'En unos segundos se abre ChatGPT en tu Mac: entra con tu cuenta y se cierra solo' : 'En unos segundos se abre Chrome en tu Mac: entra y ciérralo con Cmd + Q');
+    toast(servicio === 'chatgpt' ? 'En un momento se abre tu navegador: entra con tu cuenta de ChatGPT y autoriza' : 'En unos segundos se abre Chrome en tu Mac: entra y ciérralo con Cmd + Q');
   };
   const copiar = async () => {
     try { await navigator.clipboard.writeText(comando(yo)); toast('Comando copiado: pégalo en Terminal'); } catch { toast('Selecciona el comando y cópialo'); }
@@ -114,7 +115,7 @@ export function Conexiones({ ctx }) {
     </section>
 
     <section class="pt-panel cx-panel">
-      <div class="cx-tit"><h2>ChatGPT y Gemini en tu Mac</h2><span class="st-meta">Studio usa tu propia cuenta de ChatGPT o Gemini, en un Chrome aparte del puente, sin pagar API: hacen las fotos y la opción B de cada diseño. Después de iniciar sesión, se maneja solo.</span></div>
+      <div class="cx-tit"><h2>ChatGPT y Gemini en tu Mac</h2><span class="st-meta">Studio usa tu propia cuenta de ChatGPT o Gemini, sin pagar API: hacen las fotos y la opción B de cada diseño. Después de iniciar sesión, se maneja solo.</span></div>
       ${mia
         ? html`<div class="cx-ia">
             ${['chatgpt', 'gemini'].map((s) => {
@@ -122,8 +123,8 @@ export function Conexiones({ ctx }) {
               return html`<div key=${s} class="cx-ia-srv"><b>${NOMBRE_MOTOR[s]}</b>${ok ? html`<span class="cx-estado ok">Conectado</span>`
                 : html`<button class="btn prim" onClick=${() => abrirSesion(s)}>${I('enlace')}Conectar ${NOMBRE_MOTOR[s]}</button>`}</div>`;
             })}
-            <p class="st-meta">Se abre un Chrome aparte en tu Mac: entra con tu cuenta. ChatGPT se cierra solo al entrar; Gemini ciérralo con <b>Cmd + Q</b>. En un minuto dice «Conectado». Con uno basta.</p>
-            ${(mia.iaweb?.gemini || mia.iaweb?.chatgpt) && html`<button class="btn sr-sec" onClick=${() => abrirSesion()}>¿Te pide verificar o entrar otra vez? Abrir la ventana</button>`}
+            <p class="st-meta"><b>ChatGPT</b> (plan de pago): se abre tu navegador, entras y autorizas; usa Codex, la herramienta oficial de OpenAI, y se instala sola si falta. <b>Gemini</b>: se abre un Chrome aparte, entras y lo cierras con <b>Cmd + Q</b>. En un minuto dice «Conectado». Con uno basta; si tienes los dos, ChatGPT va primero.</p>
+            ${mia.iaweb?.gemini && html`<button class="btn sr-sec" onClick=${() => abrirSesion('gemini')}>¿Gemini te pide verificar o entrar otra vez? Abrir la ventana</button>`}
           </div>`
         : html`<p class="st-meta">Primero conecta tu Mac (arriba).</p>`}
     </section>

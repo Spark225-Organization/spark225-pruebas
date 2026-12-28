@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '2.9'
+VERSION = '3.0'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -614,6 +614,102 @@ def bajar_ejemplos(b, m, det, carpeta):
     return nombres
 
 
+# ---------- 3.0 · Diseños más producidos: arte completo con ChatGPT o Gemini (sesión web, sin API) y revisión visual de Claude ----------
+IA_PAUSA = {}  # servicio → hasta cuándo no pedirle más (se acabó su cupo o no regresó imagen)
+
+
+def ia_lista(servicio):
+    return ia_web_instalado() and bool((config().get('ia_web') or {}).get(servicio)) and time.time() > IA_PAUSA.get(servicio, 0)
+
+
+def motor_arte():
+    """Quién hace la propuesta B completa: ChatGPT si esta Mac tiene sesión; si no, Gemini. None = la hace Claude."""
+    if 'arteia' in APAGADAS:
+        return None
+    return next((s for s in ('chatgpt', 'gemini') if ia_lista(s)), None)
+
+
+def pausar_ia(servicio, error):
+    if 'sin imagen' in error or 'tardó demasiado' in error:
+        IA_PAUSA[servicio] = time.time() + 3600
+    if 'No hay sesión' in error:
+        marcar_sesion(servicio, False)
+
+
+def arte_ia(b, e, m, p, arte, servicio, w, h, carpeta, txt_logo):
+    """Propuesta B hecha completa por ChatGPT/Gemini. Claude revisa que el texto esté bien escrito y le pone encima el logo real.
+    Regresa (html, info) o None si no salió bien: entonces se queda la B de Claude."""
+    textos = [str(arte.get(k) or '').strip() for k in ('titular', 'apoyo', 'cta')]
+    if not textos[0]:
+        return None
+    aspecto = ASPECTO.get(p.get('formato'), '4:5')
+    fe = m.get('feeling') or {}
+    pedido = '\n'.join(x for x in [
+        f'Genera UNA imagen: el arte final de un anuncio para redes de «{m.get("nombre")}», formato {aspecto} ({w} × {h} px).',
+        'Concepto visual: ' + str(arte.get('concepto') or p.get('tema') or ''),
+        'Nivel de agencia: una idea visual fuerte, composición con foco claro, luz y profundidad, tipografía integrada a la escena. Nada de plantilla genérica.',
+        'Colores de la marca: ' + ', '.join(c.get('hex', '') for c in (m.get('colores') or [])[:5]) if m.get('colores') else '',
+        'Estilo de la marca: ' + str(fe['visual'])[:700] if fe.get('visual') else '',
+        'El ÚNICO texto de la imagen, en español, letra por letra y con sus acentos:',
+        f'- Título grande: «{textos[0]}»',
+        f'- Apoyo: «{textos[1]}»' if textos[1] else '',
+        f'- Botón o cierre: «{textos[2]}»' if textos[2] else '',
+        'No agregues ningún otro texto, logo, marca de agua, dirección web ni teléfono. Deja lisa y sin elementos la esquina superior izquierda (30 % del ancho, 12 % del alto): ahí irá el logo.',
+        'Sin personas reales reconocibles.',
+        'Es contenido de salud: sin antes y después, sin pacientes identificables, sin medicamentos con marca y sin prometer resultados.' if es_salud(m) else '',
+    ] if x)
+    chat, ajuste = None, ''
+    for intento in (1, 2):
+        paso(b, e, f'{NOMBRE_MOTOR[servicio]} {"hace la propuesta B completa" if intento == 1 else "corrige su propuesta"}…')
+        ruta_ped = os.path.join(carpeta, f'arte-{intento}.json')
+        json.dump({'servicio': servicio, 'chat': chat, 'texto': ajuste or pedido, 'refs': [], 'salida': os.path.join(carpeta, f'arte-{intento}')}, open(ruta_ped, 'w'))
+        r = ia_web(['generar', ruta_ped])
+        if not r.get('ok'):
+            pausar_ia(servicio, r.get('error') or '')
+            raise RuntimeError(f'{NOMBRE_MOTOR[servicio]}: {r.get("error")}')
+        chat, nombre = r.get('chat'), os.path.basename(r['ruta'])
+        paso(b, e, 'Claude revisa el texto y pone el logo…')
+        q = json_de(preguntar_claude(f"""Abre con Read «{nombre}»: es un arte hecho con IA para «{m.get('nombre')}». Revísalo como director de arte.
+Debe decir SOLO esto, sin faltas: título «{textos[0]}»; apoyo «{textos[1]}»; cierre «{textos[2]}» (lo vacío no va).
+Es un problema: letras deformes o mal escritas, texto extra, logos inventados, caras o manos deformes, algo importante cortado{', o algo que COFEPRIS no permita (promesa de resultados, antes y después, pacientes)' if es_salud(m) else ''}.
+Si está bien, compón la pieza final en HTML de exactamente {w} × {h} px (body sin márgenes, overflow hidden, sin JavaScript): la imagen a sangre completa
+(<img src="{nombre}"> con object-fit: cover, sin cortar el texto; si la proporción no coincide, usa contain con un fondo que continúe la imagen) y el logo en la esquina superior izquierda, legible.
+{txt_logo}
+No agregues ningún otro texto. Abre también los logos para elegir el que se lea sobre ese fondo.
+Responde SOLO con JSON: {{"ok": true, "html": "<!DOCTYPE html>…"}} o {{"ok": false, "problema": "qué corregir, en una frase"}}""", 6, carpeta))
+        if q.get('ok') and '<' in (q.get('html') or ''):
+            return q['html'], {'motor': servicio, 'chat': chat, 'prompt': pedido}
+        ajuste = f'Corrige la imagen que acabas de hacer y vuelve a generarla completa, con la misma idea y formato {aspecto}. Problema: {q.get("problema") or "el texto no quedó bien escrito"}. Respeta los textos letra por letra.'
+        log('Arte con IA por corregir:', q.get('problema'))
+    return None
+
+
+def pulir_diseno(e, b, laminas, html_b, w, h, carpeta):
+    """Claude ve sus láminas ya convertidas en imagen y corrige lo débil. Si algo falla, se quedan como estaban."""
+    todas = {f'lamina-{i}': x for i, x in enumerate(laminas, 1)}
+    if html_b:
+        todas['version-b'] = html_b
+    try:
+        paso(b, e, 'Claude revisa su propio diseño y lo mejora…')
+        for k, x in todas.items():
+            png_de_html(x, w, h, carpeta, 'rev-' + k)
+        r = json_de(preguntar_claude(f"""Eres director de arte de una agencia. En esta carpeta están las piezas ya convertidas en imagen ({w} × {h} px) y su HTML:
+{'; '.join(f'«rev-{k}.png» (código en «rev-{k}.html»)' for k in todas)}.
+Abre con Read CADA imagen y júzgala con dureza, como si la fuera a ver el cliente:
+1. Errores: texto cortado, encimado o ilegible; elementos fuera del lienzo; logo deformado o sin contraste; cara tapada; huecos sin sentido.
+2. Que no se vea básica: ¿hay un foco claro y una idea visual, o es un título sobre un fondo? Sube el nivel con composición, escala, un recurso gráfico propio del tema (ilustración o esquema en SVG, dato gigante, recorte de la foto) y mejores contrastes.
+3. En carrusel, que las láminas se vean de la misma familia pero no idénticas.
+Corrige solo las que lo necesiten. No cambies el sentido ni agregues datos, cifras, URLs o teléfonos. Conserva los nombres de los archivos de imagen locales. Sin JavaScript ni imágenes externas.
+Responde SOLO con JSON: {{"piezas": {{"lamina-1": "<!DOCTYPE html>… completo"}}, "nota": "qué mejoraste, en una frase"}}. Si todas están bien: {{"piezas": {{}}, "nota": "sin cambios"}}""", 10, carpeta))
+        for k, x in (r.get('piezas') or {}).items():
+            if k in todas and isinstance(x, str) and '<' in x and len(x) > 200:
+                todas[k] = x
+        log('Revisión de diseño:', str(r.get('nota'))[:200])
+    except Exception as x:
+        log('No se pudo revisar el diseño, se queda la primera versión:', str(x)[:200])
+    return [todas[f'lamina-{i}'] for i in range(1, len(laminas) + 1)], todas.get('version-b')
+
+
 def trabajo_pieza(b, e):
     p = b.doc('studio_piezas', e['pieza'])
     m = b.doc('studio_marcas', e['marca'])
@@ -673,18 +769,46 @@ def trabajo_pieza(b, e):
             ruta_foto = None
     if not ruta_foto and foto and p.get('formato') in VISUALES and 'geminiimg' not in APAGADAS:
         paso(b, e, ('Usando la foto de la galería' if foto.get('recurso') else 'Ajustando la foto' if foto.get('ajuste') else 'Creando la foto con IA') + (' de ' + (persona_de(m, foto.get('persona')) or {}).get('nombre', '') if foto.get('persona') else '') + '…')
-        ruta_foto, persona, info_foto = foto_ia(b, m, foto, p.get('formato'), carpeta, p.get('tema') or '')
+        try:
+            ruta_foto, persona, info_foto = foto_ia(b, m, dict(foto, chat_forzado=None) if foto.get('auto') and not foto.get('ajuste') else foto, p.get('formato'), carpeta, p.get('tema') or '')
+        except Exception as x:
+            if not foto.get('auto'):
+                raise
+            log('No salió la foto automática, la pieza sigue sin foto:', str(x)[:200])
+            pausar_ia(foto.get('motor') or 'gemini', str(x))
+    if ruta_foto and not reusada:
         herr_foto = NOMBRE_MOTOR.get(info_foto['motor'], 'Gemini').replace(' (API)', '')
         nombre_foto = os.path.basename(ruta_foto)
         prompt += (f'\nFOTO: en la misma carpeta está «{nombre_foto}», una fotografía hecha para esta pieza ({ASPECTO.get(p.get("formato"), "4:5")}). '
                    f'Úsala {"en la portada y en el cierre" if carrusel else ""} como imagen principal a sangre completa (<img src="{nombre_foto}"> con object-fit: cover), '
                    'sin deformarla ni taparle la cara a la persona; pon el texto en la zona más limpia, con un degradado o bloque de color de la marca para que se lea.')
         paso(b, e, 'Claude diseña la pieza sobre la foto…')
+    if ruta_foto:
+        prompt += '\nANTES de diseñar abre la foto con la herramienta Read para saber dónde está la persona y dónde cabe el texto.'
+    motor_b = motor_arte() if p.get('formato') in VISUALES and p.get('formato') != 'perfil' and not (foto or {}).get('persona') and not (foto or {}).get('ajuste') else None
+    if motor_b:
+        prompt += ('\nAgrega al JSON la clave "arte": {"titular": "máximo 8 palabras", "apoyo": "máximo 12 palabras o vacío", "cta": "máximo 4 palabras o vacío", '
+                   '"concepto": "la escena o ilustración, con una metáfora visual concreta, su composición y su luz"}. Es el encargo para otra IA que hará una propuesta alterna'
+                   + (' de la portada.' if carrusel else '.'))
     log('Claude diseña', p.get('tema') or p['id'])
-    r = json_de(preguntar_claude(prompt, 12 if ejemplos else 8, carpeta if ejemplos else None))
+    con_archivos = bool(ejemplos or ruta_foto)
+    r = json_de(preguntar_claude(prompt, 12 if con_archivos else 10, carpeta if con_archivos else None))
     laminas = [x for x in r.get('laminas') or [] if isinstance(x, str) and '<' in x][:12]
     if not laminas:
         raise RuntimeError('Claude no regresó láminas')
+    html_b = r.get('version_b') if isinstance(r.get('version_b'), str) and '<' in r.get('version_b') else None
+    info_arte = None
+    if motor_b and isinstance(r.get('arte'), dict):
+        try:
+            hecho = arte_ia(b, e, m, p, r['arte'], motor_b, w, h, carpeta, txt_logo)
+            if hecho:
+                html_arte, info_arte = hecho
+        except Exception as x:
+            log('No salió el arte con IA, la B es de Claude:', str(x)[:250])
+    laminas, html_b = pulir_diseno(e, b, laminas, None if info_arte else html_b, w, h, carpeta)
+    if info_arte:
+        html_b = html_arte
+    herr_b = NOMBRE_MOTOR[info_arte['motor']] if info_arte else 'Claude'
     ids, jpgs = [], []
     base_nombre = (p.get('tema') or 'pieza')[:40]
     for i, html in enumerate(laminas, 1):
@@ -703,7 +827,6 @@ def trabajo_pieza(b, e):
         ids.append(rid)
     # 22 dic · Segunda propuesta del mismo arte (versión B), para que el equipo elija.
     ids_b = []
-    html_b = r.get('version_b') if isinstance(r.get('version_b'), str) and '<' in r.get('version_b') else None
     if html_b:
         try:
             paso(b, e, 'Convirtiendo la versión B en imagen…')
@@ -712,7 +835,8 @@ def trabajo_pieza(b, e):
             ruta = f"{m['id']}/{rid}-claude-b.png"
             datos = open(png, 'rb').read()
             b.subir(ruta, datos, 'image/png')
-            b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'{base_nombre} · versión B', 'tipo': 'imagen', 'herramienta': 'Claude', 'nota': p.get('tema') or '',
+            b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'{base_nombre} · versión B', 'tipo': 'imagen', 'herramienta': herr_b, 'nota': p.get('tema') or '',
+                                          **({'ia': True, 'prompt': info_arte['prompt'], 'chat': info_arte.get('chat')} if info_arte else {}),
                                           'archivo': {'ruta': ruta, 'mime': 'image/png', 'tam': len(datos), 'nombre': 'version-b.png'},
                                           'miniatura': data_url(jpg(png, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
             ids_b = [rid] + (ids[1:len(laminas)] if carrusel else [])
@@ -749,16 +873,18 @@ def trabajo_pieza(b, e):
     n_ant = len(versiones)
     versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'A' if ids_b else ''})
     if ids_b:
-        versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids_b, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'B'})
+        versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids_b, 'cuando': ahora(), 'por': e.get('por'), 'motor': herr_b, 'etiqueta': 'B'})
     p['versiones'] = versiones
     if r.get('copy') and not (p.get('copy') or '').strip():
         p['copy'] = r['copy']
-    nota = (f'Claude hizo dos propuestas (versiones {n_ant + 1} y {n_ant + 2}: A y B)' if ids_b else 'Claude hizo la versión %d' % len(versiones)) + (f' con foto de {herr_foto}' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
+    nota = (f'Dos propuestas (versiones {n_ant + 1} y {n_ant + 2}): A de Claude y B de {herr_b}' if ids_b else 'Claude hizo la versión %d' % len(versiones)) + (f' con foto de {herr_foto}' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
+    if ids_b and info_arte:
+        p['ia'] = True
     if ruta_foto:
         p['ia'] = True  # al publicar, marcar el post como contenido hecho con IA
         p['foto'] = {k: v for k, v in dict(foto, motor=info_foto['motor'], chat=info_foto.get('chat') or foto.get('chat'),
-                                          prompt=info_foto.get('prompt') or (p.get('foto') or {}).get('prompt') or '').items() if k not in ('ajuste', 'nueva', 'recurso')}
+                                          prompt=info_foto.get('prompt') or (p.get('foto') or {}).get('prompt') or '').items() if k not in ('ajuste', 'nueva', 'recurso', 'chat_forzado')}
         p['foto_recurso'] = rid_foto
         for v in versiones[n_ant:]:
             v['foto'] = {'motor': info_foto['motor'], 'ajuste': foto.get('ajuste') or '', 'reusada': reusada, 'recurso': rid_foto}
@@ -982,8 +1108,8 @@ TAREA: propone el contenido de esta marca del {desde} al {hasta}: {total} piezas
 {('EVITAR: ' + e['evitar']) if e.get('evitar') else ''}
 Formatos válidos: post45 (post 4:5), post11 (post 1:1), carrusel, story, horizontal, infografia, texto, reel (video 9:16), video45, video11, video169, blog, meta (anuncio Meta), google (anuncio de búsqueda), landing, banner_li (portada LinkedIn), portada_fb (portada Facebook), banner_yt (banner YouTube), perfil (foto de perfil).
 Responde SOLO con JSON, sin texto antes ni después:
-{{"piezas": [{{"fecha": "AAAA-MM-DD", "hora": "HH:MM", "red": "LinkedIn", "formato": "carrusel", "laminas": 6, "tema": "…", "brief": "ángulo y datos clave", "copy": "texto del post"}}]}}
-("laminas" solo en carrusel, entre 4 y 10.)
+{{"piezas": [{{"fecha": "AAAA-MM-DD", "hora": "HH:MM", "red": "LinkedIn", "formato": "carrusel", "laminas": 6, "tema": "…", "brief": "ángulo y datos clave", "copy": "texto del post", "foto": "escena o null"}}]}}
+("laminas" solo en carrusel, entre 4 y 10. "foto": describe la escena de una fotografía que haga más fuerte la pieza (lugar, acción, luz, encuadre; sin texto y sin personas reconocibles); null solo si es de datos, lista o infografía.)
 """
     log('Claude propone parrilla', m['nombre'], mes)
     r = json_de(preguntar_claude(prompt))
@@ -1005,6 +1131,8 @@ Responde SOLO con JSON, sin texto antes ni después:
             # Médicos y clínicas: sale la foto real del médico (persona con fotos y autorización), si la hay.
             per = next((x for x in (m.get('personas') or []) if (x.get('autorizacion') or {}).get('si') and x.get('fotos')), None)
             foto = {'persona': per['id'], 'escena': ''} if per and es_salud(m) and 'geminiimg' not in APAGADAS and fmt not in ('banner_li', 'portada_fb', 'banner_yt') else None
+            if not foto and isinstance(x.get('foto'), str) and len(x['foto']) > 12 and 'geminiimg' not in APAGADAS and fmt != 'perfil' and (ia_lista('gemini') or ia_lista('chatgpt')):
+                foto = {'persona': None, 'escena': x['foto'][:600], 'auto': True}  # si no sale, la pieza se diseña sin foto
             if foto:
                 p['foto'] = foto
             b.guardar('studio_piezas', p)
@@ -1261,7 +1389,7 @@ def mes_txt(m):
 
 
 APAGADAS = set()  # 2.2 · herramientas que un administrador apagó en Studio › Conexiones (se relee en cada revisión)
-NOMBRE_HERR = {'semrush': 'Semrush', 'metricool': 'Metricool', 'pubmed': 'PubMed', 'editor': 'Editor Spark', 'heygen': 'HeyGen', 'higgsfield': 'Higgsfield', 'geminiimg': 'Gemini (imágenes)'}
+NOMBRE_HERR = {'semrush': 'Semrush', 'metricool': 'Metricool', 'pubmed': 'PubMed', 'editor': 'Editor Spark', 'heygen': 'HeyGen', 'higgsfield': 'Higgsfield', 'geminiimg': 'Gemini (imágenes)', 'arteia': 'Diseños completos con IA'}
 
 
 def exigir(herr):

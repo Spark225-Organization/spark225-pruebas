@@ -18,6 +18,7 @@ export const HERRAMIENTAS = [
   { id: 'metricool', t: 'Metricool', hace: 'Lee métricas para reportes y crea borradores de lo aprobado (no publica solo)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
   { id: 'metaads', t: 'Meta Ads', hace: 'Lee campañas de Meta para reportes (no cambia nada)', conector: 'MCP Meta Ads', grupo: 'Redes' },
   { id: 'geminiimg', t: 'Fotos con IA (Gemini o ChatGPT)', hace: 'Fotos para las piezas, con las caras de las personas de la marca, usando tu sesión de Gemini o ChatGPT', grupo: 'Imagen y video', local: 'gemini' },
+  { id: 'arteia', t: 'Diseños completos con IA', hace: 'La opción B la hace ChatGPT (o Gemini si no hay ChatGPT) con tu sesión; Claude revisa el texto y pone el logo real', grupo: 'Imagen y video', local: 'gemini' },
   { id: 'heygen', t: 'HeyGen', hace: 'Videos con avatar', conector: 'HyperFrames by HeyGen', grupo: 'Imagen y video' },
   { id: 'higgsfield', t: 'Higgsfield', hace: 'Video e imagen con IA generativa', conector: 'Higgsfield', grupo: 'Imagen y video' },
   { id: 'editor', t: 'Editor Spark', hace: 'Corta, subtitula y anima videos grabados en la Mac del puente', grupo: 'Imagen y video', local: true },
@@ -113,7 +114,7 @@ export function Conexiones({ ctx }) {
     </section>
 
     <section class="pt-panel cx-panel">
-      <div class="cx-tit"><h2>Fotos con IA en tu Mac</h2><span class="st-meta">Studio usa tu propia cuenta de Gemini o ChatGPT, en un Chrome aparte del puente, sin pagar API. Cada cliente tiene su conversación.</span></div>
+      <div class="cx-tit"><h2>ChatGPT y Gemini en tu Mac</h2><span class="st-meta">Studio usa tu propia cuenta de ChatGPT o Gemini, en un Chrome aparte del puente, sin pagar API: hacen las fotos y la opción B de cada diseño. Después de iniciar sesión, se maneja solo.</span></div>
       ${mia
         ? html`<div class="cx-ia">
             ${['gemini', 'chatgpt'].map((s) => {

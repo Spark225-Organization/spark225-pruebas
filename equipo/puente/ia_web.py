@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.path.expanduser('~/Library/Application Support/PuenteStudio')
 PERFIL = os.path.join(BASE, 'chrome-ia')
 URLS = {'gemini': 'https://gemini.google.com/app', 'chatgpt': 'https://chatgpt.com/'}
-ESPERA_IMAGEN = 240  # segundos
+ESPERA_IMAGEN = 300  # segundos
 
 
 def abrir(p, visible=False):
@@ -111,14 +111,24 @@ def chatgpt_hay_sesion(pg):
         pg.locator('#prompt-textarea').first.wait_for(timeout=20000)
     except Exception:
         return False
-    return pg.locator('[data-testid="login-button"]').count() == 0
+    pg.wait_for_timeout(2500)  # los botones de entrar aparecen un poco después que el cuadro de texto
+    return pg.locator('[data-testid="login-button"], [data-testid="signup-button"], a[href*="/auth/login"]').count() == 0
+
+
+def chatgpt_verificacion(pg):
+    t = (pg.title() or '').lower()
+    return 'just a moment' in t or 'un momento' in t or pg.locator('iframe[src*="challenges.cloudflare.com"]').count() > 0
 
 
 def chatgpt_generar(pg, ped):
     pg.goto(ped.get('chat') or URLS['chatgpt'], timeout=60000)
+    pg.wait_for_timeout(1500)
+    if chatgpt_verificacion(pg):
+        raise RuntimeError('ChatGPT pidió verificar que eres tú: en Studio › Conexiones, «Abrir sesión en mi Mac», y resuélvelo ahí.')
     if not chatgpt_hay_sesion(pg):
         raise RuntimeError('No hay sesión de ChatGPT en el Chrome del puente: en Studio › Conexiones, «Abrir sesión en mi Mac».')
-    antes = pg.locator('[data-message-author-role="assistant"]').count()
+    TURNOS = '[data-testid^="conversation-turn-"]'
+    antes = pg.locator(TURNOS).count()
     refs = [r for r in ped.get('refs') or [] if os.path.exists(r)]
     if refs:
         pg.locator('input[type=file]').first.set_input_files(refs)
@@ -126,25 +136,37 @@ def chatgpt_generar(pg, ped):
     pg.locator('#prompt-textarea').first.click()
     pg.keyboard.insert_text(ped['texto'])
     pg.wait_for_timeout(600)
-    pg.locator('[data-testid="send-button"]').first.click()
+    enviar = pg.locator('[data-testid="send-button"], button[aria-label*="Enviar"], button[aria-label*="Send"]').first
+    for _ in range(40):  # con fotos adjuntas, el botón se habilita cuando terminan de subir
+        if enviar.count() and enviar.is_enabled():
+            break
+        pg.wait_for_timeout(1000)
+    enviar.click()
     t0 = time.time()
+    previo, quieto = None, 0
     while time.time() - t0 < ESPERA_IMAGEN:
         pg.wait_for_timeout(4000)
-        msgs = pg.locator('[data-message-author-role="assistant"]')
-        if msgs.count() <= antes:
+        turnos = pg.locator(TURNOS)
+        if turnos.count() < antes + 2:  # el mensaje enviado y la respuesta
             continue
-        cont = pg.locator('article').last
-        imgs = cont.locator('img')
-        for i in range(imgs.count()):
-            el = imgs.nth(i)
-            if (el.evaluate('e => e.naturalWidth') or 0) > 300 and not pg.locator('[data-testid="stop-button"]').count():
-                src = el.get_attribute('src')
-                r = pg.context.request.get(src)
-                ruta = ped['salida'] + ('.png' if 'png' in (r.headers.get('content-type') or '') else '.webp' if 'webp' in (r.headers.get('content-type') or '') else '.jpg')
-                open(ruta, 'wb').write(r.body())
-                return ruta, pg.url, cont.inner_text()[:600]
-        if not pg.locator('[data-testid="stop-button"]').count() and time.time() - t0 > 30 and not imgs.count():
-            raise RuntimeError('ChatGPT respondió sin imagen: ' + msgs.last.inner_text()[:300])
+        cont = turnos.last
+        escribiendo = pg.locator('[data-testid="stop-button"]').count() > 0
+        srcs = cont.locator('img').evaluate_all('es => es.filter(e => e.naturalWidth > 300).map(e => e.src)')
+        src = srcs[-1] if srcs else None
+        if src and not escribiendo:
+            if src != previo:  # mientras genera enseña vistas borrosas: se espera a que la imagen ya no cambie
+                previo = src
+                continue
+            r = pg.context.request.get(src)
+            tipo = r.headers.get('content-type') or ''
+            if not r.ok or 'image' not in tipo:
+                raise RuntimeError('ChatGPT hizo la imagen pero no dejó bajarla')
+            ruta = ped['salida'] + ('.png' if 'png' in tipo else '.webp' if 'webp' in tipo else '.jpg')
+            open(ruta, 'wb').write(r.body())
+            return ruta, pg.url, cont.inner_text()[:600]
+        quieto = 0 if escribiendo or src else quieto + 1
+        if quieto >= 12:  # ~48 s sin escribir y sin imagen
+            raise RuntimeError('ChatGPT respondió sin imagen: ' + cont.inner_text()[:300])
     raise RuntimeError('ChatGPT tardó demasiado en generar la imagen')
 
 

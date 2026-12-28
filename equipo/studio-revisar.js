@@ -72,7 +72,7 @@ export function Revisar({ ctx, marcaId }) {
         <div class="rv-imgs">
           ${par ? par.map((x) => { const r = recsDe(x)[0]; const on = elegida === x.id; return html`<figure key=${x.id} class=${'rv-op' + (on ? ' on' : '')}>
               <button type="button" class="rv-img" onClick=${() => r && verGrande(r)} aria-label=${'Ver opción ' + x.etiqueta}>${r && html`<${ImgGrande} r=${r} />`}${recsDe(x).length > 1 && html`<em>${recsDe(x).length} láminas</em>`}</button>
-              <button type="button" class=${'rv-elegir' + (on ? ' on' : '')} onClick=${() => guardarStudio('studio_piezas', { ...p, elegida: x.id }, yo)}>${on ? html`${I('check')}Opción ${x.etiqueta}` : 'Elegir ' + x.etiqueta}</button></figure>`; })
+              <button type="button" class=${'rv-elegir' + (on ? ' on' : '')} onClick=${() => guardarStudio('studio_piezas', { ...p, elegida: x.id }, yo)}>${on ? html`${I('check')}Opción ${x.etiqueta}` : 'Elegir ' + x.etiqueta}${x.motor ? ' · ' + x.motor : ''}</button></figure>`; })
           : rs.length ? html`<figure class="rv-op on uno"><button type="button" class="rv-img" onClick=${() => verGrande(rs[0])}><${ImgGrande} r=${rs[0]} />${rs.length > 1 && html`<em>${rs.length} láminas</em>`}</button></figure>`
           : html`<div class="rv-sin">${I('nota')}<span>Solo texto</span></div>`}
         </div>

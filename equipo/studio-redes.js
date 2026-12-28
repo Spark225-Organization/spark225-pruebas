@@ -430,9 +430,9 @@ export function PiezaVista({ id, ctx }) {
         ${subiendo > 0 && html`<p class="st-subiendo"><i></i>Subiendo ${subiendo}…</p>`}
         ${pareja ? html`<div class="pz-ab">${pareja.map((x) => { const r0 = recursoDe(db, x.recursos[0]); const n = versiones.indexOf(x) + 1; const es = p.elegida === x.id; return html`<figure key=${x.id} class=${'pz-ab-op' + (es ? ' elegida' : '')}>
             <button class="pz-ab-img" onClick=${() => r0 && abrirVisor(r0)} aria-label=${'Ver opción ' + x.etiqueta}>${r0 && html`<${ImgGrande} r=${r0} alt=${'Opción ' + x.etiqueta} />`}</button>
-            <figcaption><b>Opción ${x.etiqueta}</b><small>Versión ${n}${x.recursos.length > 1 ? ' · ' + x.recursos.length + ' láminas' : ''}</small>
+            <figcaption><b>Opción ${x.etiqueta}${x.motor ? ' · ' + x.motor : ''}</b><small>Versión ${n}${x.recursos.length > 1 ? ' · ' + x.recursos.length + ' láminas' : ''}</small>
               <button class=${'btn' + (es ? ' prim' : '')} onClick=${() => elegir(x)}>${es ? html`${I('check')}Elegida` : 'Elegir esta'}</button></figcaption></figure>`; })}</div>
-          <p class="st-meta">${pareja[0].motor || ''} · ${nombreDe(db, pareja[0].por)} · ${new Date(pareja[0].cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} · Clic en una imagen para verla grande; ← → para pasar entre todas.</p>`
+          <p class="st-meta">${nombreDe(db, pareja[0].por)} · ${new Date(pareja[0].cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })} · Clic en una imagen para verla grande; ← → para pasar entre todas.</p>`
           : recs.length ? html`<div class=${'sr-laminas' + (recs.length === 1 ? ' una' : '')}>${recs.map((r, i) => html`<button key=${r.id} class="sr-lamina" onClick=${() => abrirVisor(r)} aria-label=${'Ver ' + r.nombre}>
             ${r.miniatura ? (recs.length === 1 ? html`<${ImgGrande} r=${r} />` : html`<img src=${r.miniatura} alt="" />`) : I((r.archivo?.mime || '').includes('pdf') ? 'documento' : 'archivo')}${recs.length > 1 && html`<em>${i + 1}</em>`}</button>`)}</div>
           <p class="st-meta">${v.motor || ''} · ${nombreDe(db, v.por)} · ${new Date(v.cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</p>`

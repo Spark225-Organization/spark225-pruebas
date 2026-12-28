@@ -176,7 +176,7 @@ export function Crear({ marcaId: fija, semilla, ctx }) {
     : d.tipo === 'anuncio' ? `Escribe ${d.variantes} variantes del anuncio.`
     : d.tipo === 'reel' ? { animacion: 'Anima el video con la marca y te lo deja para revisar.', heygen: 'Escribe el guion para el avatar de HeyGen.', generativa: 'Escribe los prompts de escena para el generador de video.', grabado: d.video_drive.trim() ? 'Edita tu video: cortes, subtítulos, reencuadre y logo.' : 'Crea la pieza; pega el enlace del video en Drive para que lo edite.' }[d.tipoVideo]
     : d.tipo === 'texto' ? 'Escribe el copy con el tono de la marca.'
-    : `${necesitaIA ? (NOMBRE_MOTOR[fIA.motores[0]] || 'Gemini') + ' hace la foto y ' : ''}Claude diseña 2 opciones (A y B) ${d.tipo === 'carrusel' ? `del carrusel de ${d.laminas} láminas` : 'de la imagen'} y escribe el copy.`;
+    : `${necesitaIA ? (NOMBRE_MOTOR[fIA.motores[0]] || 'Gemini') + ' hace la foto y ' : ''}Claude diseña ${d.tipo === 'carrusel' ? `el carrusel de ${d.laminas} láminas` : 'la imagen'}, salen 2 opciones (A y B${fIA.motores.includes('chatgpt') ? '; la B con ChatGPT' : ''}) y escribe el copy.`;
 
   // 22 dic · una pregunta por pantalla. El cliente se elige arriba (barra); solo se pregunta si no hay ninguno elegido.
   const PASOS = [sinCliente && 'cliente', 'tipo', 'tema', 'como', 'cuando'].filter(Boolean);

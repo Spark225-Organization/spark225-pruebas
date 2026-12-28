@@ -1,8 +1,8 @@
 // Spark Studio · menú y selector de espacio (16 dic): archivo chico que el Portal carga siempre.
 // El resto de Studio (studio.js y sus bloques) se descarga solo al entrar a Studio.
 import { html } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612111700';
-import { mismaPersona, esAdmin } from './store.js?v=202612111700';
+import { I } from './ui.js?v=202612281140';
+import { mismaPersona, esAdmin } from './store.js?v=202612281140';
 
 export function puedeAprobar(m, yo) { return m?.aprueba ? mismaPersona(m.aprueba, yo) : esAdmin(yo); }
 export function porAprobarDe(db, yo) {

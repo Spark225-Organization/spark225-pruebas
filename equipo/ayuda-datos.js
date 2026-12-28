@@ -2,7 +2,7 @@
 // y un recorrido guiado. Escrito como lo explicaría alguien del equipo. Para agregar un tema, copia uno y cambia sus campos:
 // claves = palabras con las que la gente lo pregunta; frases = preguntas de ejemplo; r = la respuesta; pasos = cómo se hace;
 // ojo = la advertencia; ir = a dónde te lleva; demo = animación (ESCENAS); recorrido = guía en pantalla (RECORRIDOS); ver = temas relacionados.
-import { reglas, txtSaludProyecto } from './store.js?v=202612111700';
+import { reglas, txtSaludProyecto } from './store.js?v=202612281140';
 
 export const CATEGORIAS = ['Empezar', 'Tareas', 'Inicio y vistas', 'Pipeline y minutas', 'Clients y proyectos', 'Bases Master y Notion', 'Tablero y Focus Map', 'Reportes', 'Chat, avisos y búsqueda', 'Perfil y app', 'RH', 'Reglas'];
 
@@ -72,7 +72,7 @@ export const TEMAS = [
     ver: ['crear-tarea', 'mover-tarea'] },
   { id: 'abrir-tarea', cat: 'Tareas', titulo: 'Abrir y editar una tarea', claves: 'abrir editar tarea cambiar datos cajon detalle modificar',
     frases: ['¿Cómo edito una tarea?', '¿Cómo le cambio el nombre a una tarea?'],
-    r: 'Tócala (o Enter si está enfocada) y se abre su cajón. Ahí cambias título, estatus, cliente, fecha, prioridad, hora, quién y colaboradores, y pasos. En «Más» están proyecto, esfuerzo, repetir, dependencia, enlaces, entrega real, notas e historial.',
+    r: 'Tócala (o Enter si está enfocada) y se abre su cajón. Ahí cambias título, estatus, cliente, fecha, prioridad, hora, quién y colaboradores, y pasos. Los archivos están en «Archivos y enlaces», debajo del estatus. Más abajo están proyecto, esfuerzo, repetir, la descripción y, hasta el final, el historial.',
     pasos: ['Toca la tarea.', 'Cambia lo que necesites.', 'Toca «Guardar» (o ⌘/Ctrl+Enter).'],
     ojo: 'Si cierras con cambios sin guardar te pregunta «Seguir» o «Descartar».', demo: 'cambiar-proyecto', ver: ['cambiar-proyecto', 'pasos-checklist', 'notas-menciones'] },
   { id: 'mover-tarea', cat: 'Tareas', titulo: 'Cambiar la fecha de una tarea', claves: 'mover fecha cambiar dia reprogramar arrastrar posponer otro dia',
@@ -98,28 +98,28 @@ export const TEMAS = [
     ir: { ruta: '#/tablero/orden', texto: 'Ver Orden y limpieza' }, ver: ['orden-limpieza', 'mover-tarea'] },
   { id: 'cambiar-proyecto', cat: 'Tareas', titulo: 'Mover una tarea a otro proyecto', claves: 'proyecto cambiar tarea mover asignar ligar relacionar',
     frases: ['¿Cómo cambio una tarea de proyecto?', '¿Cómo ligo una tarea a un proyecto?'],
-    r: 'Abre la tarea, toca «Más» y en «Proyecto» elige el nuevo. Luego «Guardar».', demo: 'cambiar-proyecto', ver: ['abrir-tarea', 'orden-limpieza'] },
+    r: 'Abre la tarea y en «Proyecto» elige el nuevo. Luego «Guardar».', demo: 'cambiar-proyecto', ver: ['abrir-tarea', 'orden-limpieza'] },
   { id: 'pasos-checklist', cat: 'Tareas', titulo: 'Pasos (checklist) de una tarea', claves: 'pasos checklist subtarea lista dentro',
     frases: ['¿Cómo agrego pasos a una tarea?', '¿Hay checklist?'],
     r: 'En el cajón de la tarea, escribe en «+ Paso» y Enter. Marca cada paso cuando lo termines.', ver: ['abrir-tarea'] },
   { id: 'repetir', cat: 'Tareas', titulo: 'Tareas que se repiten', claves: 'repetir recurrente cada semana diario mensual repite',
     frases: ['¿Cómo hago una tarea recurrente?', '¿Cómo repito una tarea cada semana?'],
-    r: 'Abre la tarea › «Más» › «Se repite»: «Cada día hábil», «Cada semana», «Cada mes» o «Cada N días». Al terminarla se crea la siguiente sola.', ver: ['abrir-tarea', 'estatus'] },
+    r: 'Abre la tarea › «Se repite»: «Cada día hábil», «Cada semana», «Cada mes» o «Cada N días». Al terminarla se crea la siguiente sola.', ver: ['abrir-tarea', 'estatus'] },
   { id: 'dependencia', cat: 'Tareas', titulo: 'Una tarea que espera a otra', claves: 'depende dependencia espera bloquea antes',
     frases: ['¿Cómo hago que una tarea espere a otra?'],
-    r: 'Abre la tarea › «Más» › «Espera a» y elige la tarea de la que depende. Mientras esa no se termine, esta se muestra «En pausa» y no puede avanzar.', ver: ['estatus'] },
+    r: 'Abre la tarea › «Lo que necesita» y elige la tarea de la que depende. Mientras esa no se termine, esta se muestra «En pausa» y no puede avanzar.', ver: ['estatus'] },
   { id: 'colaboradores', cat: 'Tareas', titulo: 'Agregar colaboradores', claves: 'colaborador colaboran compartir ayudar varias personas equipo',
     frases: ['¿Cómo agrego a otra persona a una tarea?'],
     r: 'En el cajón de la tarea, en «Colaboran», toca a las personas. Les llega un aviso y la tarea les aparece también.', ver: ['crear-tarea', 'notas-menciones'] },
   { id: 'notas-menciones', cat: 'Tareas', titulo: 'Notas y menciones con @', claves: 'nota comentario mencionar arroba avisar escribir',
     frases: ['¿Cómo le aviso a alguien en una tarea?', '¿Hay comentarios?'],
-    r: 'En «Más» › «Notas» escribe @nombre y a esa persona le llega un aviso. No hay hilo de comentarios ni adjuntos: para archivos, pega el enlace de Drive en «Enlaces».', ver: ['enlaces', 'colaboradores'] },
+    r: 'En la descripción de la tarea («De qué trata») escribe @nombre y a esa persona le llega un aviso. Para archivos, pega el enlace de Drive en «Archivos y enlaces».', ver: ['enlaces', 'colaboradores'] },
   { id: 'enlaces', cat: 'Tareas', titulo: 'Adjuntar un archivo o enlace', claves: 'adjuntar archivo enlace drive link documento subir',
     frases: ['¿Cómo adjunto un archivo?', '¿Cómo pego un link de Drive?'],
-    r: 'Abre la tarea › «Más» › «Enlaces» y pega el enlace de Drive (debe empezar con https). El Portal no guarda archivos, solo los enlaces.', ver: ['notas-menciones'] },
+    r: 'Abre la tarea › «Archivos y enlaces», debajo del estatus. Pega el enlace de Drive (debe empezar con https), ponle nombre si quieres y toca «Agregar» y «Guardar». El Portal no guarda archivos, solo los enlaces.', ver: ['notas-menciones'] },
   { id: 'entrega-real', cat: 'Tareas', titulo: 'Fecha de entrega real', claves: 'entrega real fecha real cuando se entrego',
     frases: ['¿Dónde pongo cuándo se entregó?'],
-    r: 'Cuando la tarea está «Terminada», abre «Más» › «Entrega real» y pon la fecha en que de verdad se entregó. Manda sobre la fecha de cierre para medir la entrega a tiempo y se sincroniza con «Fecha Entrega REAL» de Notion.', ver: ['regla-entrega', 'estatus'] },
+    r: 'Cuando la tarea está «Terminada», abre la tarea › «Fecha de cierre» y pon la fecha en que de verdad se entregó. Manda sobre la fecha de cierre para medir la entrega a tiempo y se sincroniza con «Fecha Entrega REAL» de Notion.', ver: ['regla-entrega', 'estatus'] },
   { id: 'foco', cat: 'Tareas', titulo: 'Foco de hoy', claves: 'foco prioridad hoy importante estrella tres',
     frases: ['¿Qué es el foco?', '¿Cómo marco algo como foco?'],
     r: 'Son hasta 3 tareas que pones como lo más importante de tu día. Márcalas con el botón Foco del cajón, la tecla F o el menú de clic derecho. Aparecen en el widget «Foco de hoy».', ver: ['widgets'] },
@@ -156,7 +156,7 @@ export const TEMAS = [
     ir: { ruta: '#/rh/personas', texto: 'Abrir Personas' }, ver: ['carga-equipo'] },
   { id: 'carga-equipo', cat: 'Inicio y vistas', titulo: 'Carga de trabajo del equipo', claves: 'carga horas semana esfuerzo capacidad saturado',
     frases: ['¿Quién está más cargado?', '¿Cómo se calcula la carga?'],
-    r: 'El widget «Carga del equipo» suma horas por persona contra 30 h a la semana. Cada tarea vale según su esfuerzo: S = 1 h, M = 3 h, L = 6 h (se cambia en «Más» › «Esfuerzo»).', ver: ['widgets', 'dia-otra-persona'] },
+    r: 'El widget «Carga del equipo» suma horas por persona contra 30 h a la semana. Cada tarea vale según su esfuerzo: S = 1 h, M = 3 h, L = 6 h (se cambia en la tarea › «Esfuerzo»).', ver: ['widgets', 'dia-otra-persona'] },
 
   // ---------- Pipeline y minutas ----------
   { id: 'pipeline', cat: 'Pipeline y minutas', titulo: 'Usar el Pipeline', claves: 'pipeline columnas tablero kanban estatus filtrar persona',
@@ -291,7 +291,7 @@ export const TEMAS = [
     r: 'Toca la lupa o ⌘K (Ctrl+K). Encuentra tareas, clientes, personas y acciones (nueva tarea, bases, Focus Map, papelera, claro/oscuro). ↑/↓ y Enter.', demo: 'buscar', ver: ['atajos'] },
   { id: 'historial', cat: 'Chat, avisos y búsqueda', titulo: 'Historial de movimientos', claves: 'historial quien cambio movimientos registro',
     frases: ['¿Quién movió esta tarea?', '¿Dónde veo los cambios?'],
-    r: 'El historial general está en el icono de reloj (últimos 200 movimientos, filtrable por persona). El de cada tarea está en su cajón › «Más» › «Historial».', ir: { ruta: '#/historial', texto: 'Abrir el Historial' }, ver: ['eliminar-tarea'] },
+    r: 'El historial general está en el icono de reloj (últimos 200 movimientos, filtrable por persona). El de cada tarea está hasta abajo de su cajón, en «Historial».', ir: { ruta: '#/historial', texto: 'Abrir el Historial' }, ver: ['eliminar-tarea'] },
 
   // ---------- Perfil y app ----------
   { id: 'personalizar', cat: 'Perfil y app', titulo: 'Personalizar mi perfil', claves: 'perfil foto color tema oscuro claro letra menu lado acento personalizar',
@@ -538,13 +538,11 @@ export const ESCENAS = {
   'cambiar-proyecto': { alto: 180, elementos: [
     { id: 'cajon', x: 36, y: 3, w: 60, h: 94, tipo: 'menu', t: '' },
     { id: 'tit', x: 40, y: 9, w: 52, h: 11, tipo: 'texto', t: 'Diseño post diciembre' },
-    { id: 'mas', x: 40, y: 40, w: 20, h: 13, tipo: 'boton2', t: 'Más' },
-    { id: 'proy', x: 40, y: 58, w: 52, h: 13, tipo: 'campo', t: 'Proyecto: General', oculto: true },
+    { id: 'proy', x: 40, y: 58, w: 52, h: 13, tipo: 'campo', t: 'Proyecto: General' },
     { id: 'guardar', x: 64, y: 80, w: 28, h: 12, tipo: 'boton', t: 'Guardar' },
     { id: 'lista', x: 3, y: 30, w: 30, h: 16, tipo: 'tarjeta', t: 'Diseño post dic' },
   ], pasos: [
     { a: 'lista', accion: 'clic', marcar: 'tit', cap: 'Toca la tarea para abrir su cajón.' },
-    { a: 'mas', accion: 'clic', mostrar: ['proy'], cap: 'Toca «Más».' },
     { a: 'proy', accion: 'clic', escribir: { id: 'proy', texto: 'Proyecto: Campaña digital' }, cap: 'En «Proyecto» elige el nuevo.' },
     { a: 'guardar', accion: 'clic', cap: 'Toca «Guardar».' },
   ] },

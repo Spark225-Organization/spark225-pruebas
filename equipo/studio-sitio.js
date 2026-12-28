@@ -4,8 +4,8 @@
 // - Blog: con WordPress, el puente sube el artículo aprobado como BORRADOR (la clave vive en el Llavero de una Mac, nunca aquí).
 // - Metricool (id de la marca, opcional) y enlaces de Looker Studio, que salen en el resumen y en el reporte del mes.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612111700';
-import { guardarMarca } from './store.js?v=202612111700';
+import { I } from './ui.js?v=202612281140';
+import { guardarMarca } from './store.js?v=202612281140';
 
 export const PLATAFORMAS = [
   { id: 'wordpress', t: 'WordPress' }, { id: 'wix', t: 'Wix' }, { id: 'github', t: 'GitHub Pages' },

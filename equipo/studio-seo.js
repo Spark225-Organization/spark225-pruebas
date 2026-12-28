@@ -2,9 +2,9 @@
 // anuncio de búsqueda de Google y landing page. Claude trabaja en el puente de la Mac (con el conector de Semrush);
 // «Pedir artes» crea piezas ligadas en Redes o Video. Nada se publica solo: se copia o se descarga.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612111700';
-import { guardarStudio } from './store.js?v=202612111700';
-import { kitMarca } from './studio.js?v=202612111700';
+import { I } from './ui.js?v=202612281140';
+import { guardarStudio } from './store.js?v=202612281140';
+import { kitMarca } from './studio.js?v=202612281140';
 
 export const FORMATOS_SEO = [
   { id: 'blog', t: 'Artículo de blog', seo: true, w: 0, h: 0 },

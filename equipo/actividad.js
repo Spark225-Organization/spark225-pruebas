@@ -1,15 +1,28 @@
-// Panel de una actividad: lo esencial arriba, el resto en «Más».
+// Panel de una actividad: todo a la vista: archivos arriba, historial hasta abajo (Adán, 28 dic).
 import { html, useState, useEffect, useRef, useMemo } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612111700';
-import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612111700';
-import { AvisoDuplicada } from './asistente.js?v=202612111700';
-import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612111700';
-import { colaborador } from './nube.js?v=202612111700';
-import { LoQueNecesita } from './necesita.js?v=202612111700';
-import { Raci, AvisoAprobacion } from './raci.js?v=202612111700';
+import { ESTATUS, REPETICION, MOTIVOS_FECHA, ESFUERZO_HORAS, PRIORIDADES, hoyISO, sumarDias } from './datos.js?v=202612281140';
+import { nuevaVacia, crear, actualizar, validar, archivar, restaurar, vigentes, dependenciaAbierta, personasUnicas, reprogramar, vecesReprogramada, managerDe, opcionesPlan, fasesProyecto, medicos, rangoDeFase, fueraDeFase, textoRangoFase, requiereAprobacion, posiblesDuplicadas } from './store.js?v=202612281140';
+import { AvisoDuplicada } from './asistente.js?v=202612281140';
+import { I, Anillo, Avatar, haceCuanto, duracion, fechaCorta, Migas } from './ui.js?v=202612281140';
+import { colaborador } from './nube.js?v=202612281140';
+import { LoQueNecesita } from './necesita.js?v=202612281140';
+import { Raci, AvisoAprobacion } from './raci.js?v=202612281140';
 
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
+
+// Nombre y tipo legibles de un enlace, para saber qué es antes de abrirlo.
+function tipoDeEnlace(u) {
+  if (/docs\.google\.com\/document/i.test(u)) return 'Google Docs';
+  if (/docs\.google\.com\/spreadsheets/i.test(u)) return 'Google Sheets';
+  if (/docs\.google\.com\/presentation/i.test(u)) return 'Google Slides';
+  if (/drive\.google\.com\/drive\/.*folders/i.test(u)) return 'Carpeta de Google Drive';
+  if (/drive\.google\.com/i.test(u)) return 'Google Drive';
+  return u.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0];
+}
+function nombreDeEnlace(u) { return /google\.com/i.test(u) ? `Archivo de ${tipoDeEnlace(u)}`.replace('Archivo de Carpeta', 'Carpeta') : u.replace(/^https?:\/\/(www\.)?/i, '').slice(0, 40); }
+// Los enlaces escritos en la descripción se pueden tocar.
+function conEnlaces(t) { return String(t).split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:)])/g).map((x, i) => (i % 2 ? html`<a href=${x} target="_blank" rel="noopener">${x}</a>` : x)); }
 
 export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abrir }) {
   const original = useMemo(() => {
@@ -18,10 +31,11 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
   }, []);
   const [b, setB] = useState(() => copia(original));
   const [errores, setErrores] = useState({});
-  const [mas, setMas] = useState(false);
+  const [verHist, setVerHist] = useState(false);
   const [descartar, setDescartar] = useState(false);
   const [nuevoCheck, setNuevoCheck] = useState('');
   const [nuevoEnlace, setNuevoEnlace] = useState('');
+  const [nombreEnlace, setNombreEnlace] = useState('');
   const titulo = useRef();
   const esNueva = !original.id;
   // Tarea nueva con título parecido a otra abierta del mismo cliente: se avisa y se pide confirmar.
@@ -81,11 +95,28 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
               ${errores.responsable && html`<p class="ac-error">${errores.responsable}</p>`}
             </div></div>`; })();
 
+  // Archivos y enlaces (28 dic): sección propia y visible. El de Notion no se repite: ya sale junto a su contenido.
+  const enlaceNuevo = () => { const u = nuevoEnlace.trim(); return /^https?:\/\//i.test(u) ? { id: uid(), titulo: nombreEnlace.trim() || nombreDeEnlace(u), url: u } : null; };
+  const agregarEnlace = () => { const n = enlaceNuevo(); if (!n) return toast('El enlace debe empezar con https://'); set('enlaces', [...b.enlaces, n]); setNuevoEnlace(''); setNombreEnlace(''); };
+  const adjuntos = b.enlaces.filter((l) => !(l.id === 'notion' && original.notion));
+  const alEnter = (e) => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); agregarEnlace(); } };
+  const archivos = html`<section class="adj" aria-label="Archivos y enlaces">
+    <div class="adj-cab">${I('adjuntar')}<b>Archivos y enlaces</b>${adjuntos.length > 0 && html`<span class="adj-n">${adjuntos.length}</span>`}</div>
+    ${adjuntos.length > 0 && html`<ul class="adj-lista">${adjuntos.map((l) => html`<li key=${l.id}>
+      <a href=${l.url} target="_blank" rel="noopener">${I('archivo')}<span><b>${l.titulo}</b><small>${tipoDeEnlace(l.url)}</small></span><em>Abrir ${I('externo')}</em></a>
+      <button class="quitar" title="Quitar" aria-label=${`Quitar ${l.titulo}`} onClick=${() => set('enlaces', b.enlaces.filter((x) => x.id !== l.id))}>${I('x')}</button></li>`)}</ul>`}
+    <input class="control" placeholder="Pega aquí el enlace del archivo (Drive u otro)" value=${nuevoEnlace} onInput=${(e) => setNuevoEnlace(e.target.value)} onKeyDown=${alEnter} aria-label="Enlace del archivo" />
+    ${nuevoEnlace.trim() && html`<div class="adj-nuevo"><input class="control" placeholder="Nombre (opcional)" value=${nombreEnlace} onInput=${(e) => setNombreEnlace(e.target.value)} onKeyDown=${alEnter} aria-label="Nombre del archivo" />
+      <button class="btn chico prim" onClick=${agregarEnlace}>Agregar</button></div>`}
+  </section>`;
+
   function guardar() {
     // Una tarea sin tamaño (las de alta rápida antes del 3 dic) se guarda como chica en vez de bloquearse.
     if (!b.esfuerzo) b.esfuerzo = 'S';
     // Un paso escrito sin dar Enter también se guarda.
     if (nuevoCheck.trim()) { b.checklist = [...b.checklist, { id: uid(), texto: nuevoCheck.trim(), hecho: false }]; setNuevoCheck(''); }
+    // Un enlace pegado sin tocar «Agregar» también se guarda.
+    if (nuevoEnlace.trim()) { const n = enlaceNuevo(); if (!n) return toast('El enlace debe empezar con https://'); b.enlaces = [...b.enlaces, n]; setNuevoEnlace(''); setNombreEnlace(''); }
     const e = validar(b, esNueva ? null : original);
     if (!esNueva && !b.responsable) delete e.responsable; // una tarea «Por asignar» se puede editar sin asignarla todavía
     if (depAbierta && (b.estatus === 'en_curso' || b.estatus === 'hecho') && b.estatus !== original.estatus) e.estatus = `Espera a «${depAbierta.titulo}»`;
@@ -94,7 +125,7 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
     const personal = db.clientes.find((c) => c.id === b.cliente)?.privado || b.cliente === 'personal';
     if (esNueva && !personal && (!b.proyecto || String(b.proyecto).startsWith('g-'))) { e.proyecto = 'Elige el proyecto (o márcala como Personal).'; }
     setErrores(e);
-    if (Object.values(e).some(Boolean)) { if (e.proyecto || e.esfuerzo || e.repeticion) setMas(true); toast('No se guardó: ' + Object.values(e).find(Boolean)); return; }
+    if (Object.values(e).some(Boolean)) { toast('No se guardó: ' + Object.values(e).find(Boolean)); return; }
     if (esNueva && dups.length && !dupOk) { setDupOk(true); toast('Ya existe una tarea parecida. Revísala o toca «Agregar de todos modos».'); return; }
     if (esNueva) {
       const a = crear(b, yo);
@@ -160,6 +191,8 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
         ${(errores.estatus || depAbierta) && html`<div class="aviso-dep">${I('cadena')}<span>${errores.estatus || depAbierta.titulo}</span></div>`}
         ${b.estatus === 'bloqueado' && html`<label class="campo motivo-espera"><span>¿Por qué queda en espera?</span><input class="control" value=${b.motivo || ''} placeholder="Ej. esperando CRC, esperando datos" onInput=${(e) => set('motivo', e.target.value)} /></label>`}
         ${!esNueva && original.fecha && vecesReprogramada(original) >= 1 && managerDe(original.responsable) && html`<p class="aviso-repro">${I('alerta')}Ya se reprogramó ${vecesReprogramada(original)} ${vecesReprogramada(original) === 1 ? 'vez' : 'veces'}: si cambias la fecha, queda pendiente hasta que la apruebe el manager.</p>`}
+
+        ${!esNueva && archivos}
 
         <div class="fila-ico arriba" title="Fecha compromiso de entrega">
           ${I('semana')}
@@ -237,13 +270,11 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
           </div>
         </div>
 
-        <button class="mas-btn" aria-expanded=${mas} onClick=${() => setMas(!mas)}>${I('ajustes')}<span>Más</span>${I('flecha', mas ? 'rot-arriba' : 'rot-abajo')}</button>
-
-        ${mas && html`<div class="mas-cuerpo">
+        <div class="mas-cuerpo">
           <label class="campo"><span>Proyecto</span>
             <select class=${'control' + (errores.proyecto ? ' error' : '')} value=${b.proyecto || ''} onChange=${(e) => set('proyecto', e.target.value || null)}>
               ${proyectos.map((p) => html`<option key=${p.id} value=${p.id}>${p.nombre}</option>`)}
-            </select></label>
+            </select>${errores.proyecto && html`<small class="ac-error">${errores.proyecto}</small>`}</label>
           <div class="campo"><span>Esfuerzo</span>
             <div class="segmentado" role="radiogroup">${['S', 'M', 'L'].map((t) => html`<button key=${t} role="radio" aria-pressed=${b.esfuerzo === t} aria-checked=${b.esfuerzo === t} onClick=${() => set('esfuerzo', t)} title=${`≈ ${ESFUERZO_HORAS[t]} h`}>${t}</button>`)}</div></div>
           <label class="campo"><span>Se repite</span>
@@ -251,18 +282,18 @@ export function CajonActividad({ cajon, yo, db, toast, cerrar, pedirMotivo, abri
               <select class="control" value=${b.repeticion.tipo} onChange=${(e) => set('repeticion', { ...b.repeticion, tipo: e.target.value })}>${REPETICION.map((r) => html`<option key=${r.id} value=${r.id}>${r.nombre}</option>`)}</select>
               ${b.repeticion.tipo === 'cada_n' && html`<input type="number" min="1" class="control" value=${b.repeticion.cada} onInput=${(e) => set('repeticion', { ...b.repeticion, cada: +e.target.value })} aria-label="Días" />`}
             </div></label>
-          <div class="campo"><span>Enlaces</span>
-            <div><ul class="enlaces">${b.enlaces.map((l) => html`<li key=${l.id}>${I('enlace')}<a href=${l.url} target="_blank" rel="noopener">${l.titulo}</a><button class="quitar" style="opacity:1" onClick=${() => set('enlaces', b.enlaces.filter((x) => x.id !== l.id))} aria-label="Quitar">${I('x')}</button></li>`)}</ul>
-            <input class="control sutil" placeholder="+ Pega un enlace de Drive" value=${nuevoEnlace} onInput=${(e) => setNuevoEnlace(e.target.value)}
-              onKeyDown=${(e) => { if (e.key !== 'Enter') return; e.preventDefault(); const u = nuevoEnlace.trim(); if (!/^https?:\/\//i.test(u)) return toast('Pega un enlace https://'); set('enlaces', [...b.enlaces, { id: uid(), titulo: u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), url: u }]); setNuevoEnlace(''); }} /></div></div>
           ${esNueva && html`<label class="campo"><span>Descripción</span><textarea class="control" rows="3" placeholder="De qué trata la tarea. Escribe @nombre para avisarle" value=${b.notas} onInput=${(e) => set('notas', e.target.value)}></textarea></label>`}
-          ${!esNueva && html`<div class="campo"><span>Historial</span><ul class="historial">${[...(original.historial || [])].reverse().map((h, i) => {
-            const p = db.personas.find((x) => x.id === h.quien);
-            return html`<li key=${i}><b>${p?.corto || '—'}</b> ${h.que}${h.motivo && html`<span class="motivo">${h.motivo}</span>`}<span class="cuando">${haceCuanto(h.cuando)}</span></li>`;
-          })}</ul></div>`}
-        </div>`}
+        </div>
+        ${esNueva && archivos}
 
         ${!esNueva && html`<div class="cajon-final"><${DetalleTarea} a=${original} b=${b} set=${set} db=${db} /></div>`}
+
+        ${!esNueva && (() => { const h = [...(original.historial || [])].reverse(); const corto = 5; return html`<section class="hist-final" aria-label="Historial">
+          <div class="dt-cab"><span class="dt-et">Historial</span>${h.length > corto && html`<button class="enlace" onClick=${() => setVerHist(!verHist)}>${verHist ? 'Ver menos' : `Ver todo (${h.length})`}</button>`}</div>
+          ${h.length ? html`<ul class="historial">${(verHist ? h : h.slice(0, corto)).map((x, i) => {
+            const p = db.personas.find((y) => y.id === x.quien);
+            return html`<li key=${i}><b>${p?.corto || '—'}</b> ${x.que}${x.motivo && html`<span class="motivo">${x.motivo}</span>`}<span class="cuando">${haceCuanto(x.cuando)}</span></li>`;
+          })}</ul>` : html`<p class="dt-vacio">Sin movimientos todavía.</p>`}</section>`; })()}
       </div>
 
       <div class="cajon-pie">
@@ -335,7 +366,7 @@ function DetalleTarea({ a, b, set, db }) {
     ${editar
       ? html`<textarea class="control dt-edit" rows="5" autofocus placeholder="De qué trata, qué se entrega y cómo se sabe que está lista. Escribe @nombre para avisarle." value=${b.notas || ''} onInput=${(e) => set('notas', e.target.value)}></textarea>
         <button class="enlace" onClick=${() => setEditar(false)}>Listo (se guarda con «Guardar»)</button>`
-      : b.notas ? html`<p class="dt-txt">${b.notas}</p>` : html`<p class="dt-vacio">Sin descripción.</p>`}
+      : b.notas ? html`<p class="dt-txt">${conEnlaces(b.notas)}</p>` : html`<p class="dt-vacio">Sin descripción.</p>`}
     ${datos.length > 0 && html`<dl class="dt-datos">${datos.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`}
     ${a.notion && html`<div class="dt-notion">
       <div class="dt-cab"><span class="dt-et">Contenido de la tarea <small>(se guarda en Notion)</small></span>

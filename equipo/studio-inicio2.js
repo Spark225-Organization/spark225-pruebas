@@ -3,13 +3,13 @@
 // El calendario es solo para ver cómo se ve el mes (no se organiza ahí).
 // Sin datos reales aquí: todo sale de la base (studio_marcas, studio_piezas, studio_encargos, studio_recursos).
 import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612111700';
-import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio, nube } from './store.js?v=202612111700';
-import { subirArchivoStudio } from './nube.js?v=202612111700';
-import { Cabecera, Logo, marcasDe, miniaturaDe } from './studio.js?v=202612111700';
-import { Espacios } from './studio-menu.js?v=202612111700';
-import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, mediosDe } from './studio-redes.js?v=202612111700';
-import { fechaCorta } from './studio-crear2.js?v=202612111700';
+import { I } from './ui.js?v=202612281140';
+import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio, nube } from './store.js?v=202612281140';
+import { subirArchivoStudio } from './nube.js?v=202612281140';
+import { Cabecera, Logo, marcasDe, miniaturaDe } from './studio.js?v=202612281140';
+import { Espacios } from './studio-menu.js?v=202612281140';
+import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, mediosDe } from './studio-redes.js?v=202612281140';
+import { fechaCorta } from './studio-crear2.js?v=202612281140';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

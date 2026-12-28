@@ -103,7 +103,7 @@ export function NuevaClave({ listo }) {
     setCargando(true);
     const { error } = await nuevaClave(clave);
     setCargando(false);
-    if (error) setAviso(traducir(error.message)); else listo();
+    if (error) setAviso(/reauthenticat/i.test(error.message) ? 'Por seguridad, cierra sesión en el Portal, vuelve a entrar y abre otra vez esta página.' : traducir(error.message)); else listo();
   };
   return html`<${Marco} onSubmit=${guardar}>
     <h2 class="login-t">Nueva contraseña</h2>

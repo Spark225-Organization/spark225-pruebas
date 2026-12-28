@@ -126,6 +126,7 @@ function App() {
   const [suspendido, setSuspendido] = useState(false);
   const [estNube, setEstNube] = useState({ ...nube });
   const iniciando = useRef(false);
+  const recuperando = useRef(false); // llegó del correo «cambiar contraseña»: primero la contraseña, luego el Portal
   const faseRef = useRef('cargando');
   faseRef.current = fase;
   const [tour, setTour] = useState(null);
@@ -180,6 +181,7 @@ function App() {
       activarPush(p.id); // si ya dio permiso de avisos, mantiene dado de alta este dispositivo
       await conectarNube(p);
       setYo(p.id);
+      if (recuperando.current) { setFase('clave'); return; }
       setFase('nube');
       // Primera vez (o regreso de conectar Google a mitad de la bienvenida): bienvenida antes del recorrido.
       let pasoPendiente = null;
@@ -193,7 +195,7 @@ function App() {
   useEffect(() => {
     sesionActual().then(iniciar).catch(() => setFase('login'));
     return alCambiarSesion((ev, s) => {
-      if (ev === 'PASSWORD_RECOVERY') setFase('clave');
+      if (ev === 'PASSWORD_RECOVERY') { recuperando.current = true; setFase('clave'); }
       else if (ev === 'SIGNED_IN' && faseRef.current !== 'nube' && faseRef.current !== 'clave') iniciar(s);
       else if (ev === 'SIGNED_OUT') { borrarCacheDatos(); store.modoDemo(); setFase('login'); }
     });
@@ -296,7 +298,8 @@ function App() {
 
   if (fase === 'cargando' || fase === 'error') return html`<${Cargando} error=${fase === 'error' ? fallo : ''} reintentar=${() => sesionActual().then(iniciar)} salir=${() => salirNube()} />`;
   if (fase === 'pendiente') return html`<${Pendiente} correo=${correoPend} suspendido=${suspendido} />`;
-  if (fase === 'clave') return html`<${NuevaClave} listo=${() => sesionActual().then(iniciar)} />`;
+  // #/clave: crear o cambiar la contraseña con la sesión abierta (quien entra con Google no tiene una).
+  if (fase === 'clave' || (fase === 'nube' && ruta === '/clave')) return html`<${NuevaClave} listo=${() => { history.replaceState(null, '', location.pathname + '#/'); location.reload(); }} />`;
   if (fase === 'login') return html`<${Login} entrarDemo=${() => {
     escribirLocal('ssam-equipo-sesion', 'demo'); setYo('adan'); setFase('demo'); location.hash = '#/'; setTimeout(() => setTour('pasos'), 450);
   }} />`;
@@ -634,6 +637,7 @@ function Perfil({ enNube, db, yo, setYo, tema, setTema, cerrar, toast, recorrido
         <button class="op" onClick=${descargarRespaldo}>${I('archivar')}<span>Descargar respaldo</span></button>
         ${!enNube && html`<label class="op">${I('reset')}<span>Restaurar respaldo</span><input type="file" accept="application/json,.json" hidden onChange=${(e) => restaurarRespaldo(e, toast, cerrar)} /></label>`}
         ${!enNube && html`<button class="op" onClick=${() => { if (confirm('¿Volver a los datos de ejemplo? Se pierde lo que hayas cambiado.')) { store.restablecer(); toast('Datos de prueba restablecidos'); cerrar(); } }}>${I('reset')}<span>Reiniciar demo</span></button>`}
+        ${enNube && html`<a class="op" href="#/clave" onClick=${cerrar}>${I('candado')}<span>Crear o cambiar contraseña</span></a>`}
         <button class="op" onClick=${salir}>${I('salir')}<span>Cerrar sesión</span></button>
       </div>
       ${!enNube && html`<div class="hoja-t chico">Ver como</div>

@@ -2299,7 +2299,7 @@ def revisar(b):
 
 def configurar():
     print('Entra con tu cuenta del Portal de colaboradores (el mismo correo y contraseña de pruebas.spark225.com).')
-    print('Si entras con Google y no tienes contraseña, créala en el Portal con «¿Olvidaste tu contraseña?».')
+    print('Si entras con Google y no tienes contraseña, créala en https://pruebas.spark225.com/equipo/#/clave (con tu sesión del Portal abierta).')
     email = input('Correo: ').strip().lower()
     password = getpass.getpass('Contraseña (no se muestra ni se guarda): ')
     b = Base()
@@ -2308,7 +2308,7 @@ def configurar():
         b.vigente()
     except RuntimeError as x:
         if 'invalid_credentials' in str(x):
-            raise SystemExit('No entró: el correo o la contraseña no coinciden, o la cuenta aún no existe en Supabase (Authentication › Add user).')
+            raise SystemExit('No entró: el correo o la contraseña no coinciden. Crea o cambia tu contraseña en https://pruebas.spark225.com/equipo/#/clave (con tu sesión del Portal abierta) y vuelve a correr el comando.')
         raise SystemExit('No entró: ' + str(x))
     c = config()
     if not c.get('para'):

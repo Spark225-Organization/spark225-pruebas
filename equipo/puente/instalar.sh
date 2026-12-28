@@ -24,10 +24,10 @@ if ! command -v claude >/dev/null; then
 fi
 c "1/3 · Revisando tu sesión de Claude…"
 if ! claude -p "Responde solo: ok" --output-format json </dev/null >/dev/null 2>&1; then
-  echo "Se abrirá Claude para que inicies sesión con tu cuenta (Pro o Max)."
-  echo "Sigue los pasos en pantalla; cuando veas el chat de Claude, escribe /exit y Enter para volver aquí."
-  read -r -p "Enter para continuar… " _ </dev/tty
-  claude </dev/tty || true
+  echo "Se abrirá tu navegador para entrar con tu cuenta de Claude (Pro o Max). Da clic en «Autorizar» y regresa aquí."
+  echo "Es una sesión aparte: se pide aunque ya tengas Claude abierto en el navegador o en la app."
+  # Sin «</dev/tty»: en macOS, Claude Code falla al leer de ahí (EINVAL, kqueue). La entrada ya es la Terminal.
+  claude auth login --claudeai || true
   claude -p "Responde solo: ok" --output-format json </dev/null >/dev/null 2>&1 || { echo "Claude aún no tiene sesión. Vuelve a correr el comando cuando hayas iniciado sesión."; exit 1; }
 fi
 c "2/3 · Bajando el puente…"

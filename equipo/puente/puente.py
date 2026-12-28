@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '3.0'
+VERSION = '3.1'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -399,6 +399,9 @@ def elegir_motor(foto):
         return 'api'
     if pedido in ('gemini', 'chatgpt') and est.get(pedido):
         return pedido
+    otro = {'gemini': 'chatgpt', 'chatgpt': 'gemini'}.get(pedido)
+    if otro and est.get(otro):
+        return otro  # esta Mac no tiene sesión del que se pidió, pero sí del otro
     if pedido in ('gemini', 'chatgpt') and ia_web_instalado():
         return pedido  # que intente: si no hay sesión, el error lo dice claro
     for s in ('gemini', 'chatgpt'):
@@ -537,7 +540,7 @@ def trabajo_sesion_ia(b, e):
         raise RuntimeError('A esta Mac le falta el navegador del puente: vuelve a correr el instalador de Conexiones (un comando).')
     if SESION_IA['proc'] and SESION_IA['proc'].poll() is None:
         return 'La ventana ya está abierta'
-    SESION_IA['proc'] = subprocess.Popen([PY_WEB, '-I', IA_WEB, 'sesion'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    SESION_IA['proc'] = subprocess.Popen([PY_WEB, '-I', IA_WEB, 'sesion'] + ([e['servicio']] if e.get('servicio') in ('gemini', 'chatgpt') else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return 'Se abrió Chrome en la Mac: inicia sesión y ciérralo'
 
 

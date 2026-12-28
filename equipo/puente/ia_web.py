@@ -3,7 +3,7 @@
 Usa la app web de Gemini (y ChatGPT, beta) con la sesión de la persona, en un Chrome aparte del puente
 (perfil propio: ~/Library/Application Support/PuenteStudio/chrome-ia), sin API. Cada marca tiene su propia conversación.
 Uso:
-  ia_web.py sesion                  # abre el Chrome del puente para iniciar sesión; se cierra solo al cerrar la ventana (o a los 15 min)
+  ia_web.py sesion [gemini|chatgpt] # abre el Chrome del puente para iniciar sesión; con chatgpt se cierra solo al entrar (máximo 15 min)
   ia_web.py estado                  # JSON: si hay sesión en cada servicio
   ia_web.py generar <pedido.json>   # genera una imagen; imprime JSON {"ok", "ruta", "chat", "texto"} o {"ok": false, "error"}
 pedido.json: {"servicio": "gemini"|"chatgpt", "chat": url o null, "texto": "…", "refs": [rutas], "salida": "/ruta/sin/extension"}
@@ -40,7 +40,7 @@ def gemini_hay_sesion(pg):
 def gemini_generar(pg, ped):
     pg.goto(ped.get('chat') or URLS['gemini'], timeout=60000)
     if not gemini_hay_sesion(pg):
-        raise RuntimeError('No hay sesión de Gemini en el Chrome del puente: en Studio › Conexiones, «Abrir sesión en mi Mac».')
+        raise RuntimeError('No hay sesión de Gemini en el Chrome del puente: conéctalo en Studio › Conexiones.')
     if 'captcha' in pg.content().lower()[:20000] or 'unusual traffic' in pg.content().lower()[:20000]:
         raise RuntimeError('Google pidió verificación: abre la sesión en tu Mac y resuélvela.')
     antes = pg.locator('model-response').count()
@@ -124,9 +124,9 @@ def chatgpt_generar(pg, ped):
     pg.goto(ped.get('chat') or URLS['chatgpt'], timeout=60000)
     pg.wait_for_timeout(1500)
     if chatgpt_verificacion(pg):
-        raise RuntimeError('ChatGPT pidió verificar que eres tú: en Studio › Conexiones, «Abrir sesión en mi Mac», y resuélvelo ahí.')
+        raise RuntimeError('ChatGPT pidió verificar que eres tú: en Studio › Conexiones, «Abrir la ventana», y resuélvelo ahí.')
     if not chatgpt_hay_sesion(pg):
-        raise RuntimeError('No hay sesión de ChatGPT en el Chrome del puente: en Studio › Conexiones, «Abrir sesión en mi Mac».')
+        raise RuntimeError('No hay sesión de ChatGPT en el Chrome del puente: conéctalo en Studio › Conexiones.')
     TURNOS = '[data-testid^="conversation-turn-"]'
     antes = pg.locator(TURNOS).count()
     refs = [r for r in ped.get('refs') or [] if os.path.exists(r)]
@@ -196,36 +196,56 @@ def estado():
             ctx.close()
 
 
-def sesion(limite=900):
+def chatgpt_ya_entro(ctx):
+    """La persona ya inició sesión en ChatGPT: hay galleta de sesión (solo se ve si existe) y ya no hay botón de entrar."""
+    for pg in ctx.pages:
+        if pg.url.startswith('https://chatgpt.com') and '/auth' not in pg.url:
+            galleta = any('session-token' in c['name'] for c in ctx.cookies('https://chatgpt.com'))
+            return galleta and pg.locator('#prompt-textarea').count() > 0 and pg.locator('[data-testid="login-button"]').count() == 0
+    return False
+
+
+def sesion(servicio=None, limite=900):
+    """Abre el Chrome del puente para iniciar sesión. Con servicio='chatgpt' abre solo ChatGPT y se cierra solo al entrar.
+    Regresa True si detectó la sesión de ChatGPT."""
+    entro = False
     with sync_playwright() as p:
         ctx = abrir(p, visible=True)
         pg = ctx.pages[0] if ctx.pages else ctx.new_page()
-        pg.goto(URLS['gemini'])
-        ctx.new_page().goto(URLS['chatgpt'])
+        if servicio == 'chatgpt':
+            pg.goto(URLS['chatgpt'], timeout=60000)
+        else:
+            pg.goto(URLS['gemini'], timeout=60000)
+            if not servicio:
+                ctx.new_page().goto(URLS['chatgpt'])
         pg.bring_to_front()
-        print('Se abrió el Chrome del puente: inicia sesión en Gemini (Google) y, si tienes, en ChatGPT. Luego cierra la ventana (Cmd + Q).', flush=True)
         cerrado = []
         ctx.on('close', lambda *_: cerrado.append(1))
-        t0 = time.time()
+        t0, seguidas = time.time(), 0
         while not cerrado and time.time() - t0 < limite:
             try:
                 if not ctx.pages:
                     break
                 ctx.pages[0].wait_for_timeout(1000)
+                if servicio == 'chatgpt':
+                    seguidas = seguidas + 1 if chatgpt_ya_entro(ctx) else 0
+                    if seguidas >= 4:  # 4 s seguidos dentro: ya guardó la sesión
+                        entro = True
+                        break
             except Exception:
                 break
         try:
             ctx.close()
         except Exception:
             pass
-        print('Listo.', flush=True)
+    return entro
 
 
 if __name__ == '__main__':
     orden = sys.argv[1] if len(sys.argv) > 1 else ''
     try:
         if orden == 'sesion':
-            sesion()
+            print(json.dumps({'entro': sesion(sys.argv[2] if len(sys.argv) > 2 else None)}))
         elif orden == 'estado':
             print(json.dumps(estado()))
         elif orden == 'generar':

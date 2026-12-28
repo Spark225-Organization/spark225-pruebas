@@ -43,6 +43,13 @@ if [ ! -x "$DEST/venv-web/bin/python" ]; then /usr/bin/python3 -m venv "$DEST/ve
 [ -n "$PARA" ] && [ ! -f "$DEST/config.json" ] && printf '{"para": "%s"}' "$PARA" > "$DEST/config.json"
 c "3/3 · Entra con tu cuenta del Portal"
 /usr/bin/python3 "$DEST/puente.py" configurar </dev/tty
+launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+if [ -x "$DEST/venv-web/bin/python" ]; then
+  c "Último paso · Conecta tu ChatGPT (opcional)"
+  echo "Se abre un Chrome aparte: entra con tu cuenta de ChatGPT y la ventana se cierra sola."
+  read -r -p "Enter para conectarlo ahora, o escribe n y Enter para dejarlo después: " R </dev/tty || R=n
+  case "$R" in [nN]*) ;; *) "$DEST/venv-web/bin/python" -I "$DEST/ia_web.py" sesion chatgpt 2>/dev/null | grep -q '"entro": true' && echo "ChatGPT conectado." || echo "No se terminó de conectar. Puedes hacerlo en Studio › Conexiones › «Conectar ChatGPT»." ;; esac
+fi
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -59,6 +66,5 @@ cat > "$PLIST" <<PL
 PL
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "Para las fotos con IA: en Studio › Conexiones da clic en «Abrir sesión en mi Mac» e inicia sesión en Gemini o ChatGPT."
 c "Listo: tu Mac ya trabaja para Spark Studio."
 echo "En Studio › Conexiones verás tu Mac como «Activa» en uno o dos minutos. Puedes cerrar esta ventana."

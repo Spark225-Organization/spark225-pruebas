@@ -11,31 +11,30 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500..800&family=Inter:wght@400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="../img/marca/simbolo-cg.svg">
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=3">
 </head>
 <body>
 <div class="aviso">Propuesta de sitio para revisión de Carlos. No está publicada ni indexada.</div>
 <header class="top">
 <div class="w">
 <a class="logo" href="../" aria-label="Charly Gómez, inicio"><img src="../img/marca/simbolo-cg.svg" alt="" width="64" height="36"><i></i><b>Charly Gómez</b></a>
-<nav aria-label="Principal"><a href="../">Inicio</a><a href="../servicios/">Servicios</a><a href="../conferencias/">Conferencias</a><a href="../diagnosticos/">Diagnóstico</a><a href="../blog/">Blog</a><a href="../sobre/">Sobre Charly</a></nav>
-<a class="puerta-med" href="../medicos/" aria-current=page>Médicos y clínicas</a>
-<a class="btn pri cta" href="../servicios/#sesion">Agenda 20 minutos</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menú</button>
+<nav id="nav" aria-label="Principal"><a href="../servicios/">Servicios</a><a href="../conferencias/">Conferencias</a><a href="../diagnosticos/">Diagnóstico</a><a href="../blog/">Blog</a><a href="../sobre/">Sobre Charly</a><a href="../medicos/" aria-current=page>Médicos y clínicas</a></nav>
+<a class="btn osc cta" href="../servicios/#sesion">Agendar 20 minutos</a>
 </div>
 </header>
 <main>
-<section class="navy ph "><div class="hex"></div>
-<div class="w"><div class="txt rel"><p class="migas"><a href="../">Inicio</a> / Herramientas para médicos</p><h1>Herramientas que tu recepción puede usar mañana.</h1><p class="lead">Plantillas, listas y una calculadora para que tus pacientes confirmen, lleguen preparados y regresen. Gratis y sin registro.</p></div></div><div class="grain"></div></section>
+<section class="ph ph-med"><div class="w"><div class="txt"><nav class="migas" aria-label="Ruta"><a href="../">Inicio</a> / Herramientas para médicos</nav><h1>Herramientas que tu recepción puede usar mañana.</h1><p class="lead">Plantillas, listas y una calculadora para que tus pacientes confirmen, lleguen preparados y regresen. Gratis y sin registro.</p></div></div></section>
 <section class="s">
 <div class="w">
 <div class="herr" id="whatsapp">
-<aside><span class="k">Plantilla</span><h2>Confirmación de citas por WhatsApp</h2><p>Escribe los datos de tu consultorio y el mensaje se arma solo. Lo que está entre corchetes se cambia por cada paciente.</p><p class="uso">Envíalo uno o dos días antes de la cita. Nunca incluyas diagnósticos ni detalles clínicos.</p></aside>
+<aside><h2>Confirmación de citas por WhatsApp</h2><p>Escribe los datos de tu consultorio y el mensaje se arma solo. Lo que está entre corchetes se cambia por cada paciente.</p><p class="uso">Envíalo uno o dos días antes de la cita. Nunca incluyas diagnósticos ni detalles clínicos.</p></aside>
 <div><div class="dos-c"><div class="form" style="display:block"><label for="w-med">Consultorio o médico</label><input id="w-med" class="campo" placeholder="Dra. Ana Torres"></div><div class="form" style="display:block"><label for="w-dir">Dirección o referencia</label><input id="w-dir" class="campo" placeholder="Torre médica, consultorio 402"></div></div>
 <div class="msj" id="w-msj"></div><div class="btns" style="margin-top:16px"><button class="btn osc" type="button" data-copiar="w-msj">Copiar mensaje</button></div></div>
 </div>
 
 <div class="herr" id="resena">
-<aside><span class="k">Plantilla</span><h2>Respuesta a una reseña negativa</h2><p>Responde rápido, con calma y sin confirmar que la persona es tu paciente.</p>
+<aside><h2>Respuesta a una reseña negativa</h2><p>Responde rápido, con calma y sin confirmar que la persona es tu paciente.</p>
 <ul style="padding-left:18px;margin-top:16px;color:var(--piz);line-height:1.8"><li>No menciones diagnósticos, tratamientos ni fechas de consulta.</li><li>No discutas en público: lleva la conversación a un canal privado.</li><li>Responde también las reseñas buenas.</li></ul></aside>
 <div><div class="msj gris" id="r-msj">Gracias por tomarse el tiempo de escribirnos. Lamentamos que su experiencia no haya sido la que esperaba.
 
@@ -45,7 +44,7 @@ Por respeto a la confidencialidad de nuestros pacientes no podemos comentar deta
 </div>
 
 <div class="herr" id="consulta">
-<aside><span class="k">Lista</span><h2>Antes de la primera consulta</h2><p>Lo que tu paciente debe saber antes de llegar. Revísala con tu equipo de recepción o imprímela.</p><div class="btns no-print" style="margin-top:22px"><button class="btn lin" type="button" onclick="window.print()">Imprimir</button></div></aside>
+<aside><h2>Antes de la primera consulta</h2><p>Lo que tu paciente debe saber antes de llegar. Revísala con tu equipo de recepción o imprímela.</p><div class="btns no-print" style="margin-top:22px"><button class="btn lin" type="button" onclick="window.print()">Imprimir</button></div></aside>
 <div><ul class="check" id="chk">
 <li><label><input type="checkbox"><span>Dirección y dónde estacionarse<small>Con un enlace al mapa y referencias para llegar.</small></span></label></li>
 <li><label><input type="checkbox"><span>Qué llevar<small>Estudios previos, identificación y lista de medicamentos actuales.</small></span></label></li>
@@ -56,7 +55,7 @@ Por respeto a la confidencialidad de nuestros pacientes no podemos comentar deta
 </div>
 
 <div class="herr" id="costo">
-<aside><span class="k">Calculadora</span><h2>Cuánto te cuesta un paciente nuevo</h2><p>Usa los datos de un mes. Cuenta solo a los pacientes nuevos que asistieron a su consulta, no los mensajes ni las citas agendadas.</p><p class="uso">Los cálculos se hacen en tu navegador; no guardamos nada.</p></aside>
+<aside><h2>Cuánto te cuesta un paciente nuevo</h2><p>Usa los datos de un mes. Cuenta solo a los pacientes nuevos que asistieron a su consulta, no los mensajes ni las citas agendadas.</p><p class="uso">Los cálculos se hacen en tu navegador; no guardamos nada.</p></aside>
 <div><div class="dos-c">
 <div class="form" style="display:block"><label for="k-pub">Inversión en publicidad del mes (MXN)</label><input id="k-pub" class="campo" type="number" min="0" inputmode="decimal"></div>
 <div class="form" style="display:block"><label for="k-otr">Otros costos de marketing del mes (MXN)</label><input id="k-otr" class="campo" type="number" min="0" inputmode="decimal"></div>
@@ -68,8 +67,8 @@ Por respeto a la confidencialidad de nuestros pacientes no podemos comentar deta
 </div>
 
 <div class="herr">
-<aside><span class="k">Guía</span><h2>Qué debe llevar tu publicidad como médico</h2></aside>
-<div><p style="color:var(--piz);font-size:18px">Aviso o permiso de COFEPRIS, qué datos deben aparecer en tus anuncios y cómo se tramita en DIGIPRiS, con las fuentes oficiales.</p><p style="margin-top:18px"><a class="btn pri" href="../blog/aviso-de-publicidad-cofepris-medicos/">Leer la guía</a></p></div>
+<aside><h2>Qué debe llevar tu publicidad como médico</h2></aside>
+<div><p>Aviso o permiso de COFEPRIS, qué datos deben aparecer en tus anuncios y cómo se tramita en DIGIPRiS, con las fuentes oficiales.</p><p style="margin-top:18px"><a class="btn pri" href="../blog/aviso-de-publicidad-cofepris-medicos/">Leer la guía</a></p></div>
 </div>
 </div>
 </section>
@@ -91,15 +90,14 @@ nt.textContent=con?'Si un paciente nuevo regresa a más consultas, recuperas la 
 </main>
 <footer>
 <div class="w">
-<div><a class="logo" href="../"><img src="../img/marca/simbolo-cg.svg" alt="" width="64" height="36"><i></i><b>Charly Gómez</b></a>
-<p style="margin-top:20px;max-width:340px">Estrategia, medición e inteligencia artificial para la industria farmacéutica y de la salud en Latinoamérica.</p>
-<div class="sp"><span>Fundador de</span><a href="https://spark225.com" target="_blank" rel="noopener"><img src="../img/spark225.png" alt="Spark225"></a></div></div>
-<div><h4>Para la industria farmacéutica</h4><ul><li><a href="../servicios/">Servicios</a></li><li><a href="../conferencias/">Conferencias</a></li><li><a href="../diagnosticos/">Diagnóstico de estrategia</a></li><li><a href="../blog/">Blog</a></li></ul></div>
-<div><h4>Para médicos y clínicas</h4><ul><li><a href="../medicos/">Inicio para médicos</a></li><li><a href="../herramientas/">Herramientas</a></li><li><a href="../diagnosticos/#consultorio">Diagnóstico del consultorio</a></li></ul></div>
-<div><h4>Contacto</h4><ul><li><a href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">LinkedIn</a></li><li><a href="mailto:contacto@spark225.com">contacto@spark225.com</a></li><li><a href="../sobre/#prensa">Kit de prensa</a></li></ul></div>
+<div><a class="logo" href="../" aria-label="Charly Gómez, inicio"><img src="../img/marca/simbolo-cg.svg" alt="" width="75" height="42"><i></i><b>Charly Gómez</b></a>
+<p class="lema">Fundador de <a class="liga" href="https://spark225.com" target="_blank" rel="noopener">Spark225</a>. Más de 20 años dentro de la industria farmacéutica.</p></div>
+<div><h4>Industria farmacéutica</h4><ul><li><a href="../servicios/">Servicios</a></li><li><a href="../conferencias/">Conferencias</a></li><li><a href="../diagnosticos/">Diagnóstico</a></li></ul></div>
+<div><h4>Médicos y clínicas</h4><ul><li><a href="../medicos/">Inicio para médicos</a></li><li><a href="../herramientas/">Herramientas</a></li><li><a href="../diagnosticos/#consultorio">Diagnóstico del consultorio</a></li></ul></div>
+<div><h4>Leer y escribir</h4><ul><li><a href="../blog/">Blog</a></li><li><a href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">Newsletter en LinkedIn</a></li><li><a href="mailto:contacto@spark225.com">contacto@spark225.com</a></li><li><a href="../sobre/#prensa">Kit de prensa</a></li></ul></div>
 </div>
-<div class="legal"><span>Charly Gómez, 2027</span><span>Propuesta de diseño, diciembre 2026</span></div>
+<div class="legal"><span>Charly Gómez, 2027</span></div>
 </footer>
-<script src="../assets/site.js"></script>
+<script src="../assets/site.js?v=3"></script>
 </body>
 </html>

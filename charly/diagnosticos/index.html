@@ -11,21 +11,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500..800&family=Inter:wght@400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="../img/marca/simbolo-cg.svg">
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=3">
 </head>
 <body>
 <div class="aviso">Propuesta de sitio para revisión de Carlos. No está publicada ni indexada.</div>
 <header class="top">
 <div class="w">
 <a class="logo" href="../" aria-label="Charly Gómez, inicio"><img src="../img/marca/simbolo-cg.svg" alt="" width="64" height="36"><i></i><b>Charly Gómez</b></a>
-<nav aria-label="Principal"><a href="../">Inicio</a><a href="../servicios/">Servicios</a><a href="../conferencias/">Conferencias</a><a href="../diagnosticos/" aria-current=page>Diagnóstico</a><a href="../blog/">Blog</a><a href="../sobre/">Sobre Charly</a></nav>
-<a class="puerta-med" href="../medicos/">Médicos y clínicas</a>
-<a class="btn pri cta" href="../servicios/#sesion">Agenda 20 minutos</a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menú</button>
+<nav id="nav" aria-label="Principal"><a href="../servicios/">Servicios</a><a href="../conferencias/">Conferencias</a><a href="../diagnosticos/" aria-current=page>Diagnóstico</a><a href="../blog/">Blog</a><a href="../sobre/">Sobre Charly</a><a href="../medicos/">Médicos y clínicas</a></nav>
+<a class="btn osc cta" href="../servicios/#sesion">Agendar 20 minutos</a>
 </div>
 </header>
 <main>
-<section class="navy ph "><div class="hex"></div>
-<div class="w"><div class="txt rel"><p class="migas"><a href="../">Inicio</a> / Diagnósticos</p><h1>Tres minutos para saber dónde estás.</h1><p class="lead">Ocho preguntas, un resultado por área y qué hacer primero. Uno para equipos de la industria farmacéutica y otro para médicos con consultorio o clínica. Gratis y sin registro.</p></div></div><div class="grain"></div></section>
+<section class="navy ph "><div class="w"><div class="txt"><nav class="migas" aria-label="Ruta"><a href="../">Inicio</a> / Diagnósticos</nav><h1>Tres minutos para saber dónde estás.</h1><p class="lead">Ocho preguntas, un resultado por área y qué hacer primero. Uno para equipos de la industria farmacéutica y otro para médicos con consultorio o clínica. Gratis y sin registro.</p></div></div></section>
 <section class="s">
 <div class="w">
 <div class="tabs" role="tablist" aria-label="Elige tu diagnóstico">
@@ -34,10 +33,22 @@
 </div>
 <div id="p-farma" role="tabpanel" aria-labelledby="tab-farma"><div class="diag">
 <aside><h3>Tu estrategia digital en farma</h3><p>Para gerentes de producto, de marca y de unidad de negocio. Revisa cinco áreas:</p><ul><li>Medición</li><li>Fuerza de ventas</li><li>Material para el médico</li><li>Lanzamientos</li><li>Inteligencia artificial</li></ul><p>Toma unos tres minutos.</p></aside>
-<div class="panel" id="m-farma" aria-live="polite"></div></div></div>
+<div class="panel" id="m-farma" aria-live="polite"></div></div><div class="ruta"><h2 style="margin-bottom:32px">¿Ya sabes qué buscas?</h2>
+<form class="ruta-bar" data-ruta="farma" data-base="../">
+<label>Soy<select class="rb-soy"><option value="pm">Gerente de producto o de marca</option><option value="dir">Dirección de unidad de negocio, comercial o general</option><option value="fv">Fuerza de ventas o capacitación</option><option value="mr">Medical, acceso al mercado o regulatorio</option><option value="ev">Organización de congresos o eventos</option></select></label>
+<label>Necesito<select class="rb-quiero"></select></label>
+<button class="btn osc" type="submit">Ver recomendación</button>
+<p class="rb-destino" aria-live="polite"></p>
+</form></div></div>
 <div id="p-consultorio" role="tabpanel" aria-labelledby="tab-consultorio" hidden><div class="diag">
 <aside><h3>Tu consultorio antes y después de la consulta</h3><p>Para médicos con consultorio y dueños de clínicas. Revisa cinco áreas:</p><ul><li>Agenda</li><li>Seguimiento</li><li>Reputación</li><li>Presencia digital</li><li>Medición</li></ul><p>Toma unos tres minutos.</p></aside>
-<div class="panel" id="m-consultorio" aria-live="polite"></div></div></div>
+<div class="panel" id="m-consultorio" aria-live="polite"></div></div><div class="ruta"><h2 style="margin-bottom:32px">¿Buscas algo en particular?</h2>
+<form class="ruta-bar" data-ruta="med" data-base="../">
+<label>Soy<select class="rb-soy"><option value="esp">Médico especialista con consultorio</option><option value="gen">Médico general</option><option value="dir">Dirección o administración de clínica</option><option value="rec">Recepción o coordinación del consultorio</option></select></label>
+<label>Necesito<select class="rb-quiero"></select></label>
+<button class="btn osc" type="submit">Ver recomendación</button>
+<p class="rb-destino" aria-live="polite"></p>
+</form></div></div>
 </div>
 </section>
 <script>
@@ -82,7 +93,7 @@ const pct=Math.round(r.reduce((a,b)=>a+b,0)/(c.q.length*2)*100);
 const t=pct>=75?['Vas bien encaminado','Tienes bases sólidas. El siguiente paso es afinar las áreas que quedaron más abajo.']:pct>=40?['Tienes una buena base','Hay prácticas que ya funcionan y otras que puedes ordenar en pocas semanas. Empieza por las áreas marcadas.']:['Hay mucho por ganar','La buena noticia: los primeros cambios son sencillos y se notan rápido. Empieza por las áreas marcadas.'];
 let h='<div class="res"><span class="k">Tu resultado: '+pct+' de 100</span><h3>'+t[0]+'</h3><p>'+t[1]+'</p><ul class="areas">';
 Object.keys(c.areas).sort((a,b)=>tot[a]/max[a]-tot[b]/max[b]).forEach(a=>{const p=Math.round(tot[a]/max[a]*100);const rc=c.rec[a];
-h+='<li><div class="nom">'+c.areas[a]+'<span>'+p+' de 100</span></div><div class="barra"><i style="width:'+p+'%;background:'+(p<50?'#E47739':p<75?'#F5C245':'#0F2B46')+'"></i></div>'+(p<75?'<p>'+rc[0]+(rc[1]?' <a class="liga" href="'+rc[1]+'">'+rc[2]+'</a>':'')+'</p>':'')+'</li>'});
+h+='<li><div class="nom">'+c.areas[a]+'<span>'+p+' de 100</span></div><div class="barra"><i style="width:'+p+'%;background:'+(p<75?'#FF7900':'#001E5A')+'"></i></div>'+(p<75?'<p>'+rc[0]+(rc[1]?' <a class="liga" href="'+rc[1]+'">'+rc[2]+'</a>':'')+'</p>':'')+'</li>'});
 h+='</ul><div class="btns"><a class="btn osc" href="'+c.cta[1]+'">'+c.cta[0]+'</a><button class="btn lin" type="button" id="re-'+id+'">Volver a empezar</button></div><p class="ayuda">Tus respuestas no se guardan ni se envían a ningún lado.</p></div>';
 box.innerHTML=h;document.getElementById('re-'+id).onclick=()=>{i=0;r=[];q()};box.querySelector('h3').setAttribute('tabindex','-1');box.querySelector('h3').focus()}
 q()}
@@ -91,15 +102,14 @@ motor('farma');motor('consultorio');
 </main>
 <footer>
 <div class="w">
-<div><a class="logo" href="../"><img src="../img/marca/simbolo-cg.svg" alt="" width="64" height="36"><i></i><b>Charly Gómez</b></a>
-<p style="margin-top:20px;max-width:340px">Estrategia, medición e inteligencia artificial para la industria farmacéutica y de la salud en Latinoamérica.</p>
-<div class="sp"><span>Fundador de</span><a href="https://spark225.com" target="_blank" rel="noopener"><img src="../img/spark225.png" alt="Spark225"></a></div></div>
-<div><h4>Para la industria farmacéutica</h4><ul><li><a href="../servicios/">Servicios</a></li><li><a href="../conferencias/">Conferencias</a></li><li><a href="../diagnosticos/">Diagnóstico de estrategia</a></li><li><a href="../blog/">Blog</a></li></ul></div>
-<div><h4>Para médicos y clínicas</h4><ul><li><a href="../medicos/">Inicio para médicos</a></li><li><a href="../herramientas/">Herramientas</a></li><li><a href="../diagnosticos/#consultorio">Diagnóstico del consultorio</a></li></ul></div>
-<div><h4>Contacto</h4><ul><li><a href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">LinkedIn</a></li><li><a href="mailto:contacto@spark225.com">contacto@spark225.com</a></li><li><a href="../sobre/#prensa">Kit de prensa</a></li></ul></div>
+<div><a class="logo" href="../" aria-label="Charly Gómez, inicio"><img src="../img/marca/simbolo-cg.svg" alt="" width="75" height="42"><i></i><b>Charly Gómez</b></a>
+<p class="lema">Fundador de <a class="liga" href="https://spark225.com" target="_blank" rel="noopener">Spark225</a>. Más de 20 años dentro de la industria farmacéutica.</p></div>
+<div><h4>Industria farmacéutica</h4><ul><li><a href="../servicios/">Servicios</a></li><li><a href="../conferencias/">Conferencias</a></li><li><a href="../diagnosticos/">Diagnóstico</a></li></ul></div>
+<div><h4>Médicos y clínicas</h4><ul><li><a href="../medicos/">Inicio para médicos</a></li><li><a href="../herramientas/">Herramientas</a></li><li><a href="../diagnosticos/#consultorio">Diagnóstico del consultorio</a></li></ul></div>
+<div><h4>Leer y escribir</h4><ul><li><a href="../blog/">Blog</a></li><li><a href="https://www.linkedin.com/in/carlos-gomez-spark-the-transformation-225-/" target="_blank" rel="noopener">Newsletter en LinkedIn</a></li><li><a href="mailto:contacto@spark225.com">contacto@spark225.com</a></li><li><a href="../sobre/#prensa">Kit de prensa</a></li></ul></div>
 </div>
-<div class="legal"><span>Charly Gómez, 2027</span><span>Propuesta de diseño, diciembre 2026</span></div>
+<div class="legal"><span>Charly Gómez, 2027</span></div>
 </footer>
-<script src="../assets/site.js"></script>
+<script src="../assets/site.js?v=3"></script>
 </body>
 </html>

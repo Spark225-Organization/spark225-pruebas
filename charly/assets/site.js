@@ -12,41 +12,7 @@ var quieto=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 var top=document.querySelector('.top');
 function onScroll(){top&&top.classList.toggle('scroll',scrollY>20)}
 addEventListener('scroll',onScroll,{passive:true});onScroll();
-// apariciones al desplazarse
-var sel='.intro,.fila,.nota,.creo>div,.puntos li,.formatos>div,.herr,.diag,.destacado .lista>*,.charla>div,.bio>div';
-var els=document.querySelectorAll(sel);
-els.forEach(function(e){var hs=[].filter.call(e.parentNode.children,function(x){return x.matches(sel)});e.style.setProperty('--d',Math.min(hs.indexOf(e),5)*0.08+'s');e.classList.add('r')});
-var ob=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('vis');ob.unobserve(en.target)}})},{rootMargin:'0px 0px -8% 0px'}):null;
-document.querySelectorAll('.r,.chat').forEach(function(e){ob?ob.observe(e):e.classList.add('vis')});
-// contador
-document.querySelectorAll('[data-cuenta]').forEach(function(e){var n=+e.dataset.cuenta;if(quieto){e.textContent=n;return}var t0=null;function p(t){t0=t0||t;var k=Math.min((t-t0)/1600,1);e.textContent=Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(p)}setTimeout(function(){requestAnimationFrame(p)},600)});
-// manifiesto palabra por palabra
-document.querySelectorAll('.manif p.grande').forEach(function(p){
-var ws=p.textContent.trim().split(/\s+/);p.innerHTML=ws.map(function(w){return '<span class="p">'+w+'</span>'}).join(' ');
-var sp=p.querySelectorAll('.p');
-function f(){var r=p.getBoundingClientRect(),h=innerHeight;var k=(h*0.85-r.top)/(r.height+h*0.35);k=Math.max(0,Math.min(1,k));var on=Math.round(k*sp.length);sp.forEach(function(s,i){s.classList.toggle('on',quieto||i<on)})}
-addEventListener('scroll',f,{passive:true});f()});
-if(quieto)return;
-// luz que sigue al cursor
-document.querySelectorAll('.hero').forEach(function(h){var l=h.querySelector('.luz');if(!l)return;h.addEventListener('pointermove',function(e){var r=h.getBoundingClientRect();l.style.setProperty('--x',(e.clientX-r.left)+'px');l.style.setProperty('--y',(e.clientY-r.top)+'px')})});
-// paralaje suave
-var px=document.querySelectorAll('[data-px]');
-function par(){px.forEach(function(e){var r=e.parentNode.getBoundingClientRect();var c=r.top+r.height/2-innerHeight/2;e.style.transform='translateY('+(c*-parseFloat(e.dataset.px))+'px)'})}
-if(px.length){addEventListener('scroll',par,{passive:true});par()}
 })();
-// mini diagnóstico de la portada
-(function(){
-var c=document.querySelector('.mini-diag');if(!c)return;
-var r={},res=c.querySelector('.md-res'),n=c.querySelectorAll('.md-preg li').length;
-var T=[
-['Hoy mides actividad, no conducta.','Es lo más común, y tiene arreglo. Empieza por un grupo pequeño de médicos y compáralo con uno parecido. El diagnóstico completo te dice por dónde.'],
-['Tienes piezas, falta conectarlas.','Hay buenas bases, pero todavía no puedes contar la historia completa en la junta. El diagnóstico completo te muestra el hueco más caro.'],
-['Vas por buen camino.','Te falta un punto para medir de punta a punta. Vale la pena ver cuál es antes del brand plan.'],
-['Mides lo que importa.','El siguiente paso es escalar lo que funciona y dejar de pagar lo que no. Revisémoslo por área en el diagnóstico completo.']];
-c.querySelectorAll('.md-btn').forEach(function(g){var li=g.closest('li');g.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});r[li.dataset.i]=+b.dataset.v;
-if(Object.keys(r).length===n){var s=0;for(var k in r)s+=r[k];res.querySelector('.md-tit').textContent=T[s][0];res.querySelector('.md-txt').textContent=T[s][1];res.hidden=false;res.classList.remove('nuevo');void res.offsetWidth;res.classList.add('nuevo')}})})});
-})();
-(function(){var b=document.querySelector('.cta-movil');if(!b)return;function f(){b.classList.toggle('ver',scrollY>560)}addEventListener('scroll',f,{passive:true});f()})();
 // barra «Soy / Necesito»: farma (inicio) y médicos (/medicos/). Las opciones dependen del perfil.
 (function(){
 var N={

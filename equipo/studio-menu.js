@@ -9,6 +9,44 @@ export function porAprobarDe(db, yo) {
   return (db.studio_piezas || []).filter((p) => p.estado === 'revision' && puedeAprobar((db.studio_marcas || []).find((m) => m.id === p.marca), yo));
 }
 
+// ---------- Versiones y láminas (30 dic) ----------
+// La versión vigente es la que se ve, se aprueba y se manda: la elegida; sin elegir, la última (de una pareja A y B, la A).
+export function versionVigente(p) {
+  const vs = p?.versiones || []; const n = vs.length;
+  return vs.find((x) => x.id === p.elegida) || (n > 1 && vs[n - 1].etiqueta === 'B' && vs[n - 2].etiqueta === 'A' ? vs[n - 2] : vs[n - 1]);
+}
+// La pareja A y B a la que pertenece una versión, o null.
+export function parejaDe(p, v) {
+  const vs = p?.versiones || []; const i = vs.indexOf(v);
+  if (v?.etiqueta === 'A' && vs[i + 1]?.etiqueta === 'B') return [v, vs[i + 1]];
+  if (v?.etiqueta === 'B' && vs[i - 1]?.etiqueta === 'A') return [vs[i - 1], v];
+  return null;
+}
+const esImagen = (r) => !!r?.archivo && (r.archivo.mime || '').startsWith('image/');
+export const laminasDe = (db, v) => (v?.recursos || []).map((id) => (db.studio_recursos || []).find((r) => r.id === id)).filter(esImagen);
+// Junta las láminas de cada carrusel en un solo elemento: { r } suelto, o { r: portada, laminas, pieza, titulo, etiqueta, ids }.
+export function agruparCarruseles(db, recursos) {
+  const porId = new Map((db.studio_recursos || []).map((r) => [r.id, r]));
+  const grupoDe = new Map();
+  for (const p of db.studio_piezas || []) {
+    if (p.formato !== 'carrusel') continue;
+    (p.versiones || []).forEach((v, i) => {
+      const todos = (v.recursos || []).map((id) => porId.get(id)).filter(Boolean);
+      const laminas = todos.filter(esImagen);
+      if (laminas.length < 2) return;
+      const g = { r: laminas[0], laminas, pieza: p, titulo: p.tema || laminas[0].nombre, etiqueta: `Carrusel · ${laminas.length} láminas · v${i + 1}${v.etiqueta || ''}`, ids: todos.map((r) => r.id) };
+      for (const r of todos) if (!grupoDe.has(r.id)) grupoDe.set(r.id, g);
+    });
+  }
+  const vistos = new Set();
+  return recursos.flatMap((r) => {
+    const g = grupoDe.get(r.id);
+    if (!g) return [{ r }];
+    if (vistos.has(g)) return [];
+    vistos.add(g); return [g];
+  });
+}
+
 // ---------- Menú del espacio Studio (el mismo menú lateral cambia de contenido; no hay menú nuevo) ----------
 export const MENU_STUDIO = [
   { id: 'inicio', etq: 'Inicio', href: '#/studio', ico: 'inicio' },

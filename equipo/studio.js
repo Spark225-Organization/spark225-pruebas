@@ -17,7 +17,7 @@ import { ChatStudio } from './studio-chat.js?v=202612301600';
 import { Conexiones } from './studio-conexiones.js?v=202612301600';
 import { SitioCliente } from './studio-sitio.js?v=202612301600';
 import { PersonasAuto } from './studio-personas.js?v=202612301600';
-import { GaleriaMarca } from './studio-galeria.js?v=202612301600';
+import { GaleriaMarca, Carrusel } from './studio-galeria.js?v=202612301600';
 import { Crear } from './studio-crear2.js?v=202612301600';
 import { Plan } from './studio-plan.js?v=202612301600';
 import { Revisar } from './studio-revisar.js?v=202612301600';
@@ -25,7 +25,7 @@ import { TodoCliente } from './studio-cliente.js?v=202612301600';
 import { InicioCliente, InicioGeneral, CalendarioVista, CrearRapido } from './studio-inicio2.js?v=202612301600';
 
 export { MENU_STUDIO, enStudio, Espacios, ItemsStudio, DockStudio } from './studio-menu.js?v=202612301600';
-import { Espacios } from './studio-menu.js?v=202612301600';
+import { Espacios, agruparCarruseles } from './studio-menu.js?v=202612301600';
 
 // ---------- Archivos: Storage de Supabase con sesión; en la demo, en este navegador (IndexedDB) ----------
 const abrirIDB = () => new Promise((ok, mal) => {
@@ -453,6 +453,15 @@ function Tarjeta({ r, ctx, abrir, sel, alternar }) {
   </div>`;
 }
 
+// Un carrusel completo en una sola tarjeta: se desliza ahí mismo y abre su pieza.
+function TarjetaCarrusel({ g, abrir, sel, alternar }) {
+  return html`<div class=${'st-tarjeta' + (sel ? ' sel' : '')}>
+    <${Carrusel} chico laminas=${g.laminas} titulo=${g.titulo} abrir=${abrir} />
+    <input type="checkbox" class="st-sel" checked=${sel} aria-label=${'Seleccionar el carrusel ' + g.titulo} onChange=${alternar} />
+    <a class="st-t-txt" href=${'#/studio/pieza/' + g.pieza.id}><b title=${g.titulo}>${g.titulo}</b><small>${g.etiqueta}</small></a>
+  </div>`;
+}
+
 function Biblioteca({ ctx }) {
   const { db, yo, toast } = ctx;
   const marcas = marcasDe(db);
@@ -479,7 +488,7 @@ function Biblioteca({ ctx }) {
     if (ids.length) toast(ids.length === 1 ? 'Recurso subido' : `${ids.length} recursos subidos`);
   };
   const descargarZip = async () => {
-    const elegidos = lista.filter((r) => sel.has(r.id) && r.archivo);
+    const elegidos = recursosDe(db).filter((r) => sel.has(r.id) && r.archivo);
     if (!elegidos.length) return;
     if (elegidos.length === 1) return archivos.descargar(elegidos[0].archivo.ruta, elegidos[0].archivo.nombre);
     toast('Preparando ZIP…');
@@ -494,6 +503,8 @@ function Biblioteca({ ctx }) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'studio-' + new Date().toISOString().slice(0, 10) + '.zip'; a.click();
     } catch (_) { toast('No se pudo armar el ZIP'); }
   };
+  const grupos = ['todos', 'imagen'].includes(tipo) ? agruparCarruseles(db, lista) : lista.map((r) => ({ r })); // un carrusel = una tarjeta
+  const alternarGrupo = (ids) => setSel((s) => { const n = new Set(s); const todos = ids.every((x) => n.has(x)); ids.forEach((x) => (todos ? n.delete(x) : n.add(x))); return n; });
   const alternar = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const conArchivo = lista.filter((r) => r.archivo);
 
@@ -516,7 +527,9 @@ function Biblioteca({ ctx }) {
       onDragOver=${(e) => { e.preventDefault(); setSobre(true); }} onDragLeave=${() => setSobre(false)}
       onDrop=${(e) => { e.preventDefault(); setSobre(false); subir([...e.dataTransfer.files]); }}>
       ${subiendo > 0 && html`<p class="st-subiendo"><i></i>Subiendo ${subiendo}…</p>`}
-      ${lista.length ? html`<div class="st-rejilla">${lista.map((r) => html`<${Tarjeta} key=${r.id} r=${r} ctx=${ctx} abrir=${() => setAbierto(r.id)} sel=${sel.has(r.id)} alternar=${r.archivo ? () => alternar(r.id) : null} />`)}</div>`
+      ${lista.length ? html`<div class="st-rejilla">${grupos.map((g) => (g.laminas
+        ? html`<${TarjetaCarrusel} key=${'g' + g.pieza.id + g.etiqueta} g=${g} abrir=${(r) => setAbierto(r.id)} sel=${g.ids.every((x) => sel.has(x))} alternar=${() => alternarGrupo(g.ids)} />`
+        : html`<${Tarjeta} key=${g.r.id} r=${g.r} ctx=${ctx} abrir=${() => setAbierto(g.r.id)} sel=${sel.has(g.r.id)} alternar=${g.r.archivo ? () => alternar(g.r.id) : null} />`))}</div>`
         : html`<button class="st-soltar grande" onClick=${() => input.current?.click()}>${I('subir')}<span>Arrastra aquí imágenes, videos o PDF${marca !== 'todas' ? ' de ' + (marcas.find((m) => m.id === marca)?.nombre || '') : ''}</span></button>`}
     </div>
     ${abierto && html`<${HojaRecurso} id=${abierto} ctx=${ctx} cerrar=${() => setAbierto(null)} />`}

@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '3.2'
+VERSION = '3.3'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -838,22 +838,247 @@ Responde SOLO con JSON: {{"piezas": {{"lamina-1": "<!DOCTYPE html>… completo"}
     return [todas[f'lamina-{i}'] for i in range(1, len(laminas) + 1)], todas.get('version-b')
 
 
+# ---------- 3.3 · Cambios pedidos: se parte del diseño elegido y se toca solo lo que pidió la persona ----------
+MIMES = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'svg': 'image/svg+xml'}
+
+
+def version_base(p, id_=None):
+    """La versión sobre la que se piden cambios: la indicada, la elegida o la vigente (sin elegir, la opción A de la última pareja)."""
+    vs = p.get('versiones') or []
+    for x in (id_, p.get('elegida')):
+        v = next((v for v in vs if x and v.get('id') == x), None)
+        if v:
+            return v
+    if len(vs) > 1 and vs[-1].get('etiqueta') == 'B' and vs[-2].get('etiqueta') == 'A':
+        return vs[-2]
+    return vs[-1] if vs else None
+
+
+def poner_al_frente(p):
+    """Al llegar una versión nueva, la elección y el visto bueno del médico eran de la anterior: se piden otra vez."""
+    p.pop('elegida', None)
+    if p.get('medicoOk'):
+        p['medicoOk'] = False
+
+
+def copy_nuevo(p, e, copy):
+    """Con cambios pedidos, el texto nuevo sustituye al anterior (que queda en un comentario)."""
+    antes, copy = (p.get('copy') or '').strip(), (copy or '').strip()
+    if not copy or copy == antes:
+        return
+    p['copy'] = copy
+    if antes:
+        p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'Copy anterior: ' + antes, 'sistema': True}]
+
+
+def guardar_fuente(b, marca, laminas, carpeta, subidos=None):
+    """Guarda en privado el diseño editable (HTML y los archivos que usa) para poder cambiarlo después. Regresa su ruta, o None."""
+    try:
+        archivos, subidos = {}, {} if subidos is None else subidos  # subidos: lo que A y B comparten se sube una vez
+        for n in sorted(os.listdir(carpeta)):
+            ext = n.rsplit('.', 1)[-1].lower()
+            if ext in MIMES and any(x and n in x for x in laminas):
+                if n not in subidos:
+                    ruta = f'{marca}/fuentes/{uid("fa")}.{ext}'
+                    with open(os.path.join(carpeta, n), 'rb') as f:
+                        b.subir(ruta, f.read(), MIMES[ext])
+                    subidos[n] = ruta
+                archivos[n] = subidos[n]
+        ruta = f'{marca}/fuentes/{uid("fu")}.json'
+        b.subir(ruta, json.dumps({'laminas': laminas, 'archivos': archivos}, ensure_ascii=False).encode(), 'application/json')
+        return ruta
+    except Exception as x:  # sin fuente todavía se puede cambiar la pieza, partiendo de la imagen
+        log('No se guardó el diseño editable:', str(x)[:200])
+        return None
+
+
+def leer_fuente(b, ruta, carpeta):
+    """Baja el diseño editable y sus archivos. Regresa la lista de HTML (None = esa lámina solo existe como imagen)."""
+    if not ruta:
+        return []
+    try:
+        d = json.loads(b.bajar(ruta))
+        for n, r in (d.get('archivos') or {}).items():
+            with open(os.path.join(carpeta, os.path.basename(n)), 'wb') as f:
+                f.write(b.bajar(r))
+        return d.get('laminas') or []
+    except Exception as x:
+        log('No se pudo leer el diseño editable, se parte de la imagen:', str(x)[:200])
+        return []
+
+
+def poner_logos(m, carpeta):
+    """Deja los logos de la marca en la carpeta y regresa su lista para el prompt."""
+    lista = []
+    for i, lg in enumerate([x for x in (m.get('logos') or []) if (x.get('src') or '').startswith('data:')][:4]):
+        src = lg['src']
+        ext = 'svg' if 'svg' in src[:30] else 'webp' if 'webp' in src[:30] else 'png'
+        nombre = ('logo' if i == 0 else f'logo-{i + 1}') + '.' + ext
+        if not os.path.exists(os.path.join(carpeta, nombre)):
+            with open(os.path.join(carpeta, nombre), 'wb') as f:
+                f.write(base64.b64decode(src.split(',', 1)[1]))
+        lista.append(f'«{nombre}» = {lg.get("nombre") or ("principal" if i == 0 else "variante")}')
+    return lista
+
+
+def subir_pdf(b, e, m, jpgs, carpeta, nombre, tema):
+    """PDF del carrusel (así lo publica LinkedIn). Regresa el id del recurso."""
+    pdf = pdf_de_jpgs(jpgs, os.path.join(carpeta, uid('pdf') + '.pdf'))
+    mini = os.path.join(carpeta, uid('mini') + '.jpg')
+    shutil.copy(jpgs[0], mini)
+    rid = uid('rc')
+    ruta = f"{m['id']}/{rid}-claude-carrusel.pdf"
+    with open(pdf, 'rb') as f:
+        datos = f.read()
+    b.subir(ruta, datos, 'application/pdf')
+    b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': nombre, 'tipo': 'documento', 'herramienta': 'Claude', 'nota': 'Carrusel en PDF para LinkedIn',
+                                  'archivo': {'ruta': ruta, 'mime': 'application/pdf', 'tam': len(datos), 'nombre': 'carrusel.pdf'},
+                                  'miniatura': data_url(jpg(mini, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+    return rid
+
+
+def trabajo_cambios(b, e, p, m, base):
+    """Aplica los cambios pedidos sobre las láminas de `base`. Lo que nadie pidió cambiar se queda exactamente igual (el mismo archivo)."""
+    w, h = FORMATOS.get(p.get('formato'), (1080, 1350))
+    carrusel = p.get('formato') == 'carrusel'
+    carpeta = tempfile.mkdtemp(prefix='puente-')
+    try:
+        recs = [r for r in (b.doc('studio_recursos', i) for i in base.get('recursos') or []) if r and (r.get('archivo') or {}).get('mime', '').startswith('image/')]
+        if not recs:
+            raise RuntimeError('No encontré las imágenes de la versión que hay que cambiar')
+        paso(b, e, 'Claude abre el diseño actual…')
+        fuente = leer_fuente(b, base.get('fuente'), carpeta)
+        logos = poner_logos(m, carpeta)
+        actual, partes = {}, []
+        for i, r in enumerate(recs, 1):
+            ext = r['archivo']['ruta'].rsplit('.', 1)[-1].lower()
+            img = os.path.join(carpeta, f'{base["id"]}-lamina-{i}.{ext}')  # con la versión en el nombre: un diseño anterior puede usar su propia imagen de fondo
+            with open(img, 'wb') as f:
+                f.write(b.bajar(r['archivo']['ruta']))
+            html = fuente[i - 1] if i <= len(fuente) else None
+            if html:
+                with open(os.path.join(carpeta, f'actual-{i}.html'), 'w', encoding='utf-8') as f:
+                    f.write(html)
+            actual[str(i)] = {'id': r['id'], 'img': img, 'html': html}
+            partes.append(f'lámina {i}: imagen «{os.path.basename(img)}», ' + (f'código «actual-{i}.html»' if html else 'sin código (solo la imagen)'))
+        previos = [c['texto'] for c in (p.get('comentarios') or []) if c.get('cambios') and c.get('texto') != e['cambios']][-3:]
+        prompt = f"""Eres el diseñador de «{m.get('nombre')}». Una persona del equipo revisó esta pieza de {p.get('red')} y pidió cambios. Haz SOLO lo que pide.
+
+CAMBIOS PEDIDOS: {e['cambios']}
+{('PEDIDOS ANTERIORES (ya atendidos; no los deshagas): ' + ' | '.join(previos)) if previos else ''}
+PIEZA ACTUAL ({w} × {h} px cada lámina), en esta carpeta: {'; '.join(partes)}.
+COPY ACTUAL DEL POST: {p.get('copy') or '(vacío)'}
+
+Cómo trabajar:
+1. Abre con Read las imágenes, y el código de las láminas que vayas a cambiar.
+2. Toca solo las láminas que lo necesiten. Todo lo que no se pidió cambiar (textos, colores, foto, composición) queda idéntico: parte del código actual y edítalo, no rediseñes.
+3. Si una lámina no tiene código, puedes reconstruirla en HTML lo más fiel posible a su imagen, o usar su imagen como fondo a sangre completa (<img src="{base['id']}-lamina-N…">) y tapar y reescribir solo la parte que cambia.
+4. Si el cambio es del texto del post, corrige el copy. Si no se pidió nada del copy, pon null.
+5. {'Puedes agregar, quitar o reordenar láminas solo si se pide.' if carrusel else 'La pieza es de una sola lámina.'}
+6. No puedes generar ni retocar fotografías: si se pide eso, no lo simules y dilo en "pendiente".
+Reglas del HTML: exactamente {w} × {h} px, body sin márgenes, overflow hidden, sin JavaScript ni imágenes externas (sí los archivos de esta carpeta). No inventes datos, cifras, URLs ni teléfonos.
+{('Logos: ' + '; '.join(logos)) if logos else ''}
+{'Contenido de salud (COFEPRIS): sin promesas de resultados, sin antes y después, sin pacientes identificables.' if m.get('medico') or es_salud(m) else ''}
+KIT DE MARCA
+{kit_texto(m)}
+
+Responde SOLO con JSON:
+{{"laminas": {{"2": "<!DOCTYPE html>… completo de la lámina 2 ya cambiada"}}, "orden": {json.dumps(list(actual))}, "copy": null, "nota": "qué cambiaste, en una frase", "pendiente": ""}}
+"laminas" lleva solo las que cambian (una lámina nueva usa la clave "nueva-1", "nueva-2"…). "orden" es la lista final de láminas. "pendiente": solo lo que SÍ se pidió y no pudiste hacer; vacío si hiciste todo (no pongas sugerencias)."""
+        paso(b, e, 'Claude hace los cambios que pediste…')
+        log('Claude cambia', p.get('tema') or p['id'])
+        r = json_de(preguntar_claude(prompt, 12, carpeta))
+        nuevas = {str(k): x for k, x in (r.get('laminas') or {}).items() if isinstance(x, str) and '<' in x and (str(k) in actual or (carrusel and str(k).startswith('nueva-')))}
+        orden = [str(k) for k in (r.get('orden') or []) if str(k) in actual or str(k) in nuevas] if carrusel else ['1']
+        orden = list(dict.fromkeys(orden)) or list(actual)
+        copy = r['copy'].strip() if isinstance(r.get('copy'), str) else ''
+        cambio_copy = bool(copy) and copy != (p.get('copy') or '').strip()
+        if not nuevas and not cambio_copy and orden == list(actual):
+            raise RuntimeError('No pude hacer ese cambio: ' + (str(r.get('pendiente') or r.get('nota') or '') or 'explícalo con más detalle')[:300])
+        hechas = {}
+        for k in [k for k in orden if k in nuevas]:
+            paso(b, e, 'Convirtiendo el cambio en imagen…')
+            hechas[k] = png_de_html(nuevas[k], w, h, carpeta, 'cambio-' + k)
+        if hechas:  # Claude compara el antes y el después; si esto falla, se queda la primera versión
+            try:
+                paso(b, e, 'Claude revisa que quedó como lo pediste…')
+                lista = '; '.join((f'antes «{os.path.basename(actual[k]["img"])}» → ' if k in actual else 'nueva → ') + f'después «cambio-{k}.png» (código «cambio-{k}.html»)' for k in hechas)
+                q = json_de(preguntar_claude(f"""Revisa los cambios de una pieza. Pedido: {e['cambios']}
+Abre con Read cada par: {lista}.
+Comprueba que se hizo lo pedido, que NO cambió nada más, y que no hay texto cortado, encimado o ilegible. Corrige solo lo que esté mal, con el HTML completo ({w} × {h} px, sin JavaScript ni imágenes externas).
+Responde SOLO con JSON: {{"laminas": {{"2": "<!DOCTYPE html>…"}}}} o {{"laminas": {{}}}} si todo está bien.""", 8, carpeta))
+                for k, x in (q.get('laminas') or {}).items():
+                    if str(k) in hechas and isinstance(x, str) and '<' in x and len(x) > 200:
+                        nuevas[str(k)] = x
+                        hechas[str(k)] = png_de_html(x, w, h, carpeta, f'cambio-{k}')
+            except Exception as x:
+                log('No se pudo revisar el cambio:', str(x)[:200])
+                for k in hechas:
+                    hechas[k] = png_de_html(nuevas[k], w, h, carpeta, 'cambio-' + k)
+        nombre = (p.get('tema') or 'pieza')[:40]
+        n_v = len(p.get('versiones') or []) + 1
+        ids, jpgs, htmls = [], [], []
+        for i, k in enumerate(orden, 1):
+            if k in hechas:
+                rid = uid('rc')
+                ruta = f"{m['id']}/{rid}-claude-{i}.png"
+                with open(hechas[k], 'rb') as f:
+                    datos = f.read()
+                b.subir(ruta, datos, 'image/png')
+                b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': f'{nombre} · {i} (v{n_v})' if len(orden) > 1 else f'{nombre} (v{n_v})', 'tipo': 'imagen', 'herramienta': 'Claude',
+                                              'nota': p.get('tema') or '', 'archivo': {'ruta': ruta, 'mime': 'image/png', 'tam': len(datos), 'nombre': f'lamina-{i}.png'},
+                                              'miniatura': data_url(jpg(hechas[k], 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
+                ids.append(rid)
+                htmls.append(nuevas[k])
+                jpgs.append(jpg(hechas[k]))
+            else:
+                ids.append(actual[k]['id'])
+                htmls.append(actual[k]['html'])
+                jpgs.append(jpg(actual[k]['img']))
+        paso(b, e, 'Guardando la versión nueva…')
+        if carrusel and len(jpgs) > 1:
+            ids.append(subir_pdf(b, e, m, jpgs, carpeta, f'{nombre} (v{n_v}) · PDF', p.get('tema')))
+        fuente_n = guardar_fuente(b, m['id'], htmls, carpeta) if any(htmls) else None
+        p = b.doc('studio_piezas', e['pieza']) or p  # se relee por si alguien la editó mientras tanto
+        vs = p.get('versiones') or []
+        v = {'id': 'v%d' % (len(vs) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': '', 'de': base['id'], 'cambios': e['cambios']}
+        if fuente_n:
+            v['fuente'] = fuente_n
+        if base.get('foto'):
+            v['foto'] = base['foto']
+        p['versiones'] = vs + [v]
+        poner_al_frente(p)
+        if cambio_copy:
+            copy_nuevo(p, e, copy)
+        nota = f'Versión {len(vs) + 1} con los cambios: ' + str(r.get('nota') or 'listos')[:500].rstrip('. ')
+        if r.get('pendiente'):
+            nota += '. Falta: ' + str(r['pendiente'])[:400].rstrip('. ')
+        if p.get('metricool'):
+            nota += '. El borrador que ya está en Metricool tiene la versión anterior: bórralo ahí y vuelve a mandar la pieza'
+        p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
+        p['estado'] = 'revision' if (p.get('copy') or '').strip() else 'produccion'
+        p['actualizado'] = ahora()
+        b.guardar('studio_piezas', p)
+    finally:
+        shutil.rmtree(carpeta, ignore_errors=True)
+    destino = '#/studio/pieza/' + p['id']
+    for quien in dict.fromkeys(x for x in (m.get('aprueba'), e.get('por')) if x):
+        b.avisar(quien, f"Claude hizo los cambios de «{p.get('tema') or 'pieza'}»: está por aprobar.", destino)
+    return 'cambios hechos' + (' (con algo pendiente)' if r.get('pendiente') else '')
+
+
 def trabajo_pieza(b, e):
     p = b.doc('studio_piezas', e['pieza'])
     m = b.doc('studio_marcas', e['marca'])
     if not p or not m:
         raise RuntimeError('La pieza o la marca ya no existe')
+    if e.get('cambios') and version_base(p, e.get('base')):
+        return trabajo_cambios(b, e, p, m, version_base(p, e.get('base')))
     w, h = FORMATOS.get(p.get('formato'), (1080, 1350))
     if not w:
         w, h = 1080, 1350
     carpeta = tempfile.mkdtemp(prefix='puente-')
-    archivos_logo = []
-    for i, lg in enumerate([x for x in (m.get('logos') or []) if (x.get('src') or '').startswith('data:')][:4]):
-        src = lg['src']
-        ext = 'svg' if 'svg' in src[:30] else 'webp' if 'webp' in src[:30] else 'png'
-        nombre = ('logo' if i == 0 else f'logo-{i + 1}') + '.' + ext
-        open(os.path.join(carpeta, nombre), 'wb').write(base64.b64decode(src.split(',', 1)[1]))
-        archivos_logo.append(f'«{nombre}» = {lg.get("nombre") or ("principal" if i == 0 else "variante")}')
+    archivos_logo = poner_logos(m, carpeta)
     if archivos_logo:
         txt_logo = ('Archivos de marca en la misma carpeta (úsalos con <img src="…">, sin deformarlos ni cambiarles el color; elige la versión según el fondo): '
                     + '; '.join(archivos_logo) + '. Usa solo estos logos: no dibujes ni inventes otro logotipo.')
@@ -967,6 +1192,8 @@ def trabajo_pieza(b, e):
                                           'archivo': {'ruta': ruta, 'mime': 'image/png', 'tam': len(datos), 'nombre': 'version-b.png'},
                                           'miniatura': data_url(jpg(png, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
             ids_b = [rid] + (ids[1:len(laminas)] if carrusel else [])
+            if carrusel and len(jpgs) > 1:  # la B también lleva su PDF: si no, LinkedIn la recibiría como fotos sueltas
+                ids_b.append(subir_pdf(b, e, m, [jpg(png)] + jpgs[1:], carpeta, base_nombre + ' · versión B · PDF', p.get('tema')))
         except Exception as x:
             log('No salió la versión B:', x)
     paso(b, e, 'Guardando en la Biblioteca…')
@@ -983,16 +1210,10 @@ def trabajo_pieza(b, e):
                                       'miniatura': data_url(jpg(ruta_foto, 480, 80)), 'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
         rid_foto = rid
     if carrusel and len(jpgs) > 1:  # LinkedIn publica carruseles como documento PDF
-        pdf = pdf_de_jpgs(jpgs, os.path.join(carpeta, 'carrusel.pdf'))
-        rid = uid('rc')
-        ruta = f"{m['id']}/{rid}-claude-carrusel.pdf"
-        datos = open(pdf, 'rb').read()
-        b.subir(ruta, datos, 'application/pdf')
-        b.guardar('studio_recursos', {'id': rid, 'marca': m['id'], 'nombre': base_nombre + ' · PDF', 'tipo': 'documento', 'herramienta': 'Claude',
-                                      'nota': 'Carrusel en PDF para LinkedIn', 'archivo': {'ruta': ruta, 'mime': 'application/pdf', 'tam': len(datos), 'nombre': 'carrusel.pdf'},
-                                      'miniatura': data_url(jpg(png_de_html(laminas[0], w, h, carpeta, 'portada'), 480, 80)),
-                                      'creado': ahora(), 'actualizado': ahora(), 'por': e.get('por')})
-        ids.append(rid)
+        ids.append(subir_pdf(b, e, m, jpgs, carpeta, base_nombre + ' · PDF', p.get('tema')))
+    subidos = {}
+    fuente_a = guardar_fuente(b, m['id'], laminas, carpeta, subidos)
+    fuente_b = guardar_fuente(b, m['id'], [html_b] + (laminas[1:] if carrusel else []), carpeta, subidos) if ids_b else None
     shutil.rmtree(carpeta, ignore_errors=True)
     # Se relee la pieza justo antes de guardar, por si alguien la editó mientras Claude trabajaba.
     p = b.doc('studio_piezas', e['pieza']) or p
@@ -1001,7 +1222,12 @@ def trabajo_pieza(b, e):
     versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'A' if ids_b else ''})
     if ids_b:
         versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids_b, 'cuando': ahora(), 'por': e.get('por'), 'motor': herr_b, 'etiqueta': 'B'})
+        if fuente_b:
+            versiones[-1]['fuente'] = fuente_b
+    if fuente_a:
+        versiones[n_ant]['fuente'] = fuente_a
     p['versiones'] = versiones
+    poner_al_frente(p)
     if r.get('copy') and not (p.get('copy') or '').strip():
         p['copy'] = r['copy']
     nota = (f'Dos propuestas (versiones {n_ant + 1} y {n_ant + 2}): A de Claude y B de {herr_b}' if ids_b else 'Claude hizo la versión %d' % len(versiones)) + (f' con foto de {herr_foto}' if ruta_foto else '') + ('' if p.get('copy') == r.get('copy') or not r.get('copy') else '. Su propuesta de copy: ' + r['copy'][:1500])
@@ -1229,6 +1455,7 @@ def trabajo_parrilla(b, e):
 TAREA: propone el contenido de esta marca del {desde} al {hasta}: {total} piezas repartidas en ese periodo
 (días hábiles, sin amontonar dos en el mismo día de la misma red).
 {('MEZCLA EXACTA (formato: cantidad): ' + json.dumps(mezcla)) if mezcla else ''}
+Un carrusel es UNA sola pieza con varias láminas: nunca pongas sus láminas como piezas separadas.
 {('REDES: ' + ', '.join(e['redes'])) if e.get('redes') else 'Redes: las de sus perfiles.'}
 {('YA PLANEADO (no repetir temas ni días): ' + ' | '.join(ya[:40])) if ya else ''}
 {('INDICACIONES, CAMPAÑAS Y FECHAS: ' + e['indicaciones']) if e.get('indicaciones') else ''}
@@ -1242,7 +1469,7 @@ Responde SOLO con JSON, sin texto antes ni después:
     r = json_de(preguntar_claude(prompt))
     n = 0
     disenar = 0
-    for x in (r.get('piezas') or [])[:40]:
+    for x in (r.get('piezas') or [])[:min(40, max(1, int(total)))]:
         f = str(x.get('fecha') or '')[:10]
         if not (desde <= f <= hasta):
             continue
@@ -1349,12 +1576,12 @@ def subir_video(b, e, m, p, ruta_mp4, carpeta):
 def cerrar_pieza(b, e, m, ids, nota, copy=None):
     p = b.doc('studio_piezas', e['pieza'])
     versiones = p.get('versiones') or []
-    n_ant = len(versiones)
-    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'A' if ids_b else ''})
-    if ids_b:
-        versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids_b, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': 'B'})
+    versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': ids, 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude', 'etiqueta': '', **({'cambios': e['cambios']} if e.get('cambios') else {})})
     p['versiones'] = versiones
-    if copy and not (p.get('copy') or '').strip():
+    poner_al_frente(p)
+    if e.get('cambios'):
+        copy_nuevo(p, e, copy)
+    elif copy and not (p.get('copy') or '').strip():
         p['copy'] = copy
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': nota, 'sistema': True}]
     p['estado'] = 'revision' if (p.get('copy') or '').strip() else 'produccion'
@@ -1363,7 +1590,7 @@ def cerrar_pieza(b, e, m, ids, nota, copy=None):
     ruta = '#/studio/pieza/' + p['id']
     if p['estado'] == 'revision':
         b.avisar(m.get('aprueba'), f"Claude terminó «{p.get('tema') or 'pieza'}» de {m['nombre']}: está por aprobar.", ruta)
-    b.avisar(e.get('por'), f"Claude terminó {'dos propuestas (A y B)' if ids_b else 'la versión ' + str(len(versiones))} de «{p.get('tema') or 'pieza'}».", ruta)
+    b.avisar(e.get('por'), f"Claude terminó la versión {len(versiones)} de «{p.get('tema') or 'pieza'}».", ruta)
 
 
 def trabajo_video(b, e):
@@ -1390,7 +1617,17 @@ def trabajo_video(b, e):
     else:
         dur = int(p.get('duracion') or 10)
         partes.append(f'Crea una animación de marca de {dur} segundos y renderízala a ./salida/final.mp4.')
-    if e.get('indicaciones'):
+    base = version_base(p, e.get('base')) if e.get('cambios') else None
+    if base:  # 3.3 · cambios sobre el video que ya existe
+        rec = next((r for r in (b.doc('studio_recursos', i) for i in base.get('recursos') or []) if r and (r.get('archivo') or {}).get('mime', '').startswith('video/')), None)
+        if rec:
+            with open(os.path.join(carpeta, 'entrada', 'version-anterior.mp4'), 'wb') as f:
+                f.write(b.bajar(rec['archivo']['ruta']))
+            partes.append('La versión anterior está en ./entrada/version-anterior.mp4. Mírala primero: el resultado debe ser igual salvo los CAMBIOS PEDIDOS. '
+                          'Si basta con editarla, parte de ella; si hay que rehacer textos o cortes, vuelve al material original.')
+        partes.append('CAMBIOS PEDIDOS (haz solo esto): ' + e['cambios'])
+        partes.append('Texto actual del post (en copy.txt déjalo igual, salvo que el cambio lo pida): ' + (p.get('copy') or ''))
+    elif e.get('indicaciones'):
         partes.append('INDICACIONES EXTRA: ' + e['indicaciones'])
     log('Claude hace el video', p.get('tema') or p['id'])
     resumen = claude_agente('\n\n'.join(partes), SISTEMA_VIDEO, carpeta)
@@ -1476,7 +1713,14 @@ def trabajo_seo(b, e):
     f = p.get('formato')
     if f not in SEO_PEDIDO:
         raise RuntimeError('Formato sin trabajo de SEO: ' + str(f))
-    prompt = (e.get('prompt') or '') + '\n\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n\n') if e.get('indicaciones') else '') + SEO_PEDIDO[f]
+    prompt = (e.get('prompt') or '') + '\n\n' + (('INDICACIONES EXTRA: ' + e['indicaciones'] + '\n\n') if e.get('indicaciones') and not e.get('cambios') else '') + SEO_PEDIDO[f]
+    if e.get('cambios'):
+        logo0 = (m.get('logos') or [{}])[0].get('src') or ''
+        hoy = {k: p[k] for k in ('semrush', 'seo', 'anuncios', 'google') if p.get(k)}
+        if p.get('landing'):
+            hoy['landing'] = p['landing'].replace(logo0, 'LOGO') if logo0 else p['landing']
+        prompt += ('\n\nYA HAY UNA VERSIÓN. No la hagas de nuevo ni investigues otra vez salvo que haga falta: aplica SOLO los cambios pedidos, deja lo demás igual y responde con el mismo JSON completo.'
+                   '\nCAMBIOS PEDIDOS: ' + e['cambios'] + '\nVERSIÓN ACTUAL: ' + json.dumps(dict(hoy, copy=p.get('copy') or ''), ensure_ascii=False))
     log('Claude trabaja', f, p.get('tema') or p['id'])
     r = json_de(claude_semrush(prompt))
     p = b.doc('studio_piezas', e['pieza']) or p
@@ -1486,7 +1730,10 @@ def trabajo_seo(b, e):
     if r.get('landing'):
         logo = (m.get('logos') or [{}])[0].get('src') or ''
         p['landing'] = r['landing'].replace('src="LOGO"', f'src="{logo}"') if logo else r['landing']
-    if r.get('copy') and not (p.get('copy') or '').strip():
+    if e.get('cambios'):
+        copy_nuevo(p, e, r.get('copy'))
+        poner_al_frente(p)
+    elif r.get('copy') and not (p.get('copy') or '').strip():
         p['copy'] = r['copy']
     versiones = p.get('versiones') or []
     versiones.append({'id': 'v%d' % (len(versiones) + 1), 'recursos': [], 'cuando': ahora(), 'por': e.get('por'), 'motor': 'Claude'})
@@ -2107,7 +2354,8 @@ def trabajo_copy(b, e):
     prompt = f"""Escribe el texto de un post de solo texto (sin imagen) para {p.get('red')} de la marca «{m.get('nombre')}».
 Tema: {p.get('tema') or ''}
 {('Ángulo: ' + p['brief']) if p.get('brief') else ''}
-{('INDICACIONES EXTRA: ' + e['indicaciones']) if e.get('indicaciones') else ''}
+{('INDICACIONES EXTRA: ' + e['indicaciones']) if e.get('indicaciones') and not e.get('cambios') else ''}
+{('TEXTO ACTUAL: ' + (p.get('copy') or '') + chr(10) + 'CAMBIOS PEDIDOS (haz solo esto y deja lo demás igual): ' + e['cambios']) if e.get('cambios') else ''}
 Gancho en la primera línea, párrafos cortos, cierre con pregunta o llamada a la acción, con el tono exacto de la marca.
 {'Contenido de salud: sin promesas de curación ni datos de pacientes (COFEPRIS).' if m.get('medico') else ''}
 KIT DE MARCA
@@ -2118,7 +2366,11 @@ Responde SOLO JSON: {{"copy": "…"}}"""
     if not (r.get('copy') or '').strip():
         raise RuntimeError('Claude no regresó texto')
     p = b.doc('studio_piezas', e['pieza']) or p
-    if (p.get('copy') or '').strip():
+    if e.get('cambios'):
+        copy_nuevo(p, e, r['copy'])
+        poner_al_frente(p)
+        nota = 'Claude hizo los cambios en el texto'
+    elif (p.get('copy') or '').strip():
         nota = 'Claude propuso otro copy: ' + r['copy'][:1500]
     else:
         p['copy'], nota = r['copy'], 'Claude escribió el copy'

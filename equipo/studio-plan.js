@@ -6,7 +6,8 @@ import { I } from './ui.js?v=202612301600';
 import { guardarStudio, prefsDe, guardarPrefs } from './store.js?v=202612301600';
 import { Cabecera, Logo, marcasDe } from './studio.js?v=202612301600';
 import { FORMATOS, ESTADOS, promptPieza, puenteActivo } from './studio-redes.js?v=202612301600';
-import { ImgGrande } from './studio-galeria.js?v=202612301600';
+import { ImgGrande, Carrusel, CarruselAB } from './studio-galeria.js?v=202612301600';
+import { versionVigente, parejaDe, laminasDe } from './studio-menu.js?v=202612301600';
 import { fechaCorta } from './studio-crear2.js?v=202612301600';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -17,7 +18,7 @@ const mas = (f, n) => { const d = new Date(f + 'T12:00'); d.setDate(d.getDate() 
 const fmtT = (id) => (FORMATOS.find((f) => f.id === id) || {}).t || id;
 const estadoT = (id) => ESTADOS.find((e) => e.id === id)?.t || id;
 const VISUALES = ['post45', 'post11', 'carrusel', 'story', 'horizontal', 'infografia'];
-const ultima = (p) => (p.versiones || []).find((x) => x.id === p.elegida) || (p.versiones || [])[(p.versiones || []).length - 1];
+const ultima = versionVigente;
 const portada = (db, p) => { const v = ultima(p); return v && (db.studio_recursos || []).find((r) => r.id === v.recursos?.[0]); };
 const ICO = (f) => (FORMATOS.find((x) => x.id === f)?.video ? 'video' : ['blog', 'landing', 'meta', 'google'].includes(f) ? 'documento' : f === 'texto' ? 'nota' : 'diseno');
 
@@ -117,8 +118,9 @@ function Panel({ id, db, yo, toast, cerrar }) {
   const p = (db.studio_piezas || []).find((x) => x.id === id);
   const m = p && (db.studio_marcas || []).find((x) => x.id === p.marca);
   if (!p || !m) return null;
-  const vs = p.versiones || [];
-  const ab = vs.length >= 2 && vs[vs.length - 1].etiqueta === 'B' ? [vs[vs.length - 2], vs[vs.length - 1]] : null;
+  const vig = versionVigente(p);
+  const ab = parejaDe(p, vig);
+  const carrusel = p.formato === 'carrusel' && laminasDe(db, vig).length > 1;
   const rec = (v) => v && (db.studio_recursos || []).find((r) => r.id === v.recursos?.[0]);
   const cambiar = (c) => guardarStudio('studio_piezas', { ...p, ...c }, yo);
   const disenar = () => {
@@ -128,7 +130,8 @@ function Panel({ id, db, yo, toast, cerrar }) {
   return html`<div class="pl-velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}>
     <aside class="pl-panel" role="dialog" aria-label=${p.tema || 'Pieza'}>
       <div class="pl-panel-cab"><${Logo} m=${m} /><b>${m.nombre}</b><button class="gv-x oscuro" aria-label="Cerrar" onClick=${cerrar}>×</button></div>
-      ${ab ? html`<div class="pl-ab">${ab.map((v) => { const r = rec(v); return html`<button key=${v.id} type="button" class=${p.elegida === v.id ? 'on' : ''} onClick=${() => cambiar({ elegida: v.id })}>${r && html`<${ImgGrande} r=${r} />`}<span>Opción ${v.etiqueta}${p.elegida === v.id ? ' · elegida' : ''}</span></button>`; })}</div>`
+      ${carrusel ? (ab ? html`<${CarruselAB} db=${db} p=${p} pareja=${ab} elegir=${(v) => cambiar({ elegida: v.id })} />` : html`<${Carrusel} laminas=${laminasDe(db, vig)} titulo=${p.tema || 'Carrusel'} />`)
+        : ab ? html`<div class="pl-ab">${ab.map((v) => { const r = rec(v); return html`<button key=${v.id} type="button" class=${p.elegida === v.id ? 'on' : ''} onClick=${() => cambiar({ elegida: v.id })}>${r && html`<${ImgGrande} r=${r} />`}<span>Opción ${v.etiqueta}${p.elegida === v.id ? ' · elegida' : ''}</span></button>`; })}</div>`
         : rec(ultima(p)) ? html`<div class="pl-img"><${ImgGrande} r=${rec(ultima(p))} /></div>` : html`<div class="pl-img vacio">${I(ICO(p.formato))}<span>${p.estado === 'produccion' ? 'Claude la está haciendo…' : 'Aún sin diseño'}</span></div>`}
       <h3>${p.tema || 'Sin tema'}</h3>
       <p class="pl-meta"><span class="sr-estado" data-e=${p.estado}>${estadoT(p.estado)}</span>${p.red} · ${fmtT(p.formato)}${p.detalles?.laminas ? ` · ${p.detalles.laminas} láminas` : ''}</p>

@@ -5,6 +5,7 @@ import { I } from './ui.js?v=202612301600';
 import { guardarMarca, cambiarRecurso } from './store.js?v=202612301600';
 import { subirRecursos } from './studio.js?v=202612301600';
 import { personasListas } from './studio-personas.js?v=202612301600';
+import { agruparCarruseles } from './studio-menu.js?v=202612301600';
 import { Rejilla, posesDe } from './studio-galeria.js?v=202612301600';
 import { FORMATOS, ESTADOS } from './studio-redes.js?v=202612301600';
 import { fechaCorta } from './studio-crear2.js?v=202612301600';
@@ -71,7 +72,7 @@ export function TodoCliente({ m, db, yo, toast }) {
       <button type="button" class="st-soltar" onClick=${() => input.current?.click()} onDragOver=${(e) => e.preventDefault()} onDrop=${(e) => { e.preventDefault(); subir([...e.dataTransfer.files]); }}>
         ${I('subir')}<span>${sub ? `Subiendo ${sub}…` : 'Arrastra o elige fotos, logos, briefs, PDFs, presentaciones…'}</span></button>
       <input ref=${input} type="file" multiple hidden onChange=${(e) => { subir([...e.target.files]); e.target.value = ''; }} />
-      ${imgs.length > 0 && html`<${Rejilla} items=${imgs.slice(0, 12).map((r) => ({ r, titulo: r.nombre, etiqueta: r.ia ? 'IA' : '' }))} />`}
+      ${imgs.length > 0 && html`<${Rejilla} items=${agruparCarruseles(db, imgs).slice(0, 12).map((g) => (g.laminas ? g : { r: g.r, titulo: g.r.nombre, etiqueta: g.r.ia ? 'IA' : '' }))} />`}
       ${docs.length > 0 && html`<p class="cz-sub">Además ${docs.length} documento${docs.length > 1 ? 's' : ''} y video${docs.length > 1 ? 's' : ''} en la Biblioteca.</p>`}
     </section>
 

@@ -7,7 +7,7 @@ import { I } from './ui.js?v=202612301600';
 import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio, nube } from './store.js?v=202612301600';
 import { subirArchivoStudio } from './nube.js?v=202612301600';
 import { Cabecera, Logo, marcasDe, miniaturaDe } from './studio.js?v=202612301600';
-import { Espacios } from './studio-menu.js?v=202612301600';
+import { Espacios, versionVigente } from './studio-menu.js?v=202612301600';
 import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, mediosDe } from './studio-redes.js?v=202612301600';
 import { fechaCorta } from './studio-crear2.js?v=202612301600';
 
@@ -16,7 +16,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const mas = (f, n) => { const d = new Date(f + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
 const hoyIso = () => iso(new Date());
 const fmtT = (id) => (FORMATOS.find((f) => f.id === id) || {}).t || id;
-const ultima = (p) => (p.versiones || []).find((x) => x.id === p.elegida) || (p.versiones || [])[(p.versiones || []).length - 1];
+const ultima = versionVigente;
 const portada = (db, p) => { const v = ultima(p); return v && (db.studio_recursos || []).find((r) => r.id === v.recursos?.[0]); };
 const ICO = (f) => (FORMATOS.find((x) => x.id === f)?.video ? 'video' : ['blog', 'landing', 'meta', 'google'].includes(f) ? 'documento' : f === 'texto' ? 'nota' : 'diseno');
 const REDES = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'Blog'];

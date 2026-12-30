@@ -38,7 +38,7 @@ export function ProgresoEncargos({ db, yo, puente }) {
   const cerrar = (id) => { const l = [...cerrados, id]; setCerrados(l); try { sessionStorage.setItem('studio-encargos-cerrados', JSON.stringify(l)); } catch (_) { /* nada */ } };
   return html`<div class="pg-pila" role="status" aria-live="polite">${mios.map((e) => {
     const [t0, esperado] = TIPO[e.tipo];
-    const t = e.tipo === 'parrilla' && e.rapido ? (e.cuantas === 1 ? 'Pieza con Claude' : 'Piezas con Claude') : e.tipo === 'parrilla' && e.auto ? 'Automático' : t0;
+    const t = e.cambios ? 'Cambios' : e.tipo === 'parrilla' && e.rapido ? (e.cuantas === 1 ? 'Pieza con Claude' : 'Piezas con Claude') : e.tipo === 'parrilla' && e.auto ? 'Automático' : t0;
     const desde = (ahora - new Date(e.empezo || e.creado).getTime()) / 1000;
     const pct = e.estado === 'listo' ? 100 : e.estado === 'trabajando' ? Math.min(92, Math.round((desde / esperado) * 100)) : 4;
     const fila = e.estado === 'pendiente' && !puente;

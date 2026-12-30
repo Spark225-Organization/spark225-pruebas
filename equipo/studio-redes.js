@@ -1,13 +1,13 @@
 // Portal Studio · bloque 2 · Redes (14 dic 2026): parrilla mensual por marca, piezas con versiones,
 // prompts para ChatGPT y Gemini, aprobación del dueño de la marca y CSV para Metricool (borrador; nada se publica solo).
 // El puente de Claude (bloque 2b) toma después los encargos de «Pedir a Claude».
-import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
+import { html, useState, useRef, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I, Avatar } from './ui.js?v=202612301600';
 import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612301600';
 import { enlaceArchivoStudio } from './nube.js?v=202612301600';
 import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612301600';
 import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612301600';
-import { Visor, ImgGrande, posesDe } from './studio-galeria.js?v=202612301600';
+import { Visor, ImgGrande, posesDe, Carrusel, CarruselAB } from './studio-galeria.js?v=202612301600';
 import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612301600';
 
 export const FORMATOS = [
@@ -49,7 +49,7 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
-import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612301600';
+import { puedeAprobar, porAprobarDe, versionVigente, parejaDe, laminasDe } from './studio-menu.js?v=202612301600';
 import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
@@ -70,8 +70,29 @@ function EstadoEncargo({ e, db }) {
   if (e.estado === 'error') return html`<p class="sr-encargo error">Claude no pudo: ${e.error}</p>`;
   return null;
 }
-// La versión elegida (A o B) manda al publicar; si nadie eligió, la última.
-const ultimaVersion = (p) => (p.versiones || []).find((x) => x.id === p.elegida) || (p.versiones || [])[(p.versiones || []).length - 1];
+const ultimaVersion = versionVigente;
+// 30 dic · Pedir cambios = Claude los hace en ese momento, sobre la versión que se está viendo. Regresa el aviso para la persona.
+// Lo que no hizo Claude (diseño propio, videos subidos a mano) queda anotado para su autor.
+export const encargoVivo = (db, p) => encargoDe(db, (e) => e.pieza === p.id && !['parrilla', 'metricool', 'wordpress'].includes(e.tipo) && enCurso(e));
+export function pedirCambiosA(p, m, texto, db, yo) {
+  const base = versionVigente(p);
+  const f = formato(p.formato);
+  const deClaude = !base || base.motor !== 'Diseño propio';
+  let tipo = 'pieza'; let prompt = '';
+  if (esSeo(p.formato)) { tipo = 'seo'; prompt = promptSeo(p, m, db); }
+  else if (p.formato === 'texto') tipo = 'copy';
+  else if (f.video) {
+    const tv = p.tipoVideo || 'grabado';
+    tipo = base?.motor !== 'Claude' ? null : tv === 'animacion' ? 'video_animar' : tv === 'grabado' && p.video_drive ? 'video_editar' : null;
+    if (tipo) prompt = promptVideo(p, m, db, tv);
+  } else { tipo = deClaude ? 'pieza' : null; prompt = promptPieza(p, m, db, 'Claude'); }
+  guardarStudio('studio_piezas', { ...p, estado: 'cambios', comentarios: [...(p.comentarios || []), { quien: yo, cuando: new Date().toISOString(), texto, cambios: true }] }, yo);
+  if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, `${nombreDe(db, yo)} pidió cambios en «${p.tema || 'pieza'}»: ${texto.slice(0, 80)}`, '#/studio/pieza/' + p.id);
+  if (!tipo) return 'Cambios anotados: esta versión no la hizo Claude, sube tú la corregida';
+  // «indicaciones» repite el pedido para las Macs que aún tengan un puente anterior al 3.3.
+  guardarStudio('studio_encargos', { tipo, pieza: p.id, marca: m.id, prompt, indicaciones: 'CAMBIOS PEDIDOS: ' + texto, cambios: texto, base: base?.id || null, estado: 'pendiente' }, yo);
+  return puenteActivo(db) ? 'Claude ya está haciendo los cambios' : 'En fila: se hace cuando la Mac del puente esté prendida';
+}
 const nombreDe = (db, id) => db.personas.find((x) => x.id === id)?.corto || 'Alguien';
 
 export function promptPieza(p, m, db, motor) {
@@ -265,6 +286,8 @@ export function PiezaVista({ id, ctx }) {
   const [verVersion, setVerVersion] = useState(null);
   const [visor, setVisor] = useState(null);
   const [promptFoto, setPromptFoto] = useState(null);
+  const nVersiones = (p?.versiones || []).length;
+  useEffect(() => { setVerVersion(null); }, [id, nVersiones]); // al llegar una versión nueva, se muestra esa
   if (!p) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">Esta pieza ya no existe.</p><a class="btn" href="#/studio/redes">Ver parrilla</a></section>`;
   const m = marcaDe(db, p.marca);
   if (!m) return html`<${Cabecera} titulo="Pieza" /><section class="pt-panel"><p class="pt-vacio">La marca de esta pieza ya no existe.</p></section>`;
@@ -277,15 +300,20 @@ export function PiezaVista({ id, ctx }) {
   const avisarAprobador = (texto) => { if (aprobador && !mismaPersona(aprobador, yo)) avisoStudio(aprobador, texto, ruta); };
   const avisarAutor = (texto) => { if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, texto, ruta); };
   const versiones = p.versiones || [];
-  const vi = verVersion ?? versiones.length - 1;
+  const viVig = versiones.indexOf(versionVigente(p));
+  const vi = verVersion !== null && versiones[verVersion] ? verVersion : viVig;
   const v = versiones[vi];
   const recs = (v?.recursos || []).map((rid) => recursoDe(db, rid)).filter(Boolean);
   // A y B lado a lado: la pareja de la versión que se ve.
-  const pareja = v?.etiqueta === 'A' && versiones[vi + 1]?.etiqueta === 'B' ? [v, versiones[vi + 1]] : v?.etiqueta === 'B' && versiones[vi - 1]?.etiqueta === 'A' ? [versiones[vi - 1], v] : null;
+  const pareja = parejaDe(p, v);
+  const laminas = laminasDe(db, v);
+  const esCarrusel = laminas.length > 1;
   // Todas las imágenes de todas las versiones, para el visor (de la más nueva a la más vieja).
   const todas = versiones.map((x, i) => ({ x, i })).reverse().flatMap(({ x, i }) => (x.recursos || []).map((rid) => recursoDe(db, rid))
     .filter((r) => r?.archivo && (r.archivo.mime || '').startsWith('image/')).map((r, j, arr) => ({ r, vid: x.id, titulo: `Versión ${i + 1}${x.etiqueta ? ' · opción ' + x.etiqueta : ''}${arr.length > 1 ? ' · lámina ' + (j + 1) : ''}`, etiqueta: (i + 1) + (x.etiqueta || '') })));
-  const abrirVisor = (r) => { const k = todas.findIndex((t) => t.r.id === r.id); if (k >= 0) setVisor(k); else setVerRec(r.id); };
+  // Desde un carrusel, el visor solo pasa entre sus láminas; «Ver todas» sigue mostrando todas las versiones.
+  const abrirLaminas = (r, x = v) => setVisor({ items: laminasDe(db, x).map((y, j, a) => ({ r: y, vid: x.id, titulo: `${p.tema || 'Carrusel'}${x.etiqueta ? ' · opción ' + x.etiqueta : ''} · lámina ${j + 1} de ${a.length}`, etiqueta: String(j + 1) })), i: laminasDe(db, x).findIndex((y) => y.id === r.id) });
+  const abrirVisor = (r) => { const k = todas.findIndex((t) => t.r.id === r.id); if (k >= 0) setVisor({ items: todas, i: k }); else setVerRec(r.id); };
   const elegir = (x) => { const n = versiones.indexOf(x) + 1; cambiar({ elegida: x.id, ...comentar(`Eligió la opción ${x.etiqueta || ''} (versión ${n})`, { sistema: true }) }); toast(`Opción ${x.etiqueta || n} elegida`); };
   const redes = [...new Set([...(m.perfiles || []).map((x) => x.red), ...REDES])];
   const limite = LIMITE_COPY[p.red];
@@ -294,7 +322,7 @@ export function PiezaVista({ id, ctx }) {
     setSubiendo(files.length);
     const ids = await subirRecursos(files, m.id, yo, toast, { herramienta: p.motor === 'Diseño propio' ? 'Diseño propio' : p.motor, nota: p.tema || '' }, () => setSubiendo((n) => n - 1));
     if (!ids.length) return;
-    cambiar({ versiones: [...versiones, { id: 'v' + (versiones.length + 1), recursos: ids, cuando: new Date().toISOString(), por: yo, motor: p.motor }], estado: ['idea', 'cambios'].includes(p.estado) ? 'produccion' : p.estado });
+    cambiar({ versiones: [...versiones, { id: 'v' + (versiones.length + 1), recursos: ids, cuando: new Date().toISOString(), por: yo, motor: p.motor }], elegida: null, ...(p.medicoOk ? { medicoOk: false } : {}), estado: ['idea', 'cambios'].includes(p.estado) ? 'produccion' : p.estado });
     setVerVersion(null);
     toast(`Versión ${versiones.length + 1} lista`);
   };
@@ -316,15 +344,15 @@ export function PiezaVista({ id, ctx }) {
   };
   const aprobar = () => {
     if (m.medico && !p.medicoOk) return toast('Falta el visto bueno del médico');
-    cambiar({ estado: 'aprobada', aprobo: yo, aprobada: new Date().toISOString(), ...comentar('Aprobó', { sistema: true }) });
+    cambiar({ elegida: versionVigente(p)?.id || null, estado: 'aprobada', aprobo: yo, aprobada: new Date().toISOString(), ...comentar('Aprobó', { sistema: true }) });
     avisarAutor(`${yoN} aprobó «${p.tema || 'pieza'}».`);
     toast('Aprobada · lista para Metricool');
   };
   const pedirCambios = () => {
     if (!coment.trim()) return toast('Escribe qué cambiar');
-    cambiar({ estado: 'cambios', ...comentar(coment.trim(), { cambios: true }) });
-    avisarAutor(`${yoN} pidió cambios en «${p.tema || 'pieza'}»: ${coment.trim().slice(0, 80)}`);
-    setComent(''); toast('Cambios pedidos');
+    if (encargoVivo(db, p)) return toast('Claude todavía está trabajando en esta pieza');
+    const aviso = pedirCambiosA(p, m, coment.trim(), db, yo);
+    setComent(''); toast(aviso);
   };
   const enviarComentario = () => { if (!coment.trim()) return; cambiar(comentar(coment.trim())); setComent(''); };
   const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = `#/studio/${areaPieza}/${p.marca}/calendario`; toast('Pieza borrada'); };
@@ -350,7 +378,15 @@ export function PiezaVista({ id, ctx }) {
   const esVideo = !!formato(p.formato).video;
   const seo = esSeo(p.formato);
   const [artes, setArtes] = useState(false);
+  // Con texto en «Qué cambiar» se corrige la versión que hay; vacío, Claude hace una propuesta nueva desde cero.
+  const siEsCambio = () => {
+    if (!ind.trim() || !versiones.length) return false;
+    if (encargoVivo(db, p)) toast('Claude todavía está trabajando en esta pieza');
+    else { toast(pedirCambiosA(p, m, ind.trim(), db, yo)); setInd(''); }
+    return true;
+  };
   const pedirSeo = () => {
+    if (siEsCambio()) return;
     if ((p.formato === 'blog' || p.formato === 'google') && !p.keyword?.trim()) return toast('Escribe la palabra clave');
     guardarStudio('studio_encargos', { tipo: 'seo', pieza: p.id, marca: m.id, prompt: promptSeo(p, m, db), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
     if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
@@ -361,6 +397,7 @@ export function PiezaVista({ id, ctx }) {
   const origen = p.origen && (db.studio_piezas || []).find((x) => x.id === p.origen);
   const tipoV = p.tipoVideo || 'grabado';
   const pedirVideo = (tipo) => {
+    if (tipo !== 'guion' && versionVigente(p)?.motor === 'Claude' && siEsCambio()) return;
     if (tipo === 'video_editar' && !p.video_drive) return toast('Pega el enlace de Drive del video');
     guardarStudio('studio_encargos', { tipo, pieza: p.id, marca: m.id, prompt: promptVideo(p, m, db, tipoV), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
     if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
@@ -375,6 +412,7 @@ export function PiezaVista({ id, ctx }) {
   const usaPuente = seo || esVideo || p.motor === 'Claude';
   const [ind, setInd] = useState('');
   const pedirClaude = () => {
+    if (siEsCambio()) return;
     guardarStudio('studio_encargos', { tipo: 'pieza', pieza: p.id, marca: m.id, prompt: promptPieza(p, m, db, 'Claude'), indicaciones: ind.trim(), estado: 'pendiente' }, yo);
     if (['idea', 'cambios'].includes(p.estado)) cambiar({ estado: 'produccion' });
     setInd('');
@@ -421,16 +459,20 @@ export function PiezaVista({ id, ctx }) {
         </div>
         ${artes && html`<${PedirArtes} p=${p} m=${m} db=${db} yo=${yo} toast=${toast} cerrar=${() => setArtes(false)} />`}
         ${ligadas.length > 0 && html`<div class="so-ligadas"><b>Artes</b>${ligadas.map((x) => html`<a key=${x.id} class="sr-fila" href=${'#/studio/pieza/' + x.id}><${ChipRed} red=${x.red} /><span>${x.tema}</span><${ChipEstado} e=${x.estado} /></a>`)}</div>`}
-        ${!enCurso(enc) && html`<input class="control sr-ind" placeholder="Indicaciones para Claude (opcional)" value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
+        ${!enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar de esta versión (vacío = propuesta nueva)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
         <div class="sr-puente-fila"><${EstadoEncargo} e=${enc} db=${db} /><${Puente} db=${db} /></div>
       </section>` : html`<section class="pt-panel sr-vista">
         <h2 class="pt-h">${pareja ? `Opciones A y B · versiones ${versiones.indexOf(pareja[0]) + 1} y ${versiones.indexOf(pareja[1]) + 1} de ${versiones.length}` : versiones.length ? `Versión ${vi + 1} de ${versiones.length}` : 'Versiones'}
           ${versiones.length > 1 && html`<span class="sr-vers">${versiones.map((x, i) => html`<button key=${x.id} aria-pressed=${i === vi} onClick=${() => setVerVersion(i)} title=${x.etiqueta ? 'Opción ' + x.etiqueta : ''} class=${p.elegida === x.id ? 'elegida' : ''}>${i + 1}${x.etiqueta || ''}</button>`)}</span>`}
-          ${todas.length > 1 && html`<button class="st-h-acc" onClick=${() => setVisor(0)}>${I('cuadricula')}Ver todas (${todas.length})</button>`}
+          ${todas.length > 1 && html`<button class="st-h-acc" onClick=${() => setVisor({ items: todas, i: 0 })}>${I('cuadricula')}Ver todas (${todas.length})</button>`}
           <button class="st-h-acc" onClick=${() => input.current?.click()}>${I('subir')}Subir versión</button></h2>
         <input ref=${input} type="file" multiple hidden accept="image/*,video/*,application/pdf" onChange=${(e) => { subir([...e.target.files]); e.target.value = ''; }} />
         ${subiendo > 0 && html`<p class="st-subiendo"><i></i>Subiendo ${subiendo}…</p>`}
-        ${pareja ? html`<div class="pz-ab">${pareja.map((x) => { const r0 = recursoDe(db, x.recursos[0]); const n = versiones.indexOf(x) + 1; const es = p.elegida === x.id; return html`<figure key=${x.id} class=${'pz-ab-op' + (es ? ' elegida' : '')}>
+        ${v?.cambios && html`<p class="cz-sub">Cambios de esta versión: ${v.cambios}</p>`}
+        ${pareja && esCarrusel ? html`<${CarruselAB} key=${pareja[0].id + v.id} ver=${v.id} db=${db} p=${p} pareja=${pareja} elegir=${elegir} abrir=${abrirLaminas} />`
+          : esCarrusel ? html`<${Carrusel} laminas=${laminas} titulo=${p.tema || 'Carrusel'} abrir=${(r) => abrirLaminas(r)} />
+            <p class="st-meta">${v.motor || ''} · ${nombreDe(db, v.por)} · ${new Date(v.cuando).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</p>`
+          : pareja ? html`<div class="pz-ab">${pareja.map((x) => { const r0 = recursoDe(db, x.recursos[0]); const n = versiones.indexOf(x) + 1; const es = p.elegida === x.id; return html`<figure key=${x.id} class=${'pz-ab-op' + (es ? ' elegida' : '')}>
             <button class="pz-ab-img" onClick=${() => r0 && abrirVisor(r0)} aria-label=${'Ver opción ' + x.etiqueta}>${r0 && html`<${ImgGrande} r=${r0} alt=${'Opción ' + x.etiqueta} />`}</button>
             <figcaption><b>Opción ${x.etiqueta}${x.motor ? ' · ' + x.motor : ''}</b><small>Versión ${n}${x.recursos.length > 1 ? ' · ' + x.recursos.length + ' láminas' : ''}</small>
               <button class=${'btn' + (es ? ' prim' : '')} onClick=${() => elegir(x)}>${es ? html`${I('check')}Elegida` : 'Elegir esta'}</button></figcaption></figure>`; })}</div>
@@ -451,7 +493,7 @@ export function PiezaVista({ id, ctx }) {
           ${(p.motor === 'ChatGPT' || p.motor === 'Gemini') && html`<button class="btn prim" onClick=${() => copiarPrompt(p.motor, true)}>${I('externo')}Prompt en ${p.motor}</button>`}
           <button class="btn sr-sec" onClick=${() => copiarPrompt(p.motor === 'Diseño propio' ? 'ChatGPT' : p.motor, false)}>${I('cadena')}Copiar prompt</button>
         </div>`}
-        ${usaPuente && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar en la siguiente versión (opcional)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
+        ${usaPuente && !enCurso(enc) && html`<input class="control sr-ind" placeholder=${versiones.length ? 'Qué cambiar de esta versión (vacío = propuesta nueva)' : 'Indicaciones para Claude (opcional)'} value=${ind} onInput=${(e) => setInd(e.target.value)} />`}
         ${!esVideo && p.motor === 'Claude' && html`<div class="pz-foto">
           <b>Foto${p.foto?.motor ? ' con IA · ' + (NOMBRE_MOTOR[p.foto.motor] || p.foto.motor) : ''}${p.foto?.persona ? ' · con ' + ((m.personas || []).find((x) => x.id === p.foto.persona)?.nombre || 'persona') : ''}</b>
           ${!enCurso(enc) && html`<label class="pz-prompt"><span>Prompt de la imagen · edítalo y da Enter para generar otra foto (Shift+Enter = salto de línea)</span>
@@ -496,7 +538,7 @@ export function PiezaVista({ id, ctx }) {
         ${m.medico && html`<label class="st-check"><input type="checkbox" checked=${!!p.medicoOk} onChange=${(e) => cambiar({ medicoOk: e.target.checked, ...comentar(e.target.checked ? 'Marcó el visto bueno del médico' : 'Quitó el visto bueno del médico', { sistema: true }) })} /><span>Visto bueno del médico</span></label>`}
         <div class="sr-acc">
           ${['idea', 'produccion', 'cambios'].includes(p.estado) && html`<button class="btn prim" onClick=${aRevision}>${I('enviar')}Mandar a revisión</button>`}
-          ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" onClick=${pedirCambios}>Pedir cambios</button>`}
+          ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" disabled=${!!encargoVivo(db, p)} onClick=${pedirCambios}>Pedir cambios</button>`}
           ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
           ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !formato(p.formato).perfil && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a Metricool (borrador)'}</button>`}
           ${p.estado === 'aprobada' && aprueba && p.formato === 'blog' && m.web?.plataforma === 'wordpress' && !enCurso(encWp) && html`<button class="btn" onClick=${aWordpress} title="Se sube como borrador; se publica desde WordPress.">${I('subir')}${p.wordpress ? 'Subir otra vez a WordPress' : 'Subir a WordPress (borrador)'}</button>`}
@@ -516,7 +558,7 @@ export function PiezaVista({ id, ctx }) {
       </section>
     </div>
     ${verRec && html`<${HojaRecurso} id=${verRec} ctx=${ctx} cerrar=${() => setVerRec(null)} />`}
-    ${visor !== null && html`<${Visor} items=${todas} inicio=${visor} cerrar=${() => setVisor(null)}
+    ${visor !== null && html`<${Visor} items=${visor.items} inicio=${Math.max(0, visor.i)} cerrar=${() => setVisor(null)}
       acciones=${(it, cerrar) => { const x = versiones.find((y) => y.id === it.vid); return x && html`<button class=${'btn' + (p.elegida === x.id ? ' prim' : '')} onClick=${() => { elegir(x); cerrar(); }}>${p.elegida === x.id ? 'Elegida' : 'Elegir esta'}</button>`; }} />`}`;
 }
 

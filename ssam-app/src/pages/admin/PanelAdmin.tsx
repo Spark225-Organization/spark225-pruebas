@@ -3,7 +3,7 @@
 // decisiones y papelera), solicitudes, anuncio y mantenimiento.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck, Megaphone, UserRoundCheck } from "lucide-react";
+import { ScrollText, Users, Layers, Inbox, Settings2, HeartPulse, CalendarCheck, Megaphone, UserRoundCheck, ChartNoAxesColumn } from "lucide-react";
 import { toast } from "sonner";
 import { Bitacora } from "@/components/poderes/Bitacora";
 import { supabase } from "@/lib/supabase";
@@ -19,6 +19,7 @@ const SolicitudesAdmin = lazy(() => import("./SolicitudesAdmin"));
 const AvisosAdmin = lazy(() => import("./AvisosAdmin"));
 const ConfigAdmin = lazy(() => import("./ConfigAdmin"));
 const SaludAdmin = lazy(() => import("./SaludAdmin"));
+const ProyectosAdmin = lazy(() => import("./ProyectosAdmin"));
 const DIAS_REVISION = 30;
 
 /** Recordatorio mensual: revisar quién tiene acceso y poderes (queda en la bitácora). */
@@ -73,6 +74,7 @@ function RevisionAccesos({ irA }: { irA: (s: string) => void }) {
 const SECCIONES = [
   { id: "asignar", nombre: "Asignación rápida", icono: UserRoundCheck, bloque: null },
   { id: "personas", nombre: "Personas y accesos", icono: Users, bloque: null },
+  { id: "proyectos", nombre: "Proyecto del cliente", icono: ChartNoAxesColumn, bloque: null },
   { id: "bitacora", nombre: "Bitácora", icono: ScrollText, bloque: null },
   { id: "materiales", nombre: "Materiales y papelera", icono: Layers, bloque: null },
   { id: "solicitudes", nombre: "Solicitudes", icono: Inbox, bloque: null },
@@ -126,6 +128,7 @@ export default function PanelAdmin() {
           <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
             {sec === "asignar" && <AsignacionRapida />}
             {sec === "personas" && <PersonasAccesos />}
+            {sec === "proyectos" && <ProyectosAdmin />}
             {sec === "materiales" && <MaterialesAdmin />}
             {sec === "solicitudes" && <SolicitudesAdmin />}
             {sec === "avisos" && <AvisosAdmin />}

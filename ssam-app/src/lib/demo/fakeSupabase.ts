@@ -8,7 +8,7 @@ import { crearBase, calcularVista, nuevoId, iso, fecha, hoy0, estadosOrden, IDX,
 import { rolDemo, guardarRolDemo, laboratorioDemo, perfilInternoDemo, verComoActivo, esVistaPrevia, DEMO_ADMIN_ID, DEMO_DISENADOR_ID } from "./demoState";
 import { alcanceDe, nivelDe, productoEnAlcance, puedeDecidir } from "@/lib/alcanceCliente";
 
-const CLAVE_BASE = "ssam-demo-base-v20"; // v20: tipos de pieza, devoluciones, versión aprobada y asignación previa (17 dic 2026); v17: sin mensajes repetidos por laboratorio; v16: conversaciones distintas por material (10 dic 2026); v15: «Ayuda visual» (8 dic 2026); v14: logotipos, entregados y planeación (4 dic 2026); // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
+const CLAVE_BASE = "ssam-demo-base-v21"; // v21: «Mi proyecto» del cliente (30 dic 2026); v20: tipos de pieza, devoluciones, versión aprobada y asignación previa (17 dic 2026); v17: sin mensajes repetidos por laboratorio; v16: conversaciones distintas por material (10 dic 2026); v15: «Ayuda visual» (8 dic 2026); v14: logotipos, entregados y planeación (4 dic 2026); // v9: Bloque 4 (calificaciones, aperturas); v8: Bloque 3; v7: Bloque 1
 
 function cargar(): Base {
   try {
@@ -95,6 +95,9 @@ const miNivel = () => nivelDe(miPerfil());
 const enMiAlcance = (productoId: string | null | undefined) =>
   !soyCliente() || productoEnAlcance(alcanceDe(miPerfil()), db.products.find((x) => x.id === productoId));
 const alcanceTotal = () => { const a = alcanceDe(miPerfil()); return !a.unidades && !a.productos; };
+// SQL 24: quién ve «Mi proyecto» y de qué áreas.
+const veProyecto = () => (db.proyecto_accesos ?? []).some((a) => a.perfil_id === yo());
+const enMiUnidad = (u: string | null | undefined) => { const a = alcanceDe(miPerfil()); return a.productos ? false : !a.unidades || (!!u && a.unidades.includes(u)); };
 const SOLO_LECTURA = "Vista de solo lectura («ver como»): no se guarda nada.";
 const esAdminDeRol = () => ["admin", "administrador"].includes(String(miPerfil()?.rol ?? ""));
 
@@ -122,6 +125,13 @@ function reglaPoderes(t: string, op: string, filas: Fila[], carga: Fila | null):
   if ((t === "tipos_pieza" || t === "checklist_templates" || t === "checklist_cliente") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador cambia la configuración.";
   if ((t === "anuncios" || t === "ssam_estado") && !tienePoder("administrador")) return "Solo quien tiene poder de administrador publica anuncios o cambia el mantenimiento.";
   if (t === "solicitudes" && op !== "insert" && !soyCliente() && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador atiende solicitudes.";
+  // SQL 24: «Mi proyecto». Solo un administrador escribe; el cliente únicamente comenta en lo suyo.
+  if (t.startsWith("proyecto_") && !soyCliente() && !tienePoder("administrador") && !esAdminDeRol()) return "Solo un administrador edita el proyecto del cliente.";
+  if (t === "proyecto_comentarios" && soyCliente()) {
+    const xs = Array.isArray(carga) ? carga : [carga];
+    if (!veProyecto() || xs.some((x: Fila) => x.cliente_id !== miEmpresa() || x.autor_id !== yo() || !enMiUnidad(x.unidad_id))) return "Solo puedes comentar en tu proyecto.";
+    if (miNivel() === "consulta") return "Su cuenta es de consulta: no puede comentar.";
+  }
   if (t === "decision_correcciones") return "Las correcciones se registran con reabrir_decision().";
   // Bloque 4 (SQL 12): lo del cliente, solo de su laboratorio y a su nombre.
   if (soyCliente() && carga) {
@@ -148,6 +158,7 @@ function baseVisible(): Base {
   if (!soyCliente())
     return {
       ...base,
+      ...(tienePoder("administrador") || esAdminDeRol() ? {} : { proyecto_trabajos: [], proyecto_resultados: [], proyecto_comentarios: [], proyecto_accesos: [] }),
       invitaciones: tienePoder("administrador") ? db.invitaciones ?? [] : [],
       // Bandeja de solicitudes: la ven quienes administran (por rol o por poder).
       solicitudes: tienePoder("administrador") || esAdminDeRol() ? db.solicitudes ?? [] : [],
@@ -159,6 +170,7 @@ function baseVisible(): Base {
   );
   const productosMios = db.products.filter((p) => p.cliente_id === empresa && enMiAlcance(p.id));
   const archivosMios = new Set(base.files.filter((f) => mios.has(f.material_id)).map((f) => f.id));
+  const deProyecto = (t: Fila[] = []) => (veProyecto() ? t.filter((x) => x.cliente_id === empresa && x.publicado !== false && enMiUnidad(x.unidad_id)) : []);
   const porMaterial = (t: Fila[]) => t.filter((x) => mios.has(x.material_id));
   return {
     ...db,
@@ -195,6 +207,10 @@ function baseVisible(): Base {
     devoluciones: [],
     vistos_buenos: [],
     asignacion_previa: [],
+    proyecto_accesos: (db.proyecto_accesos ?? []).filter((a) => a.perfil_id === yo()),
+    proyecto_trabajos: deProyecto(db.proyecto_trabajos),
+    proyecto_resultados: deProyecto(db.proyecto_resultados),
+    proyecto_comentarios: deProyecto(db.proyecto_comentarios),
   };
 }
 
@@ -317,7 +333,7 @@ class Consulta implements PromiseLike<Res> {
     if (this.op === "select") {
       filas = this.filtrar(leer(t));
     } else if (this.op === "insert" || this.op === "upsert") {
-      if (soyCliente() && !["comments", "approvals", "files", "file_versions", "solicitudes", "calificaciones", "decision_detalle", "aperturas_version"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
+      if (soyCliente() && !["comments", "approvals", "files", "file_versions", "solicitudes", "calificaciones", "decision_detalle", "aperturas_version", "proyecto_comentarios"].includes(t)) return { data: null, error: { message: "Sin permiso en modo cliente." } };
       const lista = (Array.isArray(this.carga) ? this.carga : [this.carga]).map((p: Fila) => ({
         id: p.id ?? nuevoId("n"),
         created_at: iso(new Date()),

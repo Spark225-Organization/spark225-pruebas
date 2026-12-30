@@ -19,14 +19,15 @@ import { FranjaModo } from "./poderes/Poderes";
 import { FranjaVerComo } from "./poderes/VerComo";
 import { FranjaAnuncio } from "./poderes/Avisos";
 import { enlacesCliente, marcaDe, paginasPropias, tema } from "@/lib/configBase";
-import { Link, NavLink, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useSearchParams } from "react-router-dom";
+import { useVeProyecto } from "@/lib/proyectoCliente";
 import { ClienteMarca } from "./ClienteMarca";
 import { Tour, BotonRecorrido } from "./Tour";
 import { AvisoCliente } from "./avisos/AvisoCliente";
 import { Campana } from "./avisos/Campana";
 import { useOperacion } from "@/data/operacion";
 import { materialesDelCliente, seccionCliente } from "@/lib/portalModelo";
-import { LayoutDashboard, FolderOpen, Columns3, CalendarRange, PackageCheck, BarChart3, ExternalLink, FileText } from "lucide-react";
+import { LayoutDashboard, FolderOpen, Columns3, CalendarRange, PackageCheck, BarChart3, ExternalLink, FileText, MessageSquare } from "lucide-react";
 import { BarraCelular } from "./BarraCelular";
 
 // Mientras se descarga una sección, el menú y la barra se quedan en su lugar.
@@ -46,6 +47,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   // Vistas internas filtradas por cliente (?cliente=…): su logotipo y nombre van en el encabezado.
   const [params] = useSearchParams();
   const clienteActivo = params.get("cliente");
+  // Switch del cliente: sus materiales o su proyecto, con el mismo usuario.
+  const enProyecto = useLocation().pathname.replace(/\/+$/, "") === "/portal/proyecto";
+  const veProyecto = useVeProyecto();
 
   // Arranca la suscripción Realtime única (viva mientras hay sesión).
   React.useEffect(() => {
@@ -59,7 +63,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     const enlaces = enlacesCliente();
     return (
       <div className="flex h-screen overflow-hidden bg-[#F8F9FA] text-[#1F2124] font-sans antialiased">
-        <MenuCliente paginas={paginas} enlaces={enlaces} />
+        <MenuCliente paginas={paginas} enlaces={enlaces} enProyecto={enProyecto} />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <FranjaVerComo />
           <FranjaAnuncio />
@@ -71,15 +75,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               <span className="h-8 w-px shrink-0 bg-[#E3E6EA] md:hidden" aria-hidden="true" />
               <ClienteMarca clientId={user.clientId} />
             </div>
+            {veProyecto && <SwitchPortal className="hidden xl:flex" />}
             <div className="flex shrink-0 items-center gap-3">
               <Campana />
-              <BotonRecorrido />
+              {!enProyecto && <BotonRecorrido />}
               <div className="h-6 w-px bg-[#DBDBDB]" />
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E37439] text-xs font-bold text-white">{user.avatar}</div>
                 <div className="hidden text-left sm:block">
                   <p className="text-xs font-bold leading-tight text-[#0E1E2A]">{user.name.replace(/\s*\(.*\)$/, "")}</p>
-                  <p className="text-[10px] text-[#7A8590]">Portal de materiales</p>
+                  <p className="text-[10px] text-[#7A8590]">{enProyecto ? "Mi proyecto" : "Portal de materiales"}</p>
                 </div>
               </div>
               <button type="button" onClick={() => signOut()} className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#4E5964] hover:bg-[#F3F4F6] md:hidden" aria-label="Cerrar sesión">
@@ -88,7 +93,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             </div>
           </header>
           {/* En celular, las secciones van en una fila debajo del encabezado. */}
-          <nav aria-label="Secciones del portal" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E3E6EA] bg-white px-4 py-2 md:hidden">
+          {veProyecto && <div className="shrink-0 border-b border-[#E3E6EA] bg-white px-4 py-2 sm:px-6 xl:hidden"><SwitchPortal className="flex w-full max-w-md" /></div>}
+          {!enProyecto && <nav aria-label="Secciones del portal" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E3E6EA] bg-white px-4 py-2 md:hidden">
             {SECCIONES_CLIENTE.map((x) => (
               <NavLink key={x.href} to={x.href} end={x.href === "/portal"} className={({ isActive }) => cn("shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium", isActive ? "bg-[#0E1E2A] text-white" : "text-[#4E5964]")}>
                 {x.nombre}
@@ -100,7 +106,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             {enlaces.map((e) => (
               <a key={e.id} href={e.url} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-[#4E5964]">{e.etiqueta}</a>
             ))}
-          </nav>
+          </nav>}
           {/* Contenido a todo lo ancho, como en los perfiles internos. */}
           <main className="flex-1 overflow-y-auto bg-[#F8F9FA] p-4 pb-24 md:p-6 lg:p-8">
             <Suspense fallback={<Cargando />}>{children}</Suspense>
@@ -198,7 +204,33 @@ export const SECCIONES_CLIENTE = [
   { href: "/portal/reportes", nombre: "Reportes", Ico: BarChart3, cuenta: null },
 ] as const;
 
-function MenuCliente({ paginas, enlaces }: { paginas: { slug: string; titulo: string }[]; enlaces: { id: string; etiqueta: string; url: string }[] }) {
+const SECCIONES_PROYECTO = [
+  { id: "resultados", nombre: "Sus resultados", Ico: BarChart3 },
+  { id: "avances", nombre: "En qué trabajamos", Ico: Columns3 },
+  { id: "comentarios", nombre: "Comentarios", Ico: MessageSquare },
+];
+
+/** Cambia entre las dos mitades del portal del cliente. */
+function SwitchPortal({ className }: { className?: string }) {
+  return (
+    <nav data-tour="switch-portal" aria-label="Cambiar de vista" className={cn("rounded-xl bg-[#EEF0F2] p-1", className)}>
+      {[["/portal", "Materiales"], ["/portal/proyecto", "Mi proyecto"]].map(([href, nombre]) => (
+        <SwitchOpcion key={href} href={href} nombre={nombre} />
+      ))}
+    </nav>
+  );
+}
+function SwitchOpcion({ href, nombre }: { href: string; nombre: string }) {
+  const enProyecto = useLocation().pathname.replace(/\/+$/, "") === "/portal/proyecto";
+  const on = enProyecto === (href === "/portal/proyecto");
+  return (
+    <Link to={href} aria-current={on ? "page" : undefined} className={cn("flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-center text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E37439]", on ? "bg-[#0E1E2A] text-white shadow-sm" : "text-[#4E5964] hover:text-[#0E1E2A]")}>
+      {nombre}
+    </Link>
+  );
+}
+
+function MenuCliente({ paginas, enlaces, enProyecto }: { paginas: { slug: string; titulo: string }[]; enlaces: { id: string; etiqueta: string; url: string }[]; enProyecto: boolean }) {
   const { user, signOut } = useAuth();
   const data = useOperacion();
   const t = tema();
@@ -216,7 +248,12 @@ function MenuCliente({ paginas, enlaces }: { paginas: { slug: string; titulo: st
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-5">
       <nav className="space-y-1">
-        {SECCIONES_CLIENTE.map((x) => (
+        {enProyecto && SECCIONES_PROYECTO.map((x) => (
+          <button key={x.id} type="button" onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: "smooth", block: "start" })} className={cn(clase({ isActive: false }), "w-full text-left")}>
+            <x.Ico className="h-4 w-4 shrink-0 text-white/50 group-hover:text-white" /> <span className="flex-1 truncate">{x.nombre}</span>
+          </button>
+        ))}
+        {!enProyecto && SECCIONES_CLIENTE.map((x) => (
           <NavLink key={x.href} to={x.href} end={x.href === "/portal"} className={clase}>
             {({ isActive }) => (
               <>

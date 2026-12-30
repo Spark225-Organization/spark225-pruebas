@@ -317,7 +317,34 @@ export function crearBase(): Base {
     }
   });
 
+  // ── «Mi proyecto» (SQL 24). Todo es ficticio: Aurora con cifras y Delta con los datos aún pendientes. ──
+  const mes = (n: number) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; };
+  const finMes = (n: number) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() + n + 1, 0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const proy = (cliente: number, unidad: number) => ({ cliente_id: clientes[cliente].id, unidad_id: unidades[unidad].id });
+  const idP = (tipo: number, i: number) => `f${tipo}000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
+  const proyectoResultados: Fila[] = [
+    { ...proy(0, 0), periodo: mes(-1), citas: 48, ventas: 126000, origenes: [["Facebook e Instagram", 21], ["Google", 14], ["Sitio web", 6], ["Recomendación", 4]], nota: "Los anuncios nuevos trajeron más citas que los anteriores.", actualizado_al: finMes(-1), publicado: true },
+    { ...proy(0, 0), periodo: mes(-2), citas: 39, ventas: 101500, origenes: [["Facebook e Instagram", 16], ["Google", 13], ["Sitio web", 5], ["Recomendación", 5]], nota: null, actualizado_al: finMes(-2), publicado: true },
+    { ...proy(0, 0), periodo: mes(-3), citas: 31, ventas: null, origenes: [["Facebook e Instagram", 14], ["Google", 11], ["Sitio web", 6]], nota: null, actualizado_al: finMes(-3), publicado: true },
+  ].map((x, i) => ({ ...x, id: idP(1, i), origenes: (x.origenes as [string, number][]).map(([origen, citas]) => ({ origen, citas })) }));
+  const proyectoTrabajos: Fila[] = [
+    { ...proy(0, 0), estado: "en_curso", titulo: "Anuncios nuevos para el mes", detalle: "Tres mensajes distintos para saber cuál trae más citas.", fecha: fecha(masDias(hoy, 6)), necesitamos: null },
+    { ...proy(0, 0), estado: "en_curso", titulo: "Página para agendar más rápido", detalle: "Menos pasos para que las personas aparten su cita.", fecha: fecha(masDias(hoy, 12)), necesitamos: "confirmar los horarios disponibles de atención." },
+    { ...proy(0, 0), estado: "sigue", titulo: "Recordatorios de cita por WhatsApp", detalle: "Para que menos personas falten a su cita.", fecha: fecha(masDias(hoy, 25)), necesitamos: null },
+    { ...proy(0, 0), estado: "listo", titulo: "Campaña en Google en marcha", detalle: "Ya aparece cuando alguien busca su especialidad.", fecha: fecha(masDias(hoy, -9)), necesitamos: null },
+    { ...proy(0, 0), estado: "en_curso", titulo: "Borrador que el cliente no ve", detalle: "Sirve para probar que lo no publicado no le aparece.", fecha: null, necesitamos: null, publicado: false },
+    { ...proy(2, 3), estado: "en_curso", titulo: "Estrategia de lanzamiento", detalle: "A quién hablarle, con qué mensaje y en qué canales.", fecha: fecha(masDias(hoy, 14)), necesitamos: "elegir a la persona que aprobará la estrategia." },
+    { ...proy(2, 3), estado: "sigue", titulo: "Medición de citas y ventas", detalle: "Con esto se llenarán los resultados de esta página.", fecha: fecha(masDias(hoy, 30)), necesitamos: null },
+  ].map((x, i) => ({ publicado: true, created_at: iso(masDias(hoy, -i)), ...x, id: idP(2, i) }));
+
   return {
+    proyecto_accesos: [{ id: idP(4, 0), perfil_id: DEMO_CLIENTE_ID }, { id: idP(4, 1), perfil_id: "e1000000-0000-4000-8000-000000000008" }],
+    proyecto_resultados: proyectoResultados,
+    proyecto_trabajos: proyectoTrabajos,
+    proyecto_comentarios: [
+      { ...proy(0, 0), id: idP(3, 0), autor_id: DEMO_CLIENTE_ID, sobre: "Resultados", texto: "¿Por qué subieron las citas que llegaron de Facebook e Instagram?", created_at: iso(masDias(hoy, -3)) },
+      { ...proy(0, 0), id: idP(3, 1), autor_id: DEMO_ADMIN_ID, sobre: "Resultados", texto: "Porque los anuncios nuevos explican mejor cómo agendar. Este mes probaremos dos más.", created_at: iso(masDias(hoy, -2)) },
+    ],
     clients: clientes,
     business_units: unidades,
     products: productos.map(({ _ind, ...p }) => p),

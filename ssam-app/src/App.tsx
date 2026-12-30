@@ -35,6 +35,7 @@ const Kanban = lazy(() => import("./pages/Kanban"));
 const Riesgo = lazy(() => import("./pages/Riesgo"));
 const Planeacion = lazy(() => import("./pages/Planeacion"));
 const ClientPortal = lazy(() => import("./pages/ClientPortal"));
+const ProyectoCliente = lazy(() => import("./pages/ProyectoCliente"));
 const ReportesCliente = lazy(() => import("./pages/ReportesCliente"));
 const Calidad = lazy(() => import("./pages/Calidad"));
 const MisClientes = lazy(() => import("./pages/MisClientes"));
@@ -264,6 +265,14 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute permission="clientPortal">
             <ReportesCliente />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/portal/proyecto"
+        element={
+          <ProtectedRoute permission="clientPortal">
+            <ProyectoCliente />
           </ProtectedRoute>
         }
       />

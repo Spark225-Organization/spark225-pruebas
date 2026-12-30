@@ -576,7 +576,7 @@ function PanoramaCliente({ materiales, pronostico, ind }: { materiales: Material
     else aTiempo += 1;
   }
   const cumplimiento = ind.entregados ? Math.round((ind.entregadosATiempo / ind.entregados) * 100) : null;
-  const avance = ind.total ? Math.round(((ind.entregados + ind.producir + ind.aprobados) / ind.total) * 100) : 0;
+  const listos = ind.entregados + ind.producir + ind.aprobados;
   const Dato = ({ etiqueta, valor, sufijo, nota }: { etiqueta: string; valor: string | number; sufijo?: string; nota?: string }) => (
     <div className="min-w-0">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">{etiqueta}</p>
@@ -594,15 +594,10 @@ function PanoramaCliente({ materiales, pronostico, ind }: { materiales: Material
         <p className="text-[11px] text-white/60">Próximas 8 semanas</p>
       </div>
       <div className="grid grid-cols-2 gap-5 md:grid-cols-3">
-        <Dato etiqueta="Avance del portafolio" valor={avance} sufijo="%" nota={`${ind.entregados + ind.producir + ind.aprobados} de ${ind.total} aprobados o entregados`} />
+        <Dato etiqueta="Aprobados o entregados" valor={listos} nota={`de ${ind.total} ${ind.total === 1 ? "material" : "materiales"}`} />
         <Dato etiqueta="Entregados a tiempo" valor={cumplimiento ?? "—"} sufijo={cumplimiento == null ? undefined : "%"} nota={ind.entregados ? `${ind.entregadosATiempo} de ${ind.entregados} entregados` : "Aún sin entregas"} />
         <Dato etiqueta="Entregas programadas" valor={planeadas} nota={planeadas ? `${aTiempo} a tiempo · ${tarde} después de su fecha` : "Sin entregas en la ventana"} />
       </div>
-      {ind.total > 0 && (
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-          <span className="block h-full rounded-full bg-[#2E9E5B]" style={{ width: `${avance}%` }} />
-        </div>
-      )}
     </section>
   );
 }

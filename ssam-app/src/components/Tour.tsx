@@ -14,10 +14,11 @@ type Paso = { ancla?: string; titulo: string; texto: string };
 const PASOS_CLIENTE: Paso[] = [
   { titulo: "Bienvenido a su portal de materiales", texto: "Aquí puede consultar el estatus de cada material, revisar y aprobar las piezas, y consultar su histórico de entregas. Este recorrido toma menos de un minuto." },
   { ancla: "cliente-marca", titulo: "Su laboratorio", texto: "El portal muestra siempre su logotipo y nombre: toda la información corresponde exclusivamente a su laboratorio." },
+  { ancla: "switch-portal", titulo: "Materiales y Mi proyecto", texto: "Con este switch pasa de sus materiales a su proyecto: sus resultados, en qué estamos trabajando y sus comentarios." },
   { ancla: "menu-cliente", titulo: "Navegación", texto: "Consulte su portafolio por producto e indicación, los materiales vigentes, los que están en planeación y el histórico de entregados. En «Reportes» puede exportar sus entregas." },
   { ancla: "tres-bloques", titulo: "Sus materiales de un vistazo", texto: "Cada material aparece una sola vez, en su etapa actual: pendiente de revisión, en desarrollo por Spark225, aprobados con código en trámite, por producirse y entregados. «Ver detalle» lo lleva a la pestaña correspondiente." },
   { ancla: "campana", titulo: "Avisos", texto: "El botón «Avisos» le indica cuándo hay una pieza para revisar o un material entregado. También le avisamos por WhatsApp y correo." },
-  { ancla: "panorama", titulo: "Panorama de su portafolio", texto: "Avance general, cumplimiento de entregas a tiempo y entregas programadas para las próximas ocho semanas." },
+  { ancla: "panorama", titulo: "Panorama de su portafolio", texto: "Materiales aprobados o entregados, cumplimiento de entregas a tiempo y entregas programadas para las próximas ocho semanas." },
   { ancla: "por-revisar", titulo: "Pendientes de su revisión", texto: "Los materiales que requieren su aprobación aparecen en la primera columna, con su fecha límite. Abra uno para ver la pieza, compararla con la versión anterior, anotar sobre ella y registrar su decisión." },
   { ancla: "etapas", titulo: "Etapas del material", texto: "Cada material avanza por cinco etapas: por revisar, en desarrollo, aprobado, por producirse y entregado. Haga clic en una etapa para filtrar la tabla." },
   { ancla: "materiales", titulo: "Todos sus materiales", texto: "Busque y filtre por producto, indicación, formato o etapa. Cambie entre tabla, tablero y línea de tiempo con el selector junto a la tabla." },
@@ -37,6 +38,9 @@ const PASOS_INTERNO: Paso[] = [
   { titulo: "Todo listo", texto: "Puede repetir este recorrido en cualquier momento con el botón «Recorrido» del encabezado." },
 ];
 
+/** Un ancla puede estar dos veces (versión de escritorio y de celular): se usa la que se ve. */
+const buscarAncla = (ancla: string) =>
+  [...document.querySelectorAll<HTMLElement>(`[data-tour="${ancla}"]`)].find((e) => e.getClientRects().length > 0) ?? null;
 const EVENTO = "ssam-tour";
 /** Abre el recorrido desde cualquier botón. */
 export const abrirRecorrido = () => window.dispatchEvent(new Event(EVENTO));
@@ -79,7 +83,7 @@ export function Tour() {
       base.filter((p) => {
         if (!p.ancla) return true;
         // Solo lo que se ve: un contenedor vacío u oculto (p. ej. sin poderes, o el menú en celular) se omite.
-        const r = document.querySelector(`[data-tour="${p.ancla}"]`)?.getBoundingClientRect();
+        const r = buscarAncla(p.ancla)?.getBoundingClientRect();
         return !!r && r.width > 0 && r.height > 0;
       }),
     );
@@ -128,7 +132,7 @@ export function Tour() {
   const paso = pasos[i];
   const medir = useCallback(() => {
     if (!paso?.ancla) return setCaja(null);
-    const el = document.querySelector(`[data-tour="${paso.ancla}"]`) as HTMLElement | null;
+    const el = buscarAncla(paso.ancla);
     if (!el) return setCaja(null);
     const r = el.getBoundingClientRect();
     setCaja({ top: r.top, left: r.left, width: r.width, height: r.height });
@@ -136,7 +140,7 @@ export function Tour() {
 
   useLayoutEffect(() => {
     if (!abierto || !paso) return;
-    const el = paso.ancla ? (document.querySelector(`[data-tour="${paso.ancla}"]`) as HTMLElement | null) : null;
+    const el = paso.ancla ? buscarAncla(paso.ancla) : null;
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
     medir();
     const t = window.setTimeout(medir, 380);

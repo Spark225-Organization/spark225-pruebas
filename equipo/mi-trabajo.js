@@ -1,6 +1,6 @@
 // Mi página › Mi trabajo (spec 28 nov · Fase 3). Solo tareas donde estás en «R- Responsable / Ejecutor».
 // Orden fijo Cliente › Proyecto; arriba lo vencido y «Por decidir». Lista o Kanban; todo se guarda en Notion.
-import { reglas, teEsperan, porAprobar, mismaPersona } from './store.js?v=202612301600';
+import { reglas, teEsperan, porAprobar, mismaPersona, veEquipo } from './store.js?v=202612301600';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I, Avatar, fechaRelativa } from './ui.js?v=202612301600';
 import { hoyISO, sumarDias, PRIORIDADES } from './datos.js?v=202612301600';
@@ -18,26 +18,30 @@ const NOMBRE_ESTATUS = { pendiente: 'Por iniciar', en_curso: 'En curso', esperan
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
 const finPeriodo = (hoy, p) => p === 'dia' ? hoy : p === 'mes' ? sumarDias(hoy, 30) : sumarDias(lunesDe(hoy), 6);
 
-export function MiTrabajo({ ctx }) {
+// «persona»: Dirección abre el trabajo de alguien más. Los filtros son de esa visita (no pisan los suyos) y lo que cambie queda a su nombre.
+export function MiTrabajo({ ctx, persona }) {
   const { db, yo } = ctx;
+  const de = persona || yo;
+  const ajena = !mismaPersona(de, yo);
+  const [local, setLocal] = useState({ mtAgrupar: 'fecha' });
   const hoy = hoyISO();
-  const pr = { mtClientes: [], mtVista: 'lista', mtOrden: 'fecha', mtPeriodo: 'semana', mtPri: '', mtResp: '', ...prefsDe(yo) };
+  const pr = { mtClientes: [], mtVista: 'lista', mtOrden: 'fecha', mtPeriodo: 'semana', mtPri: '', mtResp: '', ...(ajena ? local : prefsDe(yo)) };
   // Celular: solo Lista (spec, sección 8).
   if (typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches) pr.mtVista = 'lista';
-  const poner = (c) => guardarPrefs(yo, c);
-  const [filtro, setFiltro] = useState(() => { const f = prefsDe(yo).mtFiltroInicial || null; if (f) setTimeout(() => guardarPrefs(yo, { mtFiltroInicial: null }), 0); return f; });
+  const poner = (c) => (ajena ? setLocal((x) => ({ ...x, ...c })) : guardarPrefs(yo, c));
+  const [filtro, setFiltro] = useState(() => { if (ajena) return null; const f = prefsDe(yo).mtFiltroInicial || null; if (f) setTimeout(() => guardarPrefs(yo, { mtFiltroInicial: null }), 0); return f; });
   const [q, setQ] = useState('');
   const [hoja, setHoja] = useState(null); // { tipo: 'decidir'|'reprogramar'|'espera'|'descartar', a }
   const [ocVer, setOcVer] = useState(false);
 
   // Solo lo tuyo (Responsable/Ejecutor). Lo del equipo vive en Clientes.
-  const mias = vigentes().filter((a) => participa(a, yo) && visiblePara(a, yo));
+  const mias = vigentes().filter((a) => participa(a, de) && visiblePara(a, yo));
   const abiertas = mias.filter((a) => a.estatus !== 'hecho');
   const decidir = abiertas.filter((a) => porDecidir(a, hoy));
   const vencidas = abiertas.filter((a) => !a.sinFecha && a.fecha < hoy);
   const deHoy = abiertas.filter((a) => !a.sinFecha && a.fecha === hoy);
   const aprob = aprobacionesDe(yo);
-  const manager = esManager(yo);
+  const manager = !ajena && esManager(yo);
 
   const clientesMios = [...new Set(abiertas.map((a) => a.cliente))].map((id) => db.clientes.find((c) => c.id === id) || { id, nombre: id === 'interno' ? 'Spark225' : id }).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
   const selCli = (pr.mtClientes || []).filter((id) => clientesMios.some((c) => c.id === id));
@@ -50,7 +54,7 @@ export function MiTrabajo({ ctx }) {
     && (a.estatus === 'hecho' ? (pr.mtVista === 'kanban' && (a.cerrada || '').slice(0, 10) >= lunes) : true)
     && !a.esperaOC
     && (!pr.mtPri || (pr.mtPri === 'sin' ? !a.prioridad : a.prioridad === pr.mtPri))
-    && (!pr.mtResp || (pr.mtResp === 'responsable' ? mismaPersona(a.responsable, yo) : !mismaPersona(a.responsable, yo)))
+    && (!pr.mtResp || (pr.mtResp === 'responsable' ? mismaPersona(a.responsable, de) : !mismaPersona(a.responsable, de)))
     && (pr.mtAgrupar === 'fecha' || a.estatus === 'hecho' || a.sinFecha || a.fecha <= fin)
     && (filtro === 'vencidas' ? a.estatus !== 'hecho' && !a.sinFecha && a.fecha < hoy : filtro === 'hoy' ? a.estatus !== 'hecho' && a.fecha === hoy : filtro === 'decidir' ? porDecidir(a, hoy) : true));
   const enOC = abiertas.filter((a) => a.esperaOC);
@@ -77,7 +81,7 @@ export function MiTrabajo({ ctx }) {
         <div class="segmentado chico mt-vista">${[['lista', 'Lista'], ['kanban', 'Kanban']].map(([k, t]) => html`<button key=${k} aria-pressed=${pr.mtVista === k} onClick=${() => poner({ mtVista: k })}>${t}</button>`)}</div>
         <select class="control chico" value=${pr.mtOrden} onChange=${(e) => poner({ mtOrden: e.target.value })} aria-label="Orden dentro de cada proyecto"><option value="fecha">Orden: Vencimiento</option><option value="prioridad">Orden: Prioridad</option><option value="responsable">Orden: Responsable</option></select>
         <select class="control chico" value=${pr.mtPri} onChange=${(e) => poner({ mtPri: e.target.value })} aria-label="Prioridad"><option value="">Prioridad: todas</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option><option value="sin">Sin prioridad</option></select>
-        <select class="control chico" value=${pr.mtResp} onChange=${(e) => poner({ mtResp: e.target.value })} aria-label="Responsable"><option value="">Responsable: todas</option><option value="responsable">Soy responsable</option><option value="colaboro">Colaboro</option></select>
+        <select class="control chico" value=${pr.mtResp} onChange=${(e) => poner({ mtResp: e.target.value })} aria-label="Responsable"><option value="">Responsable: todas</option><option value="responsable">${ajena ? 'Es responsable' : 'Soy responsable'}</option><option value="colaboro">${ajena ? 'Colabora' : 'Colaboro'}</option></select>
         <select class="control chico" value=${pr.mtAgrupar || 'cliente'} onChange=${(e) => poner({ mtAgrupar: e.target.value })} aria-label="Agrupar"><option value="cliente">Agrupar: Cliente</option><option value="fecha">Agrupar: Fecha</option></select>
         ${pr.mtAgrupar !== 'fecha' && html`<select class="control chico" value=${pr.mtPeriodo} onChange=${(e) => poner({ mtPeriodo: e.target.value })} aria-label="Periodo"><option value="dia">Periodo: Día</option><option value="semana">Periodo: Semana</option><option value="mes">Periodo: Mes</option></select>`}
       </div>
@@ -96,7 +100,7 @@ export function MiTrabajo({ ctx }) {
     </section>`}
 
     ${(() => { // «Por aprobar» (4 dic, RACI): tareas que otros terminaron y esperan tu aprobación.
-      const l = porAprobar(yo); if (!l.length) return null;
+      const l = porAprobar(de).filter((a) => visiblePara(a, yo)); if (!l.length) return null;
       const per = (id) => db.personas.find((p) => p.id === id)?.corto || '';
       return html`<section class="mt-esperan mt-aprobar" aria-label="Por aprobar">
         <h3>${I('check')}Por aprobar <span class="num">${l.length}</span></h3>
@@ -105,11 +109,11 @@ export function MiTrabajo({ ctx }) {
       </section>`; })()}
 
     ${(() => { // «Te están esperando» (3 dic): tareas de otros detenidas por las tuyas e insumos que te piden.
-      const { tareas, insumos } = teEsperan(yo); const n = tareas.length + insumos.length;
+      const t = teEsperan(de); const tareas = t.tareas.filter((x) => visiblePara(x.a, yo)), insumos = t.insumos.filter((x) => visiblePara(x.a, yo)); const n = tareas.length + insumos.length;
       if (!n) return null;
       const per = (id) => db.personas.find((p) => p.id === id)?.corto || '';
       return html`<section class="mt-esperan" aria-label="Te están esperando">
-        <h3>${I('cadena')}Te están esperando <span class="num">${n}</span></h3>
+        <h3>${I('cadena')}${ajena ? 'Le están esperando' : 'Te están esperando'} <span class="num">${n}</span></h3>
         <ul>${tareas.map(({ a, por }) => html`<li key=${'t' + a.id}><button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${a.titulo}</b>
             <small>${per(a.responsable)} espera a que termines ${por.map((x) => `«${x.titulo}»`).join(', ')}</small></button></li>`)}
           ${insumos.map(({ a, n: x }) => html`<li key=${'i' + a.id + x.id}><button class="mt-t" onClick=${() => ctx.abrir(a.id)}><b>${x.texto}</b>
@@ -223,7 +227,7 @@ export function HojaMT({ hoja, ctx, cerrar, cambiar }) {
   const [fecha, setFecha] = useState(sumarDias(hoyISO(), 7));
   const [motivo, setMotivo] = useState('');
   const veces = vecesReprogramada(a);
-  const conAprobacion = veces >= 1 && !!managerDe(a.responsable);
+  const conAprobacion = veces >= 1 && !!managerDe(a.responsable) && !veEquipo(ctx.yo);
   const listo = (r, txt) => { if (!r.ok) return ctx.toast(r.motivo || 'No se pudo'); ctx.toast(txt); cerrar(); };
   const titulo = { decidir: 'Decidir', reprogramar: 'Reprogramar', espera: 'Poner en espera (On Hold)', descartar: 'Descartar' }[tipo];
   return html`<div class="velo" onClick=${cerrar}></div>

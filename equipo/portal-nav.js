@@ -2,10 +2,11 @@
 // Escritorio: barra izquierda fija azul marino. Celular: el menú se vuelve barra inferior (el «dock» de siempre).
 import { html, useState, useEffect } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I, Avatar, fechaRelativa } from './ui.js?v=202612301600';
-import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx, MENU_BASE } from './store.js?v=202612301600';
+import { vigentes, visiblePara, esAdmin, mismaPersona, prefsDe, guardarPrefs, uiActiva, tx, MENU_BASE, veEquipo } from './store.js?v=202612301600';
 const MENU_BASE_ETQ = Object.fromEntries(MENU_BASE.map((m) => [m.id, m.etq]));
 import { hoyISO } from './datos.js?v=202612301600';
 import { Interruptores, MODOS } from './admin.js?v=202612301600';
+import { EquipoDireccion, HistorialDe, CambiarPersona } from './equipo-direccion.js?v=202612301600';
 import { Composicion } from './bloques.js?v=202612301600';
 import { Espacios, ItemsStudio, enStudio } from './studio-menu.js?v=202612301600';
 
@@ -193,13 +194,18 @@ export function ListaAgrupada({ grupos: todos, ctx, hoy, conResponsable, max }) 
 export function MiPagina({ ctx, MiTrabajo, MiDesempeno, persona }) {
   const quien = persona || ctx.yo;
   const propia = mismaPersona(quien, ctx.yo);
-  const [pest, setPest] = useState(propia ? 'trabajo' : 'desempeno');
+  const [pest, setPest] = useState(propia || veEquipo(ctx.yo) ? 'trabajo' : 'desempeno');
+  const direccion = veEquipo(ctx.yo); // Dirección abre el trabajo de cualquiera y lo maneja (Adán, 30 dic)
   // El filtro de un solo cliente era del Inicio anterior y aquí escondía tareas sin que se viera: se limpia.
   useEffect(() => { if (prefsDe(ctx.yo).inicioCliente) guardarPrefs(ctx.yo, { inicioCliente: null }); }, []);
   const p = ctx.db.personas.find((x) => x.id === quien);
-  // Otro colaborador nunca ve la pestaña Mi trabajo de alguien más.
-  const pests = propia ? [['trabajo', tx('mi.trabajo')], ['desempeno', tx('mi.desempeno')]] : [['desempeno', 'Desempeño']];
+  // Otro colaborador (o administrador) nunca ve la pestaña Mi trabajo de alguien más.
+  const pests = propia ? [['trabajo', tx('mi.trabajo')], ['desempeno', tx('mi.desempeno')], ...(direccion ? [['equipo', 'Equipo']] : [])]
+    : direccion ? [['trabajo', 'Tareas'], ['desempeno', 'Desempeño'], ['historial', 'Historial']] : [['desempeno', 'Desempeño']];
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>${p?.nombre || 'Mi página'}</h1><span class="sub">${p?.puesto || ''}</span></div>
       <div class="segmentado" role="tablist">${pests.map(([k, t]) => html`<button key=${k} role="tab" aria-selected=${pest === k} aria-pressed=${pest === k} onClick=${() => setPest(k)}>${t}</button>`)}</div></header>
-    <${Composicion} pagina="mi" ctx=${ctx} secciones=${{ contenido: pest === 'trabajo' && propia ? html`<${MiTrabajo} ctx=${ctx} />` : html`<${MiDesempeno} ctx=${ctx} persona=${quien} />` }} />`;
+    ${direccion && !propia && html`<${CambiarPersona} ctx=${ctx} persona=${quien} />`}
+    <${Composicion} pagina="mi" ctx=${ctx} secciones=${{ contenido: pest === 'equipo' && direccion && propia ? html`<${EquipoDireccion} ctx=${ctx} />`
+      : pest === 'historial' && direccion && !propia ? html`<${HistorialDe} ctx=${ctx} persona=${quien} />`
+      : pest === 'trabajo' && (propia || direccion) ? html`<${MiTrabajo} key=${quien} ctx=${ctx} persona=${quien} />` : html`<${MiDesempeno} ctx=${ctx} persona=${quien} />` }} />`;
 }

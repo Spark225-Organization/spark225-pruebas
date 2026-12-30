@@ -123,6 +123,8 @@ function avisarEtiquetas(a, antes, uId) {
 
 // ---------- Consultas ----------
 export function esAdmin(uId) { const p = persona(uId); return p && (p.permiso === 'admin' || p.permiso === 'dueno'); }
+// Ver y manejar las tareas de todo el equipo desde su página (30 dic): solo el perfil dueño (Dirección) y su cuenta espejo. Los administradores no.
+export const veEquipo = (uId) => persona(uId)?.permiso === 'dueno';
 // Identidad Google ↔ Notion: una cuenta «espejo» comparte el Notion de su dueño (otra cuenta de la misma persona).
 // En listas de personas cada quien aparece una sola vez: se ve la cuenta con la que entraste y se oculta su pareja.
 export function personasUnicas(yo) {
@@ -302,7 +304,7 @@ export function actualizar(id, cambios, uId, motivoFecha) {
   Object.assign(a, cambios);
   if ((cambios.fecha || cambios.sinFecha === false) && 'sinFecha' in a) delete a.sinFecha; // ya tiene fecha compromiso
   if (cambios.fecha && cambios.fecha !== antes.fecha) {
-    log(a, uId, `movió la fecha límite de ${antes.fecha} a ${cambios.fecha}`, motivoFecha);
+    log(a, uId, antes.sinFecha || !antes.fecha ? `le puso fecha límite ${cambios.fecha}` : `movió la fecha límite de ${antes.fecha} a ${cambios.fecha}`, motivoFecha);
     if (a.foco && cambios.fecha > hoyISO()) a.foco = null; // el foco es solo para hoy
   }
   if (cambios.responsable && cambios.responsable !== antes.responsable) {
@@ -310,6 +312,21 @@ export function actualizar(id, cambios, uId, motivoFecha) {
     if (cambios.responsable !== uId) avisar(cambios.responsable, `${persona(uId)?.corto} te asignó «${a.titulo}».`, a.id, 'asignacion');
   }
   if (cambios.titulo && cambios.titulo !== antes.titulo) log(a, uId, 'cambió el título');
+  // 30 dic: que ningún cambio quede sin registro.
+  const otro = (k) => cambios[k] !== undefined && JSON.stringify(cambios[k] ?? null) !== JSON.stringify(antes[k] ?? null);
+  if (otro('cliente')) log(a, uId, `la pasó a ${estado.clientes.find((c) => c.id === cambios.cliente)?.nombre || 'otro cliente'}`);
+  if (otro('proyecto')) { const pr = estado.proyectos.find((p) => p.id === cambios.proyecto); if (pr && pr.nombre !== 'General') log(a, uId, `la movió al proyecto «${pr.nombre}»`); }
+  if (otro('colaboradores')) {
+    const ya = new Set(antes.colaboradores || []), van = new Set(a.colaboradores || []);
+    const nombres = (l) => l.map((id) => persona(id)?.corto).filter(Boolean).join(', ');
+    const suma = nombres([...van].filter((id) => !ya.has(id))), quita = nombres([...ya].filter((id) => !van.has(id) && id !== a.responsable));
+    if (suma) log(a, uId, `agregó a ${suma}`);
+    if (quita) log(a, uId, `quitó a ${quita}`);
+  }
+  if (otro('notas')) log(a, uId, 'cambió la descripción');
+  if (otro('checklist')) log(a, uId, 'cambió los pasos');
+  if (otro('enlaces')) log(a, uId, 'cambió los archivos y enlaces');
+  if (otro('esfuerzo')) log(a, uId, 'cambió el tamaño');
   if (cambios.fasePlan !== undefined && cambios.fasePlan !== antes.fasePlan) log(a, uId, cambios.fasePlan ? `la movió a la fase «${cambios.fasePlan}»` : 'le quitó la fase');
   if (cambios.frente !== undefined && cambios.frente !== antes.frente) log(a, uId, cambios.frente ? `la movió al frente «${cambios.frente}»` : 'le quitó el frente');
   if (cambios.prioridad !== undefined && cambios.prioridad !== antes.prioridad) log(a, uId, cambios.prioridad ? `puso prioridad ${cambios.prioridad}` : 'quitó la prioridad');
@@ -1225,7 +1242,7 @@ export function reprogramar(id, nueva, motivo, uId) {
   if (!nueva || !motivo?.trim()) return { ok: false, motivo: 'Pon la nueva fecha y el motivo.' };
   const mgr = managerDe(a.responsable);
   const registro = { id: uid('r'), antes: a.sinFecha ? null : a.fecha, nueva, motivo: motivo.trim(), quien: uId, cuando: ahora() };
-  if (vecesReprogramada(a) >= 1 && mgr) {
+  if (vecesReprogramada(a) >= 1 && mgr && !veEquipo(uId)) { // Dirección es quien aprueba: su cambio entra directo
     a.reprogramaciones = [...(a.reprogramaciones || []), { ...registro, estado: 'pendiente' }];
     log(a, uId, `pidió mover la fecha a ${nueva} (espera aprobación)`, motivo.trim());
     avisar(mgr, `${persona(uId)?.corto} pide reprogramar «${a.titulo}» al ${nueva}.`, a.id, 'aprobacion');

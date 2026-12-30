@@ -1274,3 +1274,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 2px; paddin
 .md-est.cg-verde { background: color-mix(in srgb, var(--verde) 16%, transparent); color: var(--tinta); }
 .md-est.cg-amarillo { background: color-mix(in srgb, var(--ambar) 28%, transparent); color: var(--tinta); }
 .md-est.cg-rojo { background: color-mix(in srgb, var(--rojo) 16%, transparent); color: var(--rojo); }
+
+/* ---------- Dirección · el equipo (30 dic 2026) ---------- */
+.ed-per { display: flex; align-items: center; gap: 10px; color: var(--tinta); text-decoration: none; min-width: 150px; }
+.ed-per span { display: flex; flex-direction: column; }
+.ed-per small { color: var(--tinta-3); font-size: 12px; }
+.ed-cambiar { margin-bottom: 14px; }
+.ed-cambiar .per-op { text-decoration: none; }

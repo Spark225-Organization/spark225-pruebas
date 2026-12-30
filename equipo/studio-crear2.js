@@ -2,17 +2,17 @@
 // (¿para quién? → ¿qué generas? → ¿de qué trata? → ¿cómo se ve? → ¿dónde y cuándo?) y a la derecha se ve el encargo completo.
 // Sin datos reales aquí: todo sale de la base (studio_marcas, studio_piezas, studio_recursos).
 import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281157';
-import { guardarStudio, guardarMarca, prefsDe, guardarPrefs } from './store.js?v=202612281157';
-import { Cabecera, Logo, marcasDe, subirRecursos } from './studio.js?v=202612281157';
-import { personasListas } from './studio-personas.js?v=202612281157';
-import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612281157';
-import { FORMATOS, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612281157';
-import { promptSeo } from './studio-seo.js?v=202612281157';
-import { avanceTri, triDe } from './studio-ficha.js?v=202612281157';
-import { posesDe } from './studio-galeria.js?v=202612281157';
-import { BarraCliente } from './studio-inicio2.js?v=202612281157';
-import { Espacios } from './studio-menu.js?v=202612281157';
+import { I } from './ui.js?v=202612301600';
+import { guardarStudio, guardarMarca, prefsDe, guardarPrefs } from './store.js?v=202612301600';
+import { Cabecera, Logo, marcasDe, subirRecursos } from './studio.js?v=202612301600';
+import { personasListas } from './studio-personas.js?v=202612301600';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
+import { FORMATOS, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612301600';
+import { promptSeo } from './studio-seo.js?v=202612301600';
+import { avanceTri, triDe } from './studio-ficha.js?v=202612301600';
+import { posesDe } from './studio-galeria.js?v=202612301600';
+import { BarraCliente } from './studio-inicio2.js?v=202612301600';
+import { Espacios } from './studio-menu.js?v=202612301600';
 
 // Qué se puede generar. Cada tipo trae sus propias preguntas.
 export const TIPOS = [

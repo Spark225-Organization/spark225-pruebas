@@ -4,11 +4,11 @@
 // - Modo automático: cada semana el puente toma lo que falta del calendario, Claude decide tema, copy y foto, Gemini genera la foto
 //   (con la cara de la persona si aplica) y la pieza llega sola a «Por aprobar». Nada se publica solo.
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281157';
-import { guardarMarca, nuevoIdStudio, nube, store } from './store.js?v=202612281157';
-import { subirArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612281157';
-import { miniaturaDe } from './studio.js?v=202612281157';
-import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612281157';
+import { I } from './ui.js?v=202612301600';
+import { guardarMarca, nuevoIdStudio, nube, store } from './store.js?v=202612301600';
+import { subirArchivoStudio, borrarArchivoStudio } from './nube.js?v=202612301600';
+import { miniaturaDe } from './studio.js?v=202612301600';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
 
 export const ROLES = ['Vocero o director', 'Médico', 'Colaborador', 'Embajador', 'Otro'];
 export const personasListas = (m) => (m?.personas || []).filter((x) => x.autorizacion?.si && (x.fotos || []).length);

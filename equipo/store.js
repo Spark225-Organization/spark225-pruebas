@@ -1,7 +1,7 @@
 // Capa de datos. En la fase 1 todo vive en el navegador (localStorage) con datos ficticios.
 // Cuando haya acceso a Supabase, se reemplaza este archivo por llamadas a tablas con RLS
 // manteniendo las mismas funciones públicas.
-import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612281157';
+import { semilla, hoyISO, sumarDias, sumarDiasHabiles, ESTATUS, LAYOUT_INICIAL, VERSION_DATOS, fichaCliente, minutasEjemplo } from './datos.js?v=202612301600';
 
 const CLAVE = 'ssam-equipo-datos';
 const CLAVE_V4 = 'ssam-equipo-v4';
@@ -38,7 +38,7 @@ function migrar(e) {
 function reparar(e) {
   const base = semilla();
   ['personas', 'clientes', 'proyectos', 'actividades', 'avisos', 'correos', 'minutas', 'eventos'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = base[k]; });
-  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'medicos', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos', 'studio_estudios'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
+  ['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'medicos', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos', 'studio_estudios', 'cpg_planes', 'cpg_anuncios', 'cpg_semanas'].forEach((k) => { if (!Array.isArray(e[k])) e[k] = []; });
   ['personal', 'layouts', 'prefs'].forEach((k) => { if (!e[k] || typeof e[k] !== 'object') e[k] = {}; });
   if (!e.chat || !Array.isArray(e.chat.mensajes)) e.chat = base.chat;
   if (!e.personas.length) e.personas = base.personas;
@@ -609,11 +609,12 @@ export function acuerdoATarea(mid, kid, uId) {
 // =====================================================================
 // Modo nube (Supabase): mismos datos en memoria, se suben en segundo plano.
 // =====================================================================
-import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612281157';
+import { cargarTodo, subirDocs, subirAjustes, escucharCambios, actualizarMiPerfil } from './nube.js?v=202612301600';
 
 // Colecciones que la base acepta solo después de su SQL; si aún no, se quedan en este navegador sin frenar lo demás.
 const COLECCIONES_RH = new Set(['hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos', 'studio_estudios']);
-const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos', 'studio_estudios'];
+const COLECCIONES = ['actividades', 'clientes', 'proyectos', 'minutas', 'avisos', 'eventos', 'hitos', 'riesgos', 'areas', 'documentos', 'reportes', 'objetivos', 'equipo', 'studio_marcas', 'studio_recursos', 'studio_piezas', 'studio_encargos', 'studio_estudios', 'cpg_planes', 'cpg_anuncios', 'cpg_semanas'];
+const COL_CPG = new Set(['cpg_planes', 'cpg_anuncios', 'cpg_semanas']);
 const SIN_BORRADO = new Set(['avisos', 'eventos']); // se recortan en memoria; no se borran en la nube
 export const nube = { activa: false, yo: null, estado: 'listo', pendientes: 0, ultimoError: '' };
 const oyentesNube = new Set();
@@ -634,6 +635,7 @@ function visibleParaDoc(col, d) {
   if (col === 'mensajes') return estado.chat.canales.find((c) => c.id === d.canal)?.miembros || null;
   if (col === 'documentos' && d.soloDireccion) return [...new Set([...estado.personas.filter((p) => p.permiso === 'admin' || p.permiso === 'dueno').map((p) => p.id), nube.yo])];
   if (col === 'canales') return d.id === 'general' ? null : d.miembros;
+  if (COL_CPG.has(col)) return accesoCpg(col === 'cpg_planes' ? d : (estado.cpg_planes || []).find((p) => p.id === d.plan));
   return null;
 }
 function documentos() {
@@ -697,6 +699,7 @@ function montar(perfil, perfiles, docs, ajustes) {
     // Portal Studio (14 dic): marcas con su branding y perfiles, y la Biblioteca de recursos (los archivos van en Storage).
     studio_marcas: por('studio_marcas'), studio_recursos: por('studio_recursos').sort((a, b) => (b.creado || '').localeCompare(a.creado || '')),
     studio_piezas: por('studio_piezas'), studio_encargos: por('studio_encargos'), studio_estudios: por('studio_estudios'),
+    cpg_planes: por('cpg_planes'), cpg_anuncios: por('cpg_anuncios'), cpg_semanas: por('cpg_semanas'),
     // Focus Map: solo lectura, para los reportes (se edita en su propia app).
     // (sus documentos guardan el id fuera de «datos», igual que la app original)
     focusmap: focusmapDe(docsFM),
@@ -706,8 +709,10 @@ function montar(perfil, perfiles, docs, ajustes) {
     prefs: ajustes.prefs ? { [y]: ajustes.prefs } : {},
   };
   estado = purgar(reparar(e));
+  nube.sinCPG = false;
   nube.activa = true; nube.yo = y; nube.estado = 'listo'; nube.ultimoError = '';
   tomarFoto();
+  recuperarCpgLocal();
   detenerEscucha();
   dejarDeEscuchar = escucharCambios(aplicarRemoto);
   removeEventListener('online', subirAhora); addEventListener('online', subirAhora);
@@ -808,6 +813,22 @@ async function subirAhora() {
     const ok = (f) => !f.borrado && (f.coleccion === 'avisos' || f.coleccion === 'eventos' || (f.coleccion === 'actividades' && (f.datos.medicos || []).includes(nube.yo)));
     filas.splice(0, filas.length, ...filas.filter(ok));
   }
+  // CPG va aparte: si la base todavía no acepta sus colecciones, se queda en este navegador y no frena lo demás.
+  const deCpg = filas.filter((f) => COL_CPG.has(f.coleccion));
+  if (deCpg.length) {
+    filas.splice(0, filas.length, ...filas.filter((f) => !COL_CPG.has(f.coleccion)));
+    guardarCpgLocal();
+    if (!nube.sinCPG) {
+      try {
+        await subirDocs(deCpg.map(({ _k, _s, ...f }) => f));
+        deCpg.forEach((f) => (f._s === null ? foto.delete(f._k) : foto.set(f._k, f._s)));
+        quitarCpgLocal(); guardarCacheLuego();
+      } catch (err) {
+        if (/coleccion_check/.test(String(err?.message || err))) nube.sinCPG = true;
+        else { nube.estado = 'error'; nube.ultimoError = String(err?.message || err); clearTimeout(temporizador); reintento = Math.min(reintento + 1, 6); temporizador = setTimeout(subirAhora, 2000 * 2 ** reintento); avisarNube(); if (!filas.length) return; }
+      }
+    }
+  }
   const aj = JSON.stringify(ajustesPropios());
   nube.pendientes = filas.length + (aj !== fotoAjustes ? 1 : 0);
   if (!nube.pendientes) { nube.estado = 'listo'; avisarNube(); return; }
@@ -838,6 +859,28 @@ async function subirAhora() {
   }
   avisarNube();
   oyentes.forEach((f) => f(estado));
+}
+// ---------- CPG: copia en este navegador de lo que aún no está en la nube ----------
+const claveCpg = () => 'portal-cpg-local-' + nube.yo;
+function guardarCpgLocal() {
+  try { localStorage.setItem(claveCpg(), JSON.stringify([...COL_CPG].flatMap((col) => (estado[col] || []).filter((d) => foto.get(col + ':' + d.id) !== JSON.stringify(d)).map((d) => [col, d])))); }
+  catch (_) { errorGuardado = true; }
+}
+function quitarCpgLocal() {
+  // Si se editó algo mientras subía, eso sigue pendiente: se vuelve a guardar en vez de borrarlo.
+  const falta = [...COL_CPG].some((col) => (estado[col] || []).some((d) => foto.get(col + ':' + d.id) !== JSON.stringify(d)));
+  if (falta) return guardarCpgLocal();
+  try { localStorage.removeItem(claveCpg()); } catch (_) { /* nada */ }
+}
+function recuperarCpgLocal() {
+  let l = []; try { l = JSON.parse(localStorage.getItem(claveCpg()) || '[]'); } catch (_) { l = []; }
+  for (const [col, d] of l) {
+    if (!COL_CPG.has(col) || !d?.id) continue;
+    const enNube = estado[col].find((x) => x.id === d.id);
+    if (enNube && (enNube.actualizado || '') >= (d.actualizado || '')) continue;
+    estado[col] = [...estado[col].filter((x) => x.id !== d.id), d];
+  }
+  if (l.length && !soloLectura) programarSubida();
 }
 export const reintentarSubida = () => { reintento = 0; subirAhora(); };
 
@@ -1899,5 +1942,32 @@ export function quitarStudio(col, id) { estado[col] = (estado[col] || []).filter
 export function avisoStudio(para, texto, ruta) {
   if (!para) return;
   estado.avisos = [{ id: uid('n'), para, cuando: ahora(), leido: false, tipo: 'studio', texto, ruta }, ...estado.avisos].slice(0, 60);
+  guardar();
+}
+
+// ---------- Módulo CPG (30 dic 2026) ----------
+// Lo ven Dirección (administradores), las personas del área CPG y a quien se le comparta el plan. Lo hace cumplir la base (visible_para).
+export function accesoCpg(plan) {
+  return conEspejos([...estado.personas.filter((p) => p.permiso === 'admin' || p.permiso === 'dueno').map((p) => p.id), ...miembrosArea('cpg').hoy, ...(plan?.acceso || []), plan?.aprueba, plan?.por, nube.yo]);
+}
+export const enAreaCpg = (uId) => esAdmin(uId) || miembrosArea('cpg').hoy.some((p) => mismaPersona(p, uId));
+export function guardarCpg(col, d, uId) {
+  if (!COL_CPG.has(col)) throw new Error('Colección de CPG desconocida: ' + col);
+  const nuevo = { ...d, id: d.id || uid({ cpg_planes: 'pl', cpg_anuncios: 'ad', cpg_semanas: 'sm' }[col]), creado: d.creado || ahora(), actualizado: ahora(), por: d.por || uId };
+  const lista = estado[col] || [];
+  estado[col] = lista.some((x) => x.id === nuevo.id) ? lista.map((x) => (x.id === nuevo.id ? nuevo : x)) : [...lista, nuevo];
+  guardar();
+  return nuevo;
+}
+export function quitarCpg(col, id) { if (COL_CPG.has(col)) { estado[col] = estado[col].filter((x) => x.id !== id); guardar(); if (nube.activa && !soloLectura) guardarCpgLocal(); } }
+// Al cambiar con quién se comparte, sus anuncios y semanas se vuelven a subir con el permiso nuevo.
+export function compartirCpg(plan, acceso, uId) {
+  const sello = ahora();
+  ['cpg_anuncios', 'cpg_semanas'].forEach((col) => { estado[col] = estado[col].map((x) => (x.plan === plan.id ? { ...x, actualizado: sello } : x)); });
+  return guardarCpg('cpg_planes', { ...plan, acceso }, uId);
+}
+export function avisoCpg(para, texto, ruta) {
+  if (!para || nube.sinCPG) return; // sin la base, la otra persona todavía no lo puede abrir
+  estado.avisos = [{ id: uid('n'), para, cuando: ahora(), leido: false, tipo: 'cpg', texto, ruta }, ...estado.avisos].slice(0, 60);
   guardar();
 }

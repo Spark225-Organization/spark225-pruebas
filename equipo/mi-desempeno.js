@@ -3,15 +3,15 @@
 // Panel «Mis reportes directos» para quien tiene gente a cargo en la base Team.
 // Tablero de área: equipo, KPIs del área y por persona, desempeño por cuenta, orgánico, tareas, acciones por cerrar y recursos.
 // Un bloque sin datos dice «no aplica» o «sin datos»; nunca un 0 % engañoso.
-import { reglas } from './store.js?v=202612281157';
-import { Composicion } from './bloques.js?v=202612281157';
+import { reglas } from './store.js?v=202612301600';
+import { Composicion } from './bloques.js?v=202612301600';
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar, fechaRelativa } from './ui.js?v=202612281157';
-import { hoyISO, sumarDias } from './datos.js?v=202612281157';
+import { I, Avatar, fechaRelativa } from './ui.js?v=202612301600';
+import { hoyISO, sumarDias } from './datos.js?v=202612301600';
 import { vigentes, visiblePara, participa, esAdmin, mismaPersona, evaluarEntrega, guardarPrefs, equipoDe, scorecardDe, areasDePersona, configEquipo,
-  reportesDirectos, miembrosArea, minutaPendientePara, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612281157';
-import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612281157';
-import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612281157';
+  reportesDirectos, miembrosArea, minutaPendientePara, semaforoCliente, SEMAFORO, cumplimiento, diasTarde, privadoDe, capturasActuales } from './store.js?v=202612301600';
+import { prioridadesDe, ESTADO_FM } from './reportes-datos.js?v=202612301600';
+import { agrupar, ListaAgrupada, AREAS_PORTAL } from './portal-nav.js?v=202612301600';
 
 const fmtFecha = (iso) => (iso ? new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : null);
 const lunesDe = (iso) => { const d = new Date(iso + 'T12:00:00'); return sumarDias(iso, -((d.getDay() + 6) % 7)); };
@@ -193,7 +193,8 @@ export function TableroAreaCompleto({ id, ctx }) {
   ];
   const recursos = cfg?.recursos?.[a.id] || [];
   return html`<header class="cab-inicio"><div class="cab-dia"><h1>${a.nombre}</h1><span class="sub">Todo lo que tienen a cargo las personas del área</span></div>
-      ${recursos.length > 0 && html`<a class="btn" href="#recursos-area" onClick=${(e) => { e.preventDefault(); document.getElementById('recursos-area')?.scrollIntoView({ behavior: 'smooth' }); }}>Recursos del área</a>`}</header>
+      ${recursos.length > 0 && html`<a class="btn" href="#recursos-area" onClick=${(e) => { e.preventDefault(); document.getElementById('recursos-area')?.scrollIntoView({ behavior: 'smooth' }); }}>Recursos del área</a>`}
+      ${a.id === 'cpg' && html`<div class="segmentado cg-area" role="tablist"><a class="seg-link" role="tab" href="#/area/cpg" aria-selected="true" aria-pressed="true">Tablero</a><a class="seg-link" role="tab" href="#/area/cpg/campanas" aria-selected="false" aria-pressed="false">Campañas</a></div>`}</header>
     <div class="ta-cab">
       <div class="ta-equipo"><small>Equipo hoy</small>${equipo.length ? equipo.map((pid) => { const p = db.personas.find((x) => x.id === pid); return p && html`<a key=${pid} href=${'#/persona/' + pid} class="pt-per"><${Avatar} p=${p} /><span>${p.corto}</span></a>`; }) : html`<span class="tenue">Nadie tiene esta Posición en Team.</span>`}
         ${historico.length > 0 && html`<small>Histórico</small>${historico.map((h) => html`<span key=${h.id} class="pt-per tenue">${h.nombre}${h.ingreso ? ` · desde ${fmtFecha(h.ingreso)}` : ''}</span>`)}`}</div>

@@ -3,14 +3,14 @@
 // (qué → dónde y cuándo → de qué trata → Claude lo hace). Las sugerencias salen de la ficha (pilares, SEO, plan y fechas clave).
 // Nada de datos reales aquí: todo viene de la base (studio_marcas, studio_piezas).
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I } from './ui.js?v=202612281157';
-import { guardarStudio, guardarMarca } from './store.js?v=202612281157';
-import { Cabecera, Logo, marcasDe } from './studio.js?v=202612281157';
-import { personasListas } from './studio-personas.js?v=202612281157';
-import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612281157';
-import { FORMATOS, TIPOS_VIDEO, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612281157';
-import { promptSeo, esSeo } from './studio-seo.js?v=202612281157';
-import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612281157';
+import { I } from './ui.js?v=202612301600';
+import { guardarStudio, guardarMarca } from './store.js?v=202612301600';
+import { Cabecera, Logo, marcasDe } from './studio.js?v=202612301600';
+import { personasListas } from './studio-personas.js?v=202612301600';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
+import { FORMATOS, TIPOS_VIDEO, tiposVideo, promptPieza, promptVideo, puenteActivo, puedeAprobar } from './studio-redes.js?v=202612301600';
+import { promptSeo, esSeo } from './studio-seo.js?v=202612301600';
+import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612301600';
 
 const AREA_T = { redes: 'Redes', video: 'Video', seo: 'SEO y anuncios', todo: 'Crear contenido' };
 // Qué formatos ofrece cada área en el asistente, con una línea que explique para qué sirve.

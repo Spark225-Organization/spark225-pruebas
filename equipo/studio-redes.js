@@ -2,13 +2,13 @@
 // prompts para ChatGPT y Gemini, aprobación del dueño de la marca y CSV para Metricool (borrador; nada se publica solo).
 // El puente de Claude (bloque 2b) toma después los encargos de «Pedir a Claude».
 import { html, useState, useRef } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
-import { I, Avatar } from './ui.js?v=202612281157';
-import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612281157';
-import { enlaceArchivoStudio } from './nube.js?v=202612281157';
-import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612281157';
-import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612281157';
-import { Visor, ImgGrande, posesDe } from './studio-galeria.js?v=202612281157';
-import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612281157';
+import { I, Avatar } from './ui.js?v=202612301600';
+import { guardarStudio, quitarStudio, avisoStudio, prefsDe, guardarPrefs, esAdmin, mismaPersona, nube } from './store.js?v=202612301600';
+import { enlaceArchivoStudio } from './nube.js?v=202612301600';
+import { Cabecera, Logo, kitMarca, marcasDe, REDES, subirRecursos, HojaRecurso } from './studio.js?v=202612301600';
+import { avanceTri, triDe, triTxt } from './studio-ficha.js?v=202612301600';
+import { Visor, ImgGrande, posesDe } from './studio-galeria.js?v=202612301600';
+import { FORMATOS_SEO, esSeo, tieneContenido, promptSeo, ContenidoSeo, CamposSeo, PedirArtes } from './studio-seo.js?v=202612301600';
 
 export const FORMATOS = [
   { id: 'post45', t: 'Post 4:5', w: 1080, h: 1350 },
@@ -49,8 +49,8 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
-import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612281157';
-import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612281157';
+import { puedeAprobar, porAprobarDe } from './studio-menu.js?v=202612301600';
+import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
 // Puente de Claude en la Mac: cada Mac conectada deja un latido cada 2 min (tipo «latido»; desde la 2.2, uno por Mac).
@@ -124,7 +124,7 @@ const RED_A_COL = { Facebook: 'Facebook', X: 'Twitter/X', LinkedIn: 'LinkedIn', 
 const RED_MC = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Threads'];
 export function vaAMetricool(p) {
   const f = FORMATOS.find((x) => x.id === p.formato) || {};
-  return RED_MC.includes(p.red) && !f.perfil && !['blog', 'landing', 'meta', 'google'].includes(p.formato)
+  return !p.origenCpg && RED_MC.includes(p.red) && !f.perfil && !['blog', 'landing', 'meta', 'google'].includes(p.formato)
     && !!p.fecha && `${p.fecha}T${p.hora || '10:00'}` > new Date().toISOString().slice(0, 16);
 }
 export async function subirAMetricool(p, db, yo) {
@@ -335,6 +335,7 @@ export function PiezaVista({ id, ctx }) {
   const faltaMedico = m.medico && !p.medicoOk;
   const aMetricool = async () => {
     if (faltaMedico) return toast('Falta el visto bueno del médico');
+    if (p.origenCpg) return toast('Es un anuncio del módulo CPG: no va a Metricool');
     if (!p.fecha) return toast('Ponle fecha a la pieza primero');
     const medios = await mediosDe(p, db);
     guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: m.id, medios, estado: 'pendiente' }, yo);
@@ -406,6 +407,7 @@ export function PiezaVista({ id, ctx }) {
     'Claude diseña A y B con esa foto');
 
   return html`<${Cabecera} titulo=${p.tema || 'Pieza sin tema'} sub=${m.nombre + ' · ' + p.red + ' · ' + fechaCorta(p.fecha)}>
+      ${p.origenCpg && html`<a class="btn" href=${`#/area/cpg/campanas/${p.origenCpg.plan}/anuncios/${p.origenCpg.anuncio}`}>${I('adelante', 'rot-180')}Anuncio en CPG</a>`}
       <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}`}>${I('adelante', 'rot-180')}${m.nombre}</a>
       <a class="btn" href=${`#/studio/${areaPieza}/${p.marca}/calendario`}>${I('calendario')}Calendario</a><//>
     <ol class="sr-pasos">${ESTADOS.map((e, i) => html`<li key=${e.id} class=${i < pasoI ? 'hecho' : i === pasoI ? 'actual' : ''} data-e=${e.id}>${e.t}</li>`)}</ol>

@@ -7,7 +7,7 @@ const TIPO = {
   pieza: ['Diseño', 120], copy: ['Copy', 20], parrilla: ['Plan con Claude', 90], ideas: ['Ideas', 30], seo: ['Contenido SEO', 240],
   seo_plan: ['Palabras SEO', 150], video_editar: ['Edición de video', 600], video_animar: ['Animación', 420], guion: ['Guion', 40],
   estudio: ['Investigación', 360], ficha: ['Ficha del cliente', 150], trimestre: ['Plan del trimestre', 90],
-  metricool: ['Borrador en Metricool', 30], wordpress: ['Borrador en WordPress', 60], metricool_marcas: ['Tu Metricool', 40], galeria: ['Galería de fotos', 600],
+  metricool: ['Borrador en Metricool', 30], metricool_programar: ['Programar en Metricool', 45], wordpress: ['Borrador en WordPress', 60], metricool_marcas: ['Tu Metricool', 40], galeria: ['Galería de fotos', 600],
 };
 // Lo que de verdad tarda cada diseño (medido en diciembre de 2026): un carrusel lleva varias láminas y su revisión.
 function tarda(e, db, base) {

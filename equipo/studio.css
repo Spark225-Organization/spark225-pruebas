@@ -1077,3 +1077,11 @@
 .st-tarjeta .cs { gap: 0; } .st-tarjeta .cs-marco { border-radius: 0; aspect-ratio: 1; } .st-tarjeta .cs-flecha { width: 32px; height: 32px; font-size: 20px; }
 a.st-t-txt { color: inherit; text-decoration: none; }
 .rv-cambios .sr-fila { grid-template-columns: minmax(0, 1fr) auto; } .rv-cambios .sr-encargo { margin: 0; }
+
+/* 30 dic · Programar en Metricool */
+.pq.mc-prog { width: min(520px, 100%); }
+.mc-datos { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+.mc-datos dt { color: var(--tinta-3); }
+.mc-datos dd { margin: 0; color: var(--tinta); font-weight: 500; }
+.mc-prog .cs { max-width: 240px; justify-self: center; }
+.mc-copy { max-height: 160px; overflow-y: auto; white-space: pre-wrap; padding: 10px 12px; border-radius: 10px; background: var(--humo); font-size: 13px; line-height: 1.5; }

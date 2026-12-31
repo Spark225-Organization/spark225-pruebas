@@ -49,7 +49,7 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
-import { puedeAprobar, porAprobarDe, versionVigente, parejaDe, laminasDe, miMetricool, marcaMcDe, ahoraLocal } from './studio-menu.js?v=202612301600';
+import { puedeAprobar, porAprobarDe, versionVigente, parejaDe, laminasDe, miMetricool, misMarcasMc, marcaMcDe, ahoraLocal } from './studio-menu.js?v=202612301600';
 import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
@@ -73,7 +73,7 @@ function EstadoEncargo({ e, db }) {
 const ultimaVersion = versionVigente;
 // 30 dic · Pedir cambios = Claude los hace en ese momento, sobre la versión que se está viendo. Regresa el aviso para la persona.
 // Lo que no hizo Claude (diseño propio, videos subidos a mano) queda anotado para su autor.
-export const encargoVivo = (db, p) => encargoDe(db, (e) => e.pieza === p.id && !['parrilla', 'metricool', 'wordpress'].includes(e.tipo) && enCurso(e));
+export const encargoVivo = (db, p) => encargoDe(db, (e) => e.pieza === p.id && !['parrilla', 'metricool', 'metricool_programar', 'wordpress'].includes(e.tipo) && enCurso(e));
 export function pedirCambiosA(p, m, texto, db, yo) {
   const base = versionVigente(p);
   const f = formato(p.formato);
@@ -152,20 +152,84 @@ export function vaAMetricool(p) {
 export async function subirAMetricool(p, db, yo) {
   const mc = miMetricool(db, yo);
   if (!mc.ok) return mc.t;
-  const v = versionVigente(p);
-  const conArte = (v?.recursos || []).some((id) => recursoDe(db, id)?.archivo);
   const medios = await mediosDe(p, db);
-  if (conArte && !medios.length) return 'No se pudieron preparar las imágenes: inténtalo otra vez';
+  if (medios.length !== archivosMc(p, db).length) return 'No se pudieron preparar todas las imágenes: inténtalo otra vez';
   const m = (db.studio_marcas || []).find((x) => x.id === p.marca);
   guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: p.marca, marcaMc: marcaMcDe(m, yo), para: yo, medios, estado: 'pendiente' }, yo);
   return '';
 }
-export async function mediosDe(p, db) {
-  const v = ultimaVersion(p);
-  const recs = (v?.recursos || []).map((id) => recursoDe(db, id)).filter((r) => r?.archivo);
+// 30 dic · Programar: una PERSONA confirma cuenta, fecha y pieza, y Metricool la publica ese día. Claude nunca crea este encargo.
+// Regresa qué falta para poder programar ('' = todo listo) y con qué marca de TU Metricool saldría.
+export function paraProgramar(p, m, db, yo) {
+  const mc = miMetricool(db, yo);
+  const marca = (misMarcasMc(db, yo) || []).find((x) => String(x.id) === String(marcaMcDe(m, yo)));
+  const n = archivosMc(p, db).length;
+  const falta = p.estado !== 'aprobada' ? 'Primero hay que aprobar la pieza'
+    : !puedeAprobar(m, yo) ? 'Solo programa quien aprueba esta marca'
+    : m.medico && !p.medicoOk ? 'Falta el visto bueno del médico'
+    : p.metricool && !p.metricool.borrador ? 'Ya está programada en Metricool'
+    : !p.fecha ? 'Ponle fecha a la pieza primero'
+    : !vaAMetricool(p) ? 'Esta pieza no va a Metricool, o su fecha ya pasó'
+    : new Date(`${p.fecha}T${p.hora || '10:00'}`) - Date.now() < 15 * 60000 ? 'Prográmala con al menos 15 minutos de anticipación'
+    : /\[(DATO|FECHA|FUENTE)/.test(p.copy || '') ? 'El copy tiene marcas como [DATO] por completar'
+    : LIMITE_COPY[p.red] && (p.copy || '').length > LIMITE_COPY[p.red] ? `El copy pasa del límite de ${p.red}`
+    : !n && !['LinkedIn', 'Facebook', 'X', 'Threads'].includes(p.red) ? `${p.red} necesita una imagen o un video`
+    : !n && !(p.copy || '').trim() ? 'La pieza no tiene texto ni imagen'
+    : !mc.ok ? mc.t
+    : parseFloat(mc.l.version) < 3.5 ? 'Tu Mac necesita actualizarse: copia el comando en Conexiones'
+    : !marca ? 'Elige qué marca de tu Metricool es este cliente (ficha › Sitio y reportes)'
+    : marca.redes?.length && !marca.redes.some((r) => r.toLowerCase().startsWith(p.red.toLowerCase()) || (p.red === 'X' && /twitter|^x\b/i.test(r))) ? `«${marca.nombre}» no tiene ${p.red} conectado en Metricool` : '';
+  return { falta, marca, n };
+}
+export async function programarEnMetricool(p, m, db, yo) {
+  const { falta, marca, n } = paraProgramar(p, m, db, yo);
+  if (falta) return falta;
+  const medios = await mediosDe(p, db);
+  if (medios.length !== n) return 'No se pudieron preparar todas las imágenes: inténtalo otra vez';
+  // Va copiado lo que la persona confirmó: si la pieza cambia antes de que la Mac lo tome, el puente se detiene.
+  guardarStudio('studio_encargos', { tipo: 'metricool_programar', pieza: p.id, marca: p.marca, marcaMc: String(marca.id), marcaMcNombre: marca.nombre, para: yo, confirmo: yo, confirmado: new Date().toISOString(),
+    red: p.red, fecha: p.fecha, hora: (p.hora || '10:00').slice(0, 5), copy: p.copy || '', version: versionVigente(p)?.id || null, medios, estado: 'pendiente' }, yo);
+  return '';
+}
+function HojaProgramar({ p, m, db, yo, toast, cerrar }) {
+  const [listo, setListo] = useState(false);
+  const [mandando, setMandando] = useState(false);
+  const { falta, marca, n } = paraProgramar(p, m, db, yo);
+  const [a, mm, d] = p.fecha.split('-').map(Number);
+  const cuando = new Date(a, mm - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const ls = laminasDe(db, versionVigente(p));
+  const si = async () => {
+    setMandando(true);
+    const mal = await programarEnMetricool(p, m, db, yo).catch(() => 'falló la conexión');
+    setMandando(false); toast(mal ? 'No se programó: ' + mal : 'Programando en tu Metricool…'); if (!mal) cerrar();
+  };
+  return html`<div class="st-velo" onClick=${(e) => e.target === e.currentTarget && cerrar()}>
+    <div class="pt-panel pq mc-prog" role="dialog" aria-modal="true" aria-label="Programar publicación">
+      <div class="pq-cab"><b>${I('calendario')}Programar publicación</b><button class="gv-x oscuro" aria-label="Cerrar" onClick=${cerrar}>×</button></div>
+      ${falta ? html`<p class="cz-aviso">${falta}.</p>` : html`<p class="cz-sub">Metricool la publica sola ese día y a esa hora. Revisa que todo esté bien.</p>`}
+      <dl class="mc-datos">
+        <dt>Cuenta</dt><dd>${marca ? marca.nombre : 'Sin elegir'} · ${p.red}</dd>
+        <dt>Cuándo</dt><dd>${cuando}, ${(p.hora || '10:00').slice(0, 5)} (Ciudad de México)</dd>
+        <dt>Lleva</dt><dd>${!n ? 'Solo texto' : ls.length > 1 ? `Carrusel de ${ls.length} láminas${n === 1 ? ' en PDF' : ''}` : n === 1 ? '1 archivo' : `${n} archivos`}</dd>
+      </dl>
+      ${ls.length > 0 && html`<${Carrusel} laminas=${ls} titulo=${p.tema || 'Pieza'} chico=${true} />`}
+      <div class="mc-copy">${p.copy || 'Sin texto'}</div>
+      ${p.metricool?.borrador && html`<p class="cz-aviso">Ya hay un borrador de esta pieza en Metricool. Se crea otra publicación: borra allá el borrador para no duplicarla.</p>`}
+      ${!falta && html`<label class="st-check"><input type="checkbox" checked=${listo} onChange=${(e) => setListo(e.target.checked)} /><span>Revisé la cuenta, la fecha, el texto y el diseño</span></label>`}
+      <div class="pq-pie"><button class="btn" onClick=${cerrar}>Cancelar</button>${falta ? html`<a class="btn" href=${/ficha/.test(falta) ? `#/studio/marca/${m.id}/sitio` : '#/studio/conexiones'}>${/ficha/.test(falta) ? 'Elegir la marca' : 'Ver Conexiones'}</a>`
+        : html`<button class="btn prim" disabled=${!listo || mandando} onClick=${si}>${I('calendario')}${mandando ? 'Preparando…' : 'Programar'}</button>`}</div>
+    </div></div>`;
+}
+// Los archivos que viajan: en LinkedIn el PDF del carrusel; en las demás redes, las imágenes o el video.
+function archivosMc(p, db) {
+  const recs = (versionVigente(p)?.recursos || []).map((id) => recursoDe(db, id)).filter((r) => r?.archivo);
   const pdf = recs.find((r) => (r.archivo.mime || '').includes('pdf'));
-  const usar = pdf && p.red === 'LinkedIn' ? [pdf] : recs.filter((r) => !(r.archivo.mime || '').includes('pdf')).slice(0, 10);
-  return nube.activa ? (await Promise.all(usar.map((r) => enlaceArchivoStudio(r.archivo.ruta, null, 7 * 86400).catch(() => '')))).filter(Boolean) : [];
+  return pdf && p.red === 'LinkedIn' ? [pdf] : recs.filter((r) => !(r.archivo.mime || '').includes('pdf')).slice(0, 10);
+}
+export async function mediosDe(p, db) {
+  // El enlace dura hasta una semana después de la fecha: si Metricool baja el archivo al publicar, todavía sirve.
+  const dias = p.fecha ? Math.max(0, Math.ceil((new Date(p.fecha + 'T23:59') - Date.now()) / 86400000)) : 0;
+  return nube.activa ? (await Promise.all(archivosMc(p, db).map((r) => enlaceArchivoStudio(r.archivo.ruta, null, Math.min(365, dias + 7) * 86400).catch(() => '')))).filter(Boolean) : [];
 }
 async function csvMetricool(piezas, db) {
   const cab = ['Text', 'Date', 'Time', 'Draft', ...COL_REDES, ...Array.from({ length: 10 }, (_, i) => `Picture Url ${i + 1}`), 'Document title', 'Brand name'];
@@ -367,7 +431,13 @@ export function PiezaVista({ id, ctx }) {
   const borrar = () => { if (!confirm(`¿Borrar la pieza «${p.tema || 'sin tema'}»? Sus archivos se quedan en la Biblioteca.`)) return; quitarStudio('studio_piezas', p.id); location.hash = `#/studio/${areaPieza}/${p.marca}/calendario`; toast('Pieza borrada'); };
   const aprueba = puedeAprobar(m, yo);
   // Fase 4: el aprobador manda la pieza aprobada a Metricool o el blog a WordPress, siempre como BORRADOR (nada se publica solo).
-  const encMc = encargoDe(db, (e) => e.pieza === p.id && e.tipo === 'metricool');
+  const encMc = encargoDe(db, (e) => e.pieza === p.id && ['metricool', 'metricool_programar'].includes(e.tipo));
+  const [progr, setProgr] = useState(false);
+  // Se cortó a medias (Mac apagada): no se repite solo, porque pudo haber quedado programada.
+  const mcCorto = encMc?.estado === 'trabajando' && Date.now() - new Date(encMc.empezo || encMc.creado).getTime() > 15 * 60000;
+  const mcOcupado = enCurso(encMc) && !mcCorto;
+  const enMcProg = p.metricool && p.metricool.borrador === false;
+  const mcViejo = enMcProg && (p.metricool.fecha !== p.fecha || p.metricool.hora !== (p.hora || '10:00').slice(0, 5) || p.metricool.copy !== (p.copy || '') || (p.metricool.version || null) !== (versionVigente(p)?.id || null));
   const encWp = encargoDe(db, (e) => e.pieza === p.id && e.tipo === 'wordpress');
   const faltaMedico = m.medico && !p.medicoOk;
   const aMetricool = async () => {
@@ -548,14 +618,17 @@ export function PiezaVista({ id, ctx }) {
           ${['idea', 'produccion', 'cambios'].includes(p.estado) && html`<button class="btn prim" onClick=${aRevision}>${I('enviar')}Mandar a revisión</button>`}
           ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" disabled=${!!encargoVivo(db, p)} onClick=${pedirCambios}>Pedir cambios</button>`}
           ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
-          ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !formato(p.formato).perfil && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a mi Metricool (borrador)'}</button>${!miMetricool(db, yo).ok && html`<a class="btn sr-sec" href="#/studio/conexiones">${miMetricool(db, yo).t}</a>`}`}
+          ${p.estado === 'aprobada' && aprueba && !enMcProg && !esSeo(p.formato) && !formato(p.formato).perfil && !mcOcupado && html`<button class="btn prim" onClick=${() => (p.fecha ? setProgr(true) : toast('Ponle fecha a la pieza primero'))} title="Tú confirmas y Metricool la publica en su fecha">${I('calendario')}Programar publicación</button>`}
+          ${p.estado === 'aprobada' && aprueba && !enMcProg && !esSeo(p.formato) && !formato(p.formato).perfil && !mcOcupado && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a mi Metricool (borrador)'}</button>${!miMetricool(db, yo).ok && html`<a class="btn sr-sec" href="#/studio/conexiones">${miMetricool(db, yo).t}</a>`}`}
           ${p.estado === 'aprobada' && aprueba && p.formato === 'blog' && m.web?.plataforma === 'wordpress' && !enCurso(encWp) && html`<button class="btn" onClick=${aWordpress} title="Se sube como borrador; se publica desde WordPress.">${I('subir')}${p.wordpress ? 'Subir otra vez a WordPress' : 'Subir a WordPress (borrador)'}</button>`}
           ${p.metricool?.url && html`<a class="btn sr-sec" href=${p.metricool.url} target="_blank" rel="noopener">${I('externo')}Ver en Metricool</a>`}
           ${p.wordpress?.editar && html`<a class="btn sr-sec" href=${p.wordpress.editar} target="_blank" rel="noopener">${I('externo')}Abrir borrador en WordPress</a>`}
-          ${p.estado === 'aprobada' && html`<button class="btn prim" onClick=${() => cambiar({ estado: 'programada', ...comentar('La marcó programada en Metricool', { sistema: true }) })}>${I('calendario')}Ya está en Metricool</button>
+          ${p.estado === 'aprobada' && html`<button class="btn sr-sec" onClick=${() => cambiar({ estado: 'programada', ...comentar('La marcó programada en Metricool', { sistema: true }) })}>${I('calendario')}Ya la programé en Metricool</button>
             <button class="btn sr-sec" onClick=${() => cambiar({ estado: 'revision' })}>Regresar a revisión</button>`}
-          ${p.estado === 'programada' && html`<button class="btn sr-sec" onClick=${() => cambiar({ estado: 'aprobada' })}>Quitar de programada</button>`}
+          ${p.estado === 'programada' && html`<button class="btn sr-sec" onClick=${() => (!enMcProg || confirm('Esto solo la quita de programada en Studio. En Metricool se publica igual: primero bórrala allá. ¿Ya la borraste?')) && cambiar({ estado: 'aprobada', ...(enMcProg ? { metricool: null } : {}) })}>Quitar de programada</button>`}
         </div>
+        ${mcCorto && !enMcProg && html`<p class="cz-aviso">El último envío a Metricool se cortó a medias. Revisa en Metricool si quedó antes de intentarlo otra vez.</p>`}
+        ${enMcProg && html`<p class=${mcViejo ? 'cz-aviso' : 'st-meta'}>${mcViejo ? 'La pieza cambió después de programarla, pero Metricool publicará lo anterior. Bórrala allá, usa «Quitar de programada» y prográmala otra vez.' : `Programada en Metricool · ${p.metricool.marca || ''} · ${fechaCorta(p.metricool.fecha)} ${p.metricool.hora}`}</p>`}
         <div class="sr-coments">
           ${(p.comentarios || []).map((c, i) => html`<div key=${i} class=${'sr-com' + (c.sistema ? ' sis' : '') + (c.cambios ? ' cambios' : '')}>
             ${!c.sistema && html`<${Avatar} p=${db.personas.find((x) => x.id === c.quien)} />`}
@@ -565,6 +638,7 @@ export function PiezaVista({ id, ctx }) {
           <button class="btn" onClick=${enviarComentario} disabled=${!coment.trim()}>Comentar</button></div>
       </section>
     </div>
+    ${progr && html`<${HojaProgramar} p=${p} m=${m} db=${db} yo=${yo} toast=${toast} cerrar=${() => setProgr(false)} />`}
     ${verRec && html`<${HojaRecurso} id=${verRec} ctx=${ctx} cerrar=${() => setVerRec(null)} />`}
     ${visor !== null && html`<${Visor} items=${visor.items} inicio=${Math.max(0, visor.i)} cerrar=${() => setVisor(null)}
       acciones=${(it, cerrar) => { const x = versiones.find((y) => y.id === it.vid); return x && html`<button class=${'btn' + (p.elegida === x.id ? ' prim' : '')} onClick=${() => { elegir(x); cerrar(); }}>${p.elegida === x.id ? 'Elegida' : 'Elegir esta'}</button>`; }} />`}`;

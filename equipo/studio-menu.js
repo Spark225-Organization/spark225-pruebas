@@ -83,3 +83,22 @@ export function DockStudio({ ruta }) {
     .concat(html`<a key="portal" href="#/" class="dock-it">${I('menu')}<span>Portal</span></a>`);
 }
 
+// ---------- Metricool de cada persona (30 dic) ----------
+// Cada quien usa SU Metricool: el que autorizó en su cuenta de Claude, desde su propia Mac. Nunca se usa la cuenta de otra persona.
+const ZONA_VIVO = 6 * 60000;
+export const ID_MC = (yo) => 'metricool-' + yo;
+export const misMarcasMc = (db, yo) => (db.studio_encargos || []).find((e) => e.id === ID_MC(yo))?.marcas || null;
+export const marcaMcDe = (m, yo) => m?.web?.metricoolDe?.[yo] || m?.web?.metricool || '';
+export function miMetricool(db, yo) {
+  const es = db.studio_encargos || [];
+  if ((es.find((e) => e.id === 'studio-conexiones')?.apagadas || []).includes('metricool')) return { ok: false, e: 'apagada', t: 'Metricool está apagada en Conexiones' };
+  const mias = es.filter((e) => e.tipo === 'latido' && e.para && mismaPersona(e.para, yo));
+  if (!mias.length) return { ok: false, e: 'sinmac', t: 'Conecta tu Mac y tu Metricool en Conexiones' };
+  const l = mias.filter((e) => e.estado === 'activo' && Date.now() - new Date(e.cuando).getTime() < ZONA_VIVO)
+    .sort((a, b) => parseFloat(b.version) - parseFloat(a.version))[0];
+  if (!l) return { ok: false, e: 'dormida', t: 'Prende tu Mac: tu Metricool se usa desde ahí' };
+  if (!(l.conectores || []).some((c) => c.ok && /^Metricool/i.test(c.nombre))) return { ok: false, e: 'falta', t: 'Falta conectar tu Metricool en Conexiones', l };
+  return { ok: true, e: 'ok', t: 'Tu Metricool está conectado', l };
+}
+// Fecha y hora de esta computadora (no UTC), para comparar con la fecha de la pieza.
+export function ahoraLocal() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }

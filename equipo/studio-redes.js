@@ -49,7 +49,7 @@ const fechaCorta = (f) => { if (!f) return 'Sin fecha'; const [y, m, d] = f.spli
 
 // ---------- Reglas ----------
 const marcaDe = (db, id) => (db.studio_marcas || []).find((m) => m.id === id);
-import { puedeAprobar, porAprobarDe, versionVigente, parejaDe, laminasDe } from './studio-menu.js?v=202612301600';
+import { puedeAprobar, porAprobarDe, versionVigente, parejaDe, laminasDe, miMetricool, marcaMcDe, ahoraLocal } from './studio-menu.js?v=202612301600';
 import { fotosIA, NOMBRE_MOTOR } from './studio-conexiones.js?v=202612301600';
 export { puedeAprobar, porAprobarDe };
 const recursoDe = (db, id) => (db.studio_recursos || []).find((r) => r.id === id);
@@ -146,10 +146,19 @@ const RED_MC = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', '
 export function vaAMetricool(p) {
   const f = FORMATOS.find((x) => x.id === p.formato) || {};
   return !p.origenCpg && RED_MC.includes(p.red) && !f.perfil && !['blog', 'landing', 'meta', 'google'].includes(p.formato)
-    && !!p.fecha && `${p.fecha}T${p.hora || '10:00'}` > new Date().toISOString().slice(0, 16);
+    && !!p.fecha && `${p.fecha}T${p.hora || '10:00'}` > ahoraLocal();
 }
+// Manda UNA pieza como borrador al Metricool de quien lo pide. Regresa '' si salió, o el motivo por el que no.
 export async function subirAMetricool(p, db, yo) {
-  guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: p.marca, medios: await mediosDe(p, db), estado: 'pendiente' }, yo);
+  const mc = miMetricool(db, yo);
+  if (!mc.ok) return mc.t;
+  const v = versionVigente(p);
+  const conArte = (v?.recursos || []).some((id) => recursoDe(db, id)?.archivo);
+  const medios = await mediosDe(p, db);
+  if (conArte && !medios.length) return 'No se pudieron preparar las imágenes: inténtalo otra vez';
+  const m = (db.studio_marcas || []).find((x) => x.id === p.marca);
+  guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: p.marca, marcaMc: marcaMcDe(m, yo), para: yo, medios, estado: 'pendiente' }, yo);
+  return '';
 }
 export async function mediosDe(p, db) {
   const v = ultimaVersion(p);
@@ -365,9 +374,8 @@ export function PiezaVista({ id, ctx }) {
     if (faltaMedico) return toast('Falta el visto bueno del médico');
     if (p.origenCpg) return toast('Es un anuncio del módulo CPG: no va a Metricool');
     if (!p.fecha) return toast('Ponle fecha a la pieza primero');
-    const medios = await mediosDe(p, db);
-    guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: m.id, medios, estado: 'pendiente' }, yo);
-    toast(puenteActivo(db) ? 'Mandando a Metricool como borrador…' : 'En fila: el puente está apagado');
+    if (p.metricool && !confirm('Ya hay un borrador de esta pieza en Metricool. Mandarla otra vez crea otro; el anterior se borra allá a mano. ¿Continuar?')) return;
+    toast(await subirAMetricool(p, db, yo) || 'Mandando a tu Metricool como borrador…');
   };
   const aWordpress = () => {
     if (faltaMedico) return toast('Falta el visto bueno del médico');
@@ -540,7 +548,7 @@ export function PiezaVista({ id, ctx }) {
           ${['idea', 'produccion', 'cambios'].includes(p.estado) && html`<button class="btn prim" onClick=${aRevision}>${I('enviar')}Mandar a revisión</button>`}
           ${p.estado === 'revision' && aprueba && html`<button class="btn prim" onClick=${aprobar}>${I('check')}Aprobar</button><button class="btn" disabled=${!!encargoVivo(db, p)} onClick=${pedirCambios}>Pedir cambios</button>`}
           ${p.estado === 'revision' && !aprueba && html`<span class="st-meta">Esperando a ${aprobador ? nombreDe(db, aprobador) : 'un administrador'}</span>`}
-          ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !formato(p.formato).perfil && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a Metricool (borrador)'}</button>`}
+          ${p.estado === 'aprobada' && aprueba && !esSeo(p.formato) && !formato(p.formato).perfil && !enCurso(encMc) && html`<button class="btn" onClick=${aMetricool} title="Crea un borrador en Metricool con el copy, la fecha y las imágenes. Ahí se revisa y se programa.">${I('enviar')}${p.metricool ? 'Mandar otra vez a Metricool' : 'Mandar a mi Metricool (borrador)'}</button>${!miMetricool(db, yo).ok && html`<a class="btn sr-sec" href="#/studio/conexiones">${miMetricool(db, yo).t}</a>`}`}
           ${p.estado === 'aprobada' && aprueba && p.formato === 'blog' && m.web?.plataforma === 'wordpress' && !enCurso(encWp) && html`<button class="btn" onClick=${aWordpress} title="Se sube como borrador; se publica desde WordPress.">${I('subir')}${p.wordpress ? 'Subir otra vez a WordPress' : 'Subir a WordPress (borrador)'}</button>`}
           ${p.metricool?.url && html`<a class="btn sr-sec" href=${p.metricool.url} target="_blank" rel="noopener">${I('externo')}Ver en Metricool</a>`}
           ${p.wordpress?.editar && html`<a class="btn sr-sec" href=${p.wordpress.editar} target="_blank" rel="noopener">${I('externo')}Abrir borrador en WordPress</a>`}

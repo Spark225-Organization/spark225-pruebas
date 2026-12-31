@@ -4,7 +4,7 @@ import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.mo
 import { I } from './ui.js?v=202612301600';
 import { guardarStudio, avisoStudio, mismaPersona, prefsDe, guardarPrefs } from './store.js?v=202612301600';
 import { Cabecera, Logo } from './studio.js?v=202612301600';
-import { porAprobarDe, puedeAprobar, versionVigente, parejaDe, laminasDe } from './studio-menu.js?v=202612301600';
+import { porAprobarDe, puedeAprobar, versionVigente, parejaDe, laminasDe, miMetricool } from './studio-menu.js?v=202612301600';
 import { FORMATOS, vaAMetricool, subirAMetricool, puenteActivo, pedirCambiosA, encargoVivo } from './studio-redes.js?v=202612301600';
 import { ImgGrande, Visor, Carrusel, CarruselAB } from './studio-galeria.js?v=202612301600';
 import { fechaCorta } from './studio-crear2.js?v=202612301600';
@@ -29,7 +29,9 @@ export function Revisar({ ctx, marcaId }) {
     .map((p) => ({ p, e: (db.studio_encargos || []).filter((x) => x.pieza === p.id && x.cambios).sort((x, y) => (y.creado || '').localeCompare(x.creado || ''))[0] }))
     .filter(({ e }) => e && e.estado !== 'listo');
 
-  const autoMc = prefsDe(yo).studioAutoMc !== false;
+  const autoMc = prefsDe(yo).studioMcAlAprobar === true; // 30 dic · apagado de inicio: mandar a Metricool es un paso manual de cada persona
+  const mc = miMetricool(db, yo);
+  const sube = (p) => autoMc && mc.ok && vaAMetricool(p) && !p.metricool;
   const aprobar = (p, silencioso) => {
     const m = (db.studio_marcas || []).find((x) => x.id === p.marca);
     if (m?.medico && !p.medicoOk) { if (!silencioso) toast('Falta el visto bueno del médico'); return false; }
@@ -41,7 +43,7 @@ export function Revisar({ ctx, marcaId }) {
       comentarios: [...(p.comentarios || []), { quien: yo, cuando: new Date().toISOString(), texto, ...(n ? {} : { sistema: true }) }] }, yo);
     if (p.por && !mismaPersona(p.por, yo)) avisoStudio(p.por, `${nombreDe(db, yo)} aprobó «${p.tema || 'pieza'}».`, '#/studio/pieza/' + p.id);
     // 22 dic · aprobar = subir: queda como BORRADOR en Metricool con su fecha (ahí se revisa; nada se publica solo).
-    if (autoMc && vaAMetricool(p) && !p.metricool) subirAMetricool({ ...p, elegida, estado: 'aprobada' }, db, yo);
+    if (sube(p)) subirAMetricool({ ...p, elegida, estado: 'aprobada' }, db, yo).then((mal) => mal && toast('Quedó aprobada, pero no salió a Metricool: ' + mal));
     return true;
   };
   const cambios = (p) => {
@@ -68,7 +70,7 @@ export function Revisar({ ctx, marcaId }) {
     ${todas.length > 0 && html`<div class="rv-barra">
       <div class="pl-marcas">${[['todas', 'Todos'], ...marcas.map((m) => [m.id, m.nombre, m])].map(([id, t, m]) => html`<button key=${id} type="button" class=${'cz-chip' + (filtro === id ? ' on' : '')} onClick=${() => setFiltro(id)}>${m && html`<${Logo} m=${m} />`}${t}</button>`)}</div>
       <label class="st-check"><input type="checkbox" checked=${lista.length > 0 && sel.length === lista.length} onChange=${(e) => setSel(e.target.checked ? lista.map((p) => p.id) : [])} /><span>Seleccionar todas</span></label>
-      <label class="st-check" title="Al aprobar, la pieza queda como borrador en Metricool con su fecha y hora"><input type="checkbox" checked=${autoMc} onChange=${(e) => guardarPrefs(yo, { studioAutoMc: e.target.checked })} /><span>Al aprobar, subir a Metricool (borrador)</span></label>
+      <label class="st-check" title="Al aprobar, la pieza queda como borrador en Metricool con su fecha y hora"><input type="checkbox" checked=${autoMc && mc.ok} disabled=${!mc.ok} onChange=${(e) => guardarPrefs(yo, { studioMcAlAprobar: e.target.checked })} /><span>Al aprobar, mandar a mi Metricool (borrador)</span></label>${!mc.ok && html`<a class="st-meta" href="#/studio/conexiones">${mc.t}</a>`}
       <button class="btn prim" disabled=${!sel.length} onClick=${aprobarSel}>${I('check')}Aprobar ${sel.length || ''} seleccionada${sel.length === 1 ? '' : 's'}</button>
     </div>`}
     ${enCambios.length > 0 && html`<section class="pt-panel rv-cambios" aria-live="polite"><h2 class="pt-h">En cambios <span class="num">${enCambios.length}</span></h2>${enCambios.map(({ p, e }) => html`<a key=${p.id} class="sr-fila" href=${'#/studio/pieza/' + p.id}><b>${p.tema || 'Sin tema'}</b><span class=${'sr-encargo' + (e.estado === 'error' ? ' error' : '')}>${e.estado === 'error' ? 'No se pudo: ' + e.error : e.estado === 'trabajando' ? e.paso || 'Claude está trabajando…' : puenteActivo(db) ? 'En fila para Claude…' : 'En fila: se hace cuando la Mac del puente esté prendida'}</span></a>`)}</section>`}
@@ -98,7 +100,7 @@ export function Revisar({ ctx, marcaId }) {
           ${/\[DATO|\[FECHA|\[FUENTE/.test(p.copy || '') && html`<p class="cz-aviso">El copy tiene marcas como [DATO] por completar.</p>`}
           ${m?.medico && html`<label class="st-check"><input type="checkbox" checked=${!!p.medicoOk} onChange=${(e) => guardarStudio('studio_piezas', { ...p, medicoOk: e.target.checked }, yo)} /><span>Visto bueno del médico</span></label>`}
           <textarea class="control" rows="2" placeholder="Comentario, o qué cambiar" value=${notas[p.id] || ''} onInput=${(e) => setNotas((x) => ({ ...x, [p.id]: e.target.value }))}></textarea>
-          <div class="sr-acc"><button class="btn prim" onClick=${() => aprobar(p) && toast(autoMc && vaAMetricool(p) ? (puenteActivo(db) ? 'Aprobada · subiendo a Metricool como borrador' : 'Aprobada · se sube a Metricool cuando el puente esté prendido') : 'Aprobada')}>${I('check')}${autoMc && vaAMetricool(p) ? 'Aprobar y subir' : 'Aprobar'}${par ? ' opción ' + ((p.versiones || []).find((x) => x.id === elegida)?.etiqueta || 'A') : ''}</button>
+          <div class="sr-acc"><button class="btn prim" onClick=${() => aprobar(p) && toast(sube(p) ? 'Aprobada · mandando a tu Metricool como borrador' : 'Aprobada')}>${I('check')}${sube(p) ? 'Aprobar y mandar' : 'Aprobar'}${par ? ' opción ' + ((p.versiones || []).find((x) => x.id === elegida)?.etiqueta || 'A') : ''}</button>
             <button class="btn" onClick=${() => cambios(p)}>Pedir cambios</button><a class="btn sr-sec" href=${'#/studio/pieza/' + p.id}>Abrir</a></div>
         </div>
       </article>`;

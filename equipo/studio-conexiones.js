@@ -6,6 +6,7 @@ import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.mo
 import { I } from './ui.js?v=202612301600';
 import { guardarStudio, esAdmin } from './store.js?v=202612301600';
 import { Cabecera } from './studio.js?v=202612301600';
+import { miMetricool, misMarcasMc } from './studio-menu.js?v=202612301600';
 
 export const ID_CONEXIONES = 'studio-conexiones';
 const SEIS_MIN = 6 * 60000;
@@ -15,7 +16,7 @@ export const HERRAMIENTAS = [
   { id: 'semrush', t: 'Semrush', hace: 'Palabras clave, competencia y SEO de los blogs', conector: 'Semrush', grupo: 'Investigación' },
   { id: 'pubmed', t: 'PubMed', hace: 'Evidencia médica con cita para contenido de salud', conector: 'PubMed', grupo: 'Investigación' },
   { id: 'consensus', t: 'Consensus', hace: 'Resumen de estudios científicos', conector: 'Consensus', grupo: 'Investigación' },
-  { id: 'metricool', t: 'Metricool', hace: 'Lee métricas para reportes y crea borradores de lo aprobado (no publica solo)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
+  { id: 'metricool', t: 'Metricool', hace: 'Lee métricas para reportes y crea borradores de lo aprobado, cada quien con su cuenta (no publica solo)', conector: 'Metricool Social Media Management', grupo: 'Redes' },
   { id: 'metaads', t: 'Meta Ads', hace: 'Lee campañas de Meta para reportes (no cambia nada)', conector: 'MCP Meta Ads', grupo: 'Redes' },
   { id: 'geminiimg', t: 'Fotos con IA (Gemini o ChatGPT)', hace: 'Fotos para las piezas, con las caras de las personas de la marca, usando tu sesión de Gemini o ChatGPT', grupo: 'Imagen y video', local: 'gemini' },
   { id: 'arteia', t: 'Diseños completos con IA', hace: 'La opción B la hace ChatGPT (o Gemini si no hay ChatGPT) con tu sesión; Claude revisa el texto y pone el logo real', grupo: 'Imagen y video', local: 'gemini' },
@@ -72,6 +73,16 @@ export function Conexiones({ ctx }) {
     guardarStudio('studio_encargos', { tipo: 'sesion_ia', servicio: servicio || null, para: yo, estado: 'pendiente' }, yo);
     toast(servicio === 'chatgpt' ? 'En un momento se abre tu navegador: entra con tu cuenta de ChatGPT y autoriza' : 'En unos segundos se abre Chrome en tu Mac: entra y ciérralo con Cmd + Q');
   };
+  const mc = miMetricool(db, yo);
+  const mcMarcas = misMarcasMc(db, yo);
+  const mcEnc = (db.studio_encargos || []).filter((e) => e.tipo === 'metricool_marcas' && e.por === yo).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''))[0];
+  const mcBusca = ['pendiente', 'trabajando'].includes(mcEnc?.estado);
+  const comprobarMc = () => {
+    if (!['ok', 'falta'].includes(mc.e)) return toast(mc.t);
+    if (parseFloat(mc.l.version) < 3.4) { setAbierto(true); return toast('Tu Mac necesita actualizarse: copia el comando de arriba y pégalo en Terminal'); }
+    guardarStudio('studio_encargos', { tipo: 'metricool_marcas', para: yo, estado: 'pendiente' }, yo);
+    toast('Revisando tu Metricool…');
+  };
   const copiar = async () => {
     try { await navigator.clipboard.writeText(comando(yo)); toast('Comando copiado: pégalo en Terminal'); } catch { toast('Selecciona el comando y cópialo'); }
   };
@@ -127,6 +138,19 @@ export function Conexiones({ ctx }) {
             ${mia.iaweb?.gemini && html`<button class="btn sr-sec" onClick=${() => abrirSesion('gemini')}>¿Gemini te pide verificar o entrar otra vez? Abrir la ventana</button>`}
           </div>`
         : html`<p class="st-meta">Primero conecta tu Mac (arriba).</p>`}
+    </section>
+
+    <section class="pt-panel cx-panel">
+      <div class="cx-tit"><h2>Tu Metricool</h2><span class=${'cx-estado ' + (mc.ok ? 'ok' : 'falta')}>${mc.ok ? 'Conectado' : mc.t}</span></div>
+      <p class="st-meta">Lo que mandas sale con <b>tu</b> cuenta de Metricool, desde tu Mac. Studio nunca usa la cuenta de otra persona ni ve tu contraseña.</p>
+      <ol class="cx-pasos">
+        <li><b>Conecta tu Mac</b> (arriba).</li>
+        <li><b>Autoriza Metricool en Claude:</b> entra con la misma cuenta de Claude de tu Mac, busca Metricool, inicia sesión con tu cuenta y acepta. <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Abrir claude.ai</a></li>
+        <li><b>Comprueba la conexión</b> y Studio trae las marcas que manejas. <button class="btn prim" disabled=${mcBusca} onClick=${comprobarMc}>${mcBusca ? 'Revisando…' : mcMarcas ? 'Actualizar mis marcas' : 'Comprobar mi Metricool'}</button></li>
+        <li><b>Elige qué marca es cada cliente</b> en su ficha, en «Sitio y reportes».</li>
+      </ol>
+      ${mcEnc?.estado === 'error' && html`<p class="cz-aviso">No se pudo: ${mcEnc.error}</p>`}
+      ${mcMarcas && html`<ul class="cx-lista">${mcMarcas.map((x) => html`<li key=${x.id} class="cx-herr"><div><b>${x.nombre}</b><small>${x.redes?.length ? x.redes.join(', ') : 'Sin redes conectadas en Metricool'}</small></div></li>`)}</ul>`}
     </section>
 
     <section class="pt-panel cx-panel">

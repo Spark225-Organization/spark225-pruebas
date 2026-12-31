@@ -22,7 +22,7 @@ import html as html_mod, re
 URL = 'https://gdjijaajzkaqprtsfuuq.supabase.co'
 KEY = 'sb_publishable_FL2tMvXuKZjQte1BQkQmng_UILNw3pp'  # pública por diseño (la seguridad la da RLS)
 LLAVERO = 'portal-studio-puente'
-VERSION = '3.3'
+VERSION = '3.4'
 CADA = 15            # segundos entre revisiones
 LATIDO_CADA = 120    # segundos entre latidos
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -2465,7 +2465,7 @@ def trabajo_metricool(b, e):
              'youtube': {'youtubeData': {'title': (p.get('tema') or '')[:100], 'type': 'short' if f == 'reel' else 'video', 'privacy': 'public', 'madeForKids': False}}}[red]
     info = {'text': p.get('copy') or '', 'providers': [{'network': red}], 'publicationDate': {'dateTime': fecha, 'timezone': 'America/Mexico_City'},
             'draft': True, 'autoPublish': False, 'media': medios, 'descendants': [], **datos}
-    marca_mc = (m.get('web') or {}).get('metricool') or m.get('nombre')
+    marca_mc = e.get('marcaMc') or (m.get('web') or {}).get('metricool') or m.get('nombre')
     paso(b, e, 'Claude crea el borrador en Metricool…')
     prompt = f"""Crea UN borrador en Metricool. No publiques ni programes nada más.
 1. Con getBrandSettings encuentra la marca de Metricool que corresponde a «{marca_mc}» (si es un número, es el blogId). Si no hay una que coincida con claridad, NO crees nada y responde {{"error": "No encontré la marca «{marca_mc}» en Metricool"}}.
@@ -2485,6 +2485,29 @@ def trabajo_metricool(b, e):
     p['comentarios'] = (p.get('comentarios') or []) + [{'quien': e.get('por'), 'cuando': ahora(), 'texto': 'Quedó como borrador en Metricool: revísalo y prográmalo ahí', 'sistema': True}]
     b.guardar('studio_piezas', p)
     return 'borrador en Metricool'
+
+
+def trabajo_metricool_marcas(b, e):
+    """Las marcas que ve el Metricool de esta persona (solo lectura), para elegir cuál es cada cliente."""
+    exigir('metricool')
+    CONECTORES['cuando'] = 0  # se acaba de conectar: que el panel lo vea sin esperar una hora
+    latido(b)
+    if not any(c['ok'] and c['nombre'].startswith('Metricool') for c in CONECTORES['lista'] or []):
+        raise RuntimeError('Claude en tu Mac todavía no ve Metricool. Autorízalo en claude.ai con la misma cuenta de Claude de esta Mac')
+    r = subprocess.run([CLAUDE, '-p', '--output-format', 'json', '--no-session-persistence', '--allowedTools', MC + 'getBrandSettings',
+                        '--disallowedTools', 'Bash', 'Edit', 'Write', 'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'NotebookEdit', 'Task'],
+                       input='Llama a getBrandSettings de Metricool una vez y responde SOLO con JSON: {"marcas": [{"id": "blogId", "nombre": "nombre de la marca", "redes": ["LinkedIn", "Instagram"]}]}. '
+                             'En redes van solo las cuentas conectadas. Incluye todas las marcas, sin correos ni otros datos. Si la herramienta falla: {"error": "mensaje"}.',
+                       capture_output=True, text=True, timeout=300, cwd=tempfile.gettempdir(), env=env_conectores())
+    if r.returncode != 0:
+        raise RuntimeError('Claude no respondió: ' + (r.stderr or r.stdout)[-300:])
+    res = json_de(json.loads(r.stdout).get('result', ''))
+    if res.get('error') or not isinstance(res.get('marcas'), list):
+        raise RuntimeError(res.get('error') or 'Metricool no regresó tus marcas')
+    marcas = [{'id': str(x.get('id')), 'nombre': str(x.get('nombre') or x.get('id'))[:80], 'redes': [str(y)[:30] for y in (x.get('redes') or [])][:12]} for x in res['marcas'] if x.get('id')]
+    quien = e.get('para') or e.get('por')
+    b.guardar('studio_encargos', {'id': 'metricool-' + quien, 'tipo': 'metricool_cuenta', 'por': quien, 'marcas': marcas, 'cuando': ahora()})
+    return f"{len(marcas)} marca{'' if len(marcas) == 1 else 's'}"
 
 
 def wp_dominio(d):
@@ -2568,7 +2591,7 @@ def guardar_wordpress(dominio):
     print(f'Listo: clave guardada en el Llavero para {d} (usuario {yo.get("name")}). Studio ya puede subir blogs como borrador.')
 
 
-TRABAJOS = {'metricool': trabajo_metricool, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'sesion_ia': trabajo_sesion_ia, 'galeria': trabajo_galeria, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
+TRABAJOS = {'metricool': trabajo_metricool, 'metricool_marcas': trabajo_metricool_marcas, 'wordpress': trabajo_wordpress, 'chat': trabajo_chat, 'ideas': trabajo_ideas, 'copy': trabajo_copy, 'seo_plan': trabajo_seo_plan, 'trimestre': trabajo_trimestre, 'ficha': trabajo_ficha, 'estudio': trabajo_estudio, 'seo': trabajo_seo, 'pieza': trabajo_pieza, 'sesion_ia': trabajo_sesion_ia, 'galeria': trabajo_galeria, 'parrilla': trabajo_parrilla, 'video_editar': trabajo_video, 'video_animar': trabajo_video, 'guion': trabajo_guion}
 
 
 CONECTORES = {'lista': [], 'cuando': 0}
@@ -2604,7 +2627,7 @@ PASO_INICIAL = {'chat': 'Claude está pensando…', 'pieza': 'Claude diseña las
                 'ideas': 'Claude piensa ideas con la ficha del cliente…', 'seo': 'Claude investiga en Semrush y escribe…', 'seo_plan': 'Claude busca palabras en Semrush…',
                 'video_editar': 'Claude revisa y edita el video…', 'video_animar': 'Claude anima con la marca…', 'guion': 'Claude escribe el guion…',
                 'estudio': 'Claude investiga y arma el reporte…', 'ficha': 'Claude investiga al cliente…', 'trimestre': 'Claude reparte lo que falta del trimestre…',
-                'metricool': 'Creando el borrador en Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…', 'sesion_ia': 'Abriendo Chrome en tu Mac…', 'galeria': 'Preparando la galería…'}
+                'metricool': 'Creando el borrador en Metricool…', 'metricool_marcas': 'Leyendo las marcas de tu Metricool…', 'wordpress': 'Subiendo el borrador a WordPress…', 'sesion_ia': 'Abriendo Chrome en tu Mac…', 'galeria': 'Preparando la galería…'}
 
 
 def paso(b, e, texto):
@@ -2625,7 +2648,7 @@ def segundos_desde(iso):
 
 def me_toca(e, para, otros):
     """Primero el puente de quien lo pidió; si su Mac está apagada, lo toma cualquier puente prendido."""
-    if e.get('tipo') == 'sesion_ia':
+    if e.get('tipo') in ('sesion_ia', 'metricool', 'metricool_marcas'):  # usan la cuenta de una persona: solo la Mac de quien lo pidió
         return (e.get('para') or e.get('por')) == para
     if e.get('por') == para:
         return True

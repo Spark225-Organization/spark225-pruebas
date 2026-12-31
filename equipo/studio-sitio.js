@@ -6,6 +6,7 @@
 import { html, useState } from 'https://unpkg.com/htm@3.1.1/preact/standalone.module.js';
 import { I } from './ui.js?v=202612301600';
 import { guardarMarca } from './store.js?v=202612301600';
+import { misMarcasMc } from './studio-menu.js?v=202612301600';
 
 export const PLATAFORMAS = [
   { id: 'wordpress', t: 'WordPress' }, { id: 'wix', t: 'Wix' }, { id: 'github', t: 'GitHub Pages' },
@@ -58,6 +59,7 @@ export const lookerDe = (m) => (m?.web?.looker || []).filter((l) => l.url);
 export function SitioCliente({ m, yo, db, toast }) {
   const w = m.web || {};
   const inv = m.investigacion || {};
+  const mcMarcas = misMarcasMc(db, yo);
   const cw = (c) => guardarMarca({ ...m, web: { ...w, ...c } }, yo);
   const [dom, setDom] = useState(inv.dominio || '');
   const [rev, setRev] = useState(w.revision || null);
@@ -111,7 +113,10 @@ export function SitioCliente({ m, yo, db, toast }) {
     </section>
     <section class="pt-panel fi-sitio">
       <h2 class="fi-h2">Redes y reportes</h2>
-      <label class="ob-campo"><span>Marca en Metricool (opcional)</span><input class="control" placeholder="Nombre o id de la marca en Metricool; si lo dejas vacío, se busca por el nombre del cliente" value=${w.metricool || ''} onChange=${(e) => cw({ metricool: e.target.value.trim() })} /></label>
+      ${mcMarcas?.length ? html`<label class="ob-campo"><span>En tu Metricool, este cliente es</span><select class="control" value=${w.metricoolDe?.[yo] || ''} onChange=${(e) => cw({ metricoolDe: { ...(w.metricoolDe || {}), [yo]: e.target.value } })}>
+          <option value="">${w.metricool ? `La general (${w.metricool})` : 'Buscar por el nombre del cliente'}</option>${mcMarcas.map((x) => html`<option key=${x.id} value=${String(x.id)}>${x.nombre}${x.redes?.length ? ' · ' + x.redes.join(', ') : ''}</option>`)}</select></label>`
+        : html`<p class="st-meta">Para elegir la marca de una lista, <a href="#/studio/conexiones">conecta tu Metricool</a>.</p>`}
+      <label class="ob-campo"><span>Marca general en Metricool (para reportes y quien no eligió la suya)</span><input class="control" placeholder="Nombre o id de la marca en Metricool; si lo dejas vacío, se busca por el nombre del cliente" value=${w.metricool || ''} onChange=${(e) => cw({ metricool: e.target.value.trim() })} /></label>
       <p class="ml-etq">Tableros de Looker Studio</p>
       ${looker.map((l, i) => html`<div key=${i} class="fi-fila">
         <label class="ob-campo"><span>Nombre</span><input class="control" value=${l.t || ''} onChange=${(e) => cl(i, { t: e.target.value })} /></label>

@@ -7,8 +7,8 @@ import { I } from './ui.js?v=202612301600';
 import { guardarStudio, guardarMarca, prefsDe, guardarPrefs, nuevoIdStudio, nube } from './store.js?v=202612301600';
 import { subirArchivoStudio } from './nube.js?v=202612301600';
 import { Cabecera, Logo, marcasDe, miniaturaDe } from './studio.js?v=202612301600';
-import { Espacios, versionVigente } from './studio-menu.js?v=202612301600';
-import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, mediosDe } from './studio-redes.js?v=202612301600';
+import { Espacios, versionVigente, miMetricool, ahoraLocal } from './studio-menu.js?v=202612301600';
+import { FORMATOS, puenteActivo, porAprobarDe, puedeAprobar, subirAMetricool } from './studio-redes.js?v=202612301600';
 import { fechaCorta } from './studio-crear2.js?v=202612301600';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -244,7 +244,7 @@ function Fila({ p, db, conMarca }) {
 // ---------- Mandar lo aprobado a Metricool como BORRADOR (ahí se revisa y se programa; nada se publica solo) ----------
 const RED_MC = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok', 'YouTube', 'X', 'Threads'];
 function paraMetricool(db, yo, piezas) {
-  const ahoraIso = new Date().toISOString().slice(0, 16);
+  const ahoraIso = ahoraLocal();
   const enCurso = new Set((db.studio_encargos || []).filter((e) => e.tipo === 'metricool' && ['pendiente', 'trabajando'].includes(e.estado)).map((e) => e.pieza));
   const base = piezas.filter((p) => p.estado === 'aprobada' && !p.metricool && !enCurso.has(p.id) && RED_MC.includes(p.red) && !FORMATOS.find((f) => f.id === p.formato)?.perfil
     && !['blog', 'landing', 'meta', 'google'].includes(p.formato));
@@ -256,20 +256,23 @@ function BotonMetricool({ ctx, piezas }) {
   const { db, yo, toast } = ctx;
   const [mandando, setMandando] = useState(false);
   const mc = paraMetricool(db, yo, piezas);
+  const mio = miMetricool(db, yo);
   const enMc = piezas.filter((p) => p.metricool).length;
   if (!mc.listas.length && !mc.sinFecha && !enMc && !mc.enCurso) return null;
   const mandar = async () => {
-    if (!confirm(`¿Mandar ${mc.listas.length} pieza${mc.listas.length === 1 ? '' : 's'} aprobada${mc.listas.length === 1 ? '' : 's'} a Metricool como borrador? No se publica nada: ahí las revisas y las programas.`)) return;
+    if (!mio.ok) { toast(mio.t); location.hash = '#/studio/conexiones'; return; }
+    if (!confirm(`¿Mandar ${mc.listas.length} pieza${mc.listas.length === 1 ? '' : 's'} aprobada${mc.listas.length === 1 ? '' : 's'} a tu Metricool como borrador? No se publica nada: ahí las revisas y las programas.`)) return;
     setMandando(true);
-    for (const p of mc.listas) guardarStudio('studio_encargos', { tipo: 'metricool', pieza: p.id, marca: p.marca, medios: await mediosDe(p, db), estado: 'pendiente' }, yo);
+    const mal = [];
+    for (const p of mc.listas) { const x = await subirAMetricool(p, db, yo).catch(() => 'falló la conexión'); if (x) mal.push(x); }
     setMandando(false);
-    toast(puenteActivo(db) ? `Mandando ${mc.listas.length} borradores a Metricool…` : 'En fila: se mandan cuando la Mac del puente esté prendida');
+    toast(mal.length ? `${mc.listas.length - mal.length} en camino · ${mal.length} no salieron: ${mal[0]}` : `Mandando ${mc.listas.length} a tu Metricool como borrador…`);
   };
   return html`<div class="mc-barra">${I('enviar')}<span>
       ${mc.listas.length ? html`<b>${mc.listas.length} aprobada${mc.listas.length === 1 ? '' : 's'}</b> lista${mc.listas.length === 1 ? '' : 's'} para Metricool. ` : ''}
       ${enMc ? `${enMc} ya en Metricool. ` : ''}${mc.enCurso ? `${mc.enCurso} mandándose. ` : ''}
       ${mc.sinFecha ? html`<small>${mc.sinFecha} aprobada${mc.sinFecha === 1 ? '' : 's'} sin fecha futura o sin visto bueno del médico: ábrelas para ponérselo.</small>` : ''}</span>
-    ${mc.listas.length > 0 && html`<button class="btn prim" disabled=${mandando} onClick=${mandar}>${mandando ? 'Preparando…' : 'Mandar a Metricool (borrador)'}</button>`}</div>`;
+    ${mc.listas.length > 0 && html`<button class="btn prim" disabled=${mandando} onClick=${mandar}>${mandando ? 'Preparando…' : mio.ok ? 'Mandar a mi Metricool (borrador)' : 'Conectar mi Metricool'}</button>`}</div>`;
 }
 
 // ---------- Inicio general: todos los clientes de un vistazo ----------
